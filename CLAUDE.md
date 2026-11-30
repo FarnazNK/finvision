@@ -6,7 +6,9 @@ Portfolio tracker with an AI assistant. Two rules define the product, and every 
    `ai-service/app/analytics.py`, is checked by code (`guardrails.verify_numbers`) and is cited.
 2. **The model never sees customer figures.** In the default masked mode (`privacy.py`), amounts,
    weights, returns and transaction dates are replaced with placeholders before anything reaches
-   the model provider, and the server inserts the real values afterwards.
+   the model provider, and the server inserts the real values afterwards. Figures the user types
+   into the question are masked too (`privacy.mask_question`). Masking covers figures, not free
+   text: tickers, structure and the question's words still reach the model.
 
 ## Layout
 
