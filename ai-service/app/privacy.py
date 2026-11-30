@@ -26,6 +26,18 @@ Signed values are rendered as magnitudes ("1,200.00 USD") with a separate
 ``direction`` field ("gain"/"loss"), so the prose and the number never disagree
 about the sign.
 
+The user's question is masked the same way (``mask_question``): amounts,
+percentages, dates and long digit runs such as account numbers typed into the
+question become ``{{Q1}}``-style placeholders before it is sent.
+
+What still reaches the model
+----------------------------
+Masking covers figures, not everything. The model still receives public ticker
+symbols, asset classes, ranks and size words, and the words of the question
+(for example "my brokerage account at Example Bank"). Free-text names or
+descriptions a user types are not detected. Claims about this mode should say
+"customer figures", not "customer data".
+
 ``FINVISION_MODEL_DATA=full`` restores the previous behaviour (raw figures sent
 to the model) for comparison. The default is ``masked``.
 """
@@ -40,7 +52,7 @@ from .schemas import Citation, PortfolioSnapshot
 
 DataPolicy = Literal["masked", "full"]
 
-_TOKEN = re.compile(r"\{\{([FD]\d{1,4})\}\}")
+_TOKEN = re.compile(r"\{\{([FDQ]\d{1,4})\}\}")
 
 
 def data_policy() -> DataPolicy:
@@ -76,6 +88,36 @@ class MaskingSession:
 
     def date(self, tool: str, path: str, value: str) -> str:
         return self._add("D", tool, path, value, value)
+
+    def asked(self, written: str) -> str:
+        """A figure the user typed into the question; rendered back as written."""
+        return self._add("Q", "question", "question", written, written)
+
+
+def mask_question(question: str, snapshot: PortfolioSnapshot, session: MaskingSession) -> str:
+    """Replace figures the user typed (amounts, percentages, dates, account-like
+    digit runs) with ``{{Qn}}`` placeholders. Small bare counts ("top 3") and
+    ticker symbols that contain digits ("3988.HK") are left as written."""
+    from .guardrails import _DATE, _MAX_BARE_COUNT, _NUMBER  # avoid import cycle
+
+    out = _DATE.sub(lambda m: session.asked(m.group()), question)
+    keep = [m.span() for h in snapshot.holdings
+            for m in re.finditer(rf"(?<![\w.]){re.escape(h.symbol)}(?![\w])", out, re.I)]
+
+    def overlaps_symbol(span: tuple[int, int]) -> bool:
+        return any(span[0] < end and start < span[1] for start, end in keep)
+
+    def number(m: re.Match) -> str:
+        if overlaps_symbol(m.span()):
+            return m.group()
+        bare = not (m.group("cur") or m.group("dec") or m.group("suf") or "," in m.group("int"))
+        if bare and int(m.group("int")) <= _MAX_BARE_COUNT:
+            return m.group()
+        written = m.group().strip()
+        token = session.asked(written)
+        return m.group().replace(written, token, 1)
+
+    return _NUMBER.sub(number, out)
 
 
 def _direction(value: float, up: str, down: str) -> str:
