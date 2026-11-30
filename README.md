@@ -44,7 +44,9 @@ Sending a customer's balances and transactions to a third-party model provider i
 | Transaction dates and amounts | ❌ placeholders | ✅ |
 | Holding names and transaction descriptions (free text) | ❌ | names only |
 | Ticker symbols, asset classes, ranks, gain/loss direction | ✅ | ✅ |
-| The user's question | ✅ | ✅ |
+| The user's question (wording, tickers, small counts) | ✅ | ✅ |
+| Amounts, percentages and dates the user types | ❌ placeholders, restored in the answer | ✅ |
+| Emails, phone numbers, SSN/SIN, card, IBAN and account numbers in the question | ❌ removed | ❌ removed |
 
 ### 🔌 MCP server for coding agents
 The same 5 analytics functions are also available to external AI agents through a **Model Context Protocol (MCP) server**. Clone the repo, open it in Claude Code, and ask "Use FinVision to check how concentrated the sample portfolio is". The agent discovers the tools from [`.mcp.json`](.mcp.json) and runs the real calculations. There is one implementation behind two interfaces: the in-app assistant and the MCP server call the same code, and a test checks they return identical numbers.
@@ -270,7 +272,7 @@ This is a portfolio project, not production investment software, and it doesn't 
 - **AI context:** insights currently use a portfolio snapshot sent by the browser. Next step: build it server-side from the signed-in user's saved holdings.
 - **Retrieval:** research documents are stored in memory, without embeddings, persistence or per-user isolation.
 - **MCP:** the server runs locally over stdio and doesn't read saved accounts. A hosted version would need OAuth and per-user scoping.
-- **Privacy mode:** the user's question is still sent as typed, so a figure the user types themselves reaches the model. In masked mode the model can only compare values through ranks and size words, so answers are less nuanced than with full data. The MCP server is unchanged: it runs locally and the calling agent's own model sees the portfolio it was given.
+- **Privacy mode:** identifiers in the question are found by patterns (emails, phone numbers, SSN/SIN, card, IBAN and account numbers), so an unusual format or a name typed into the question can still reach the model. In masked mode the model can only compare values through ranks and size words, so answers are less nuanced than with full data. The MCP server is unchanged: it runs locally and the calling agent's own model sees the portfolio it was given.
 - **Guardrails:** the advice, off-topic and injection screens are pattern-based. They catch the common phrasings in the eval set, not every possible rewording; the number check is the stronger guarantee.
 - **Dependencies:** one moderate React Router advisory (open redirect) needs the breaking upgrade to v7. It isn't reachable here, since every link and redirect goes to a fixed path, but the upgrade is planned.
 

@@ -22,6 +22,12 @@ How it works
    value. Citations come from the placeholder map, so each number is tied to the
    exact tool and field it came from.
 
+The user's question gets the same treatment (``mask_question``): amounts,
+percentages and dates the user types become placeholders that are restored in
+the answer, and personal identifiers (emails, phone numbers, SSN/SIN, card,
+IBAN and account numbers) are removed outright, in both data modes, because no
+portfolio question needs them.
+
 Signed values are rendered as magnitudes ("1,200.00 USD") with a separate
 ``direction`` field ("gain"/"loss"), so the prose and the number never disagree
 about the sign.
@@ -41,6 +47,23 @@ from .schemas import Citation, PortfolioSnapshot
 DataPolicy = Literal["masked", "full"]
 
 _TOKEN = re.compile(r"\{\{([FD]\d{1,4})\}\}")
+QUESTION_SOURCE = "question"
+
+# Order matters: more specific formats first, so a card number is not half-eaten as a phone.
+_PII_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("EMAIL", re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")),
+    ("IBAN", re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b")),
+    ("CARD", re.compile(r"(?<![\w.])\d{4}(?:[ -]?\d{4}){2}[ -]?\d{1,7}(?![\w.])")),
+    ("SSN", re.compile(r"(?<![\w.])\d{3}-\d{2}-\d{4}(?![\w.])")),
+    ("PHONE", re.compile(
+        r"(?<![\w.])(?:\+?\d{1,3}[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}(?![\w.])")),
+    ("SIN", re.compile(r"(?<![\w.])\d{3}[ -]\d{3}[ -]\d{3}(?![\w.])")),
+    ("ACCOUNT", re.compile(
+        r"(?i)\b(?:account|acct|a/c|routing|transit|member|client)\s*"
+        r"(?:number|no\.?|num|id|#)?\s*[:#]?\s*[A-Z0-9][A-Z0-9 -]{3,}[A-Z0-9]\b")),
+    # Long unformatted digit runs are identifiers, not amounts (amounts carry a currency).
+    ("NUMBER_ID", re.compile(r"(?<![\w.$€£,])\d{8,}(?![\w.,])")),
+)
 
 
 def data_policy() -> DataPolicy:
@@ -76,6 +99,54 @@ class MaskingSession:
 
     def date(self, tool: str, path: str, value: str) -> str:
         return self._add("D", tool, path, value, value)
+
+
+def redact_pii(text: str) -> str:
+    """Remove personal identifiers; nothing a portfolio question needs is lost."""
+    for kind, pattern in _PII_PATTERNS:
+        text = pattern.sub(f"[REDACTED_{kind}]", text)
+    return text
+
+
+def mask_question(question: str, session: MaskingSession, snapshot: PortfolioSnapshot) -> str:
+    """The question as the model may see it: no identifiers, no customer figures.
+
+    Amounts, percentages and dates become placeholders registered in ``session``, so an
+    answer that refers to them is rendered with the user's own wording. Small bare counts
+    ("top 3") and ticker symbols stay, because the model needs them to pick a tool.
+    """
+    from .guardrails import _DATE, _MAX_BARE_COUNT, _NUMBER  # avoid import cycle
+
+    text = redact_pii(question)
+    protected: list[tuple[int, int]] = []
+    for h in snapshot.holdings:
+        pattern = rf"(?<![\w.]){re.escape(h.symbol)}(?![\w])"
+        protected += [m.span() for m in re.finditer(pattern, text, flags=re.IGNORECASE)]
+
+    def inside_symbol(start: int, end: int) -> bool:
+        return any(a <= start and end <= b for a, b in protected)
+
+    replacements: list[tuple[int, int, str]] = []
+    for i, m in enumerate(_DATE.finditer(text)):
+        replacements.append((m.start(), m.end(), session.date(
+            QUESTION_SOURCE, f"question.date[{i}]", m.group())))
+    taken = [(a, b) for a, b, _ in replacements]
+    count = 0
+    for m in _NUMBER.finditer(text):
+        start, end = m.span()
+        if inside_symbol(start, end) or any(a < end and start < b for a, b in taken):
+            continue
+        bare = not (m.group("cur") or m.group("dec") or m.group("suf") or "," in m.group("int"))
+        if bare and int(m.group("int")) <= _MAX_BARE_COUNT:
+            continue
+        shown = m.group().strip()
+        token = session._add("F", QUESTION_SOURCE, f"question[{count}]", shown, shown)
+        replacements.append((start, end, token))
+        count += 1
+
+    for start, end, token in sorted(replacements, reverse=True):
+        text = text[:start] + token + text[end:]
+    return text
 
 
 def _direction(value: float, up: str, down: str) -> str:
@@ -198,7 +269,7 @@ def render_answer(
         value = session.values.get(token)
         if value is None:
             return match.group(0)
-        if token not in seen and token.startswith("F"):
+        if token not in seen and token.startswith("F") and value.tool != QUESTION_SOURCE:
             seen.add(token)
             citations.append(Citation(
                 kind="figure", ref=value.tool, path=value.path,
