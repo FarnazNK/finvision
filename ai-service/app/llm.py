@@ -59,6 +59,8 @@ Privacy mode: you cannot see any of the customer's figures.
   {{D2}} (dates). Write a placeholder exactly as given wherever that value belongs;
   the server replaces it with the real, formatted value (it already includes the
   % sign or currency, so do not add your own).
+- Figures the user typed in the question appear as {{Q1}}, {{Q2}}; repeat one only
+  if you need to refer to it, written as given.
 - Never write digits for portfolio values, and never guess what a placeholder holds.
 - Use the descriptive fields to write naturally: rank (1 = largest), direction
   (gain/loss, up/down, inflow/outflow) and size (small, moderate, large = one fifth
@@ -340,7 +342,7 @@ def _masked_model_loop(client, question: str, snapshot: PortfolioSnapshot) -> In
         "role": "user",
         "content": (
             f"Portfolio structure: {json.dumps(privacy.masked_snapshot(snapshot), separators=(',', ':'))}"
-            f"\n\nQuestion: {question}"
+            f"\n\nQuestion: {privacy.mask_question(question, snapshot, session)}"
         ),
     }]
 

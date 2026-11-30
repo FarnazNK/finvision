@@ -9,7 +9,7 @@ from app.mcp_server import SAMPLE_PORTFOLIO, PortfolioInput
 from fakes import ScriptedClient, text, tool_calls
 
 SNAP = PortfolioInput.model_validate(SAMPLE_PORTFOLIO).to_snapshot()
-TOKEN = re.compile(r"\{\{[FD]\d+\}\}")
+TOKEN = re.compile(r"\{\{[FDQ]\d+\}\}")
 
 
 @pytest.fixture(autouse=True)
@@ -193,3 +193,42 @@ def test_holding_names_are_not_sent_to_the_model():
     holder["client"] = client
     llm.generate_insight("What is my largest position?", snapshot, client=client)
     assert "Jane Doe" not in json.dumps([r["messages"] for r in client.requests], default=str)
+
+
+# --- Figures the user types into the question -------------------------------
+
+TYPED = ["250,000", "2026-01-15", "12.5", "123456789", "$40k"]
+
+
+def test_figures_typed_in_the_question_never_reach_the_model():
+    question = ("I put $250,000 into VTI on 2026-01-15, about 12.5% of account "
+                "123456789, plus $40k in bonds. Am I over-concentrated?")
+    holder, answer = _answer_with(lambda v: f"VTI is your largest position at "
+                                            f"{v['positions'][0]['weight']}.")
+    client = ScriptedClient(tool_calls("get_concentration"), answer)
+    holder["client"] = client
+    resp = llm.generate_insight(question, SNAP, client=client)
+
+    assert resp.guardrail is None
+    sent = json.dumps([r["messages"] for r in client.requests], default=str)
+    assert [t for t in TYPED if t in sent] == []
+    assert "VTI" in sent and "{{Q1}}" in sent
+
+
+def test_question_masking_keeps_counts_and_tickers_with_digits():
+    snap = SNAP.model_copy(update={"holdings": [*SNAP.holdings, SNAP.holdings[0].model_copy(
+        update={"id": "hk", "symbol": "3988.HK", "name": "Bank of China"})]})
+    session = privacy.MaskingSession(currency="USD")
+    masked = privacy.mask_question("Show my top 3 positions and how 3988.HK did", snap, session)
+    assert masked == "Show my top 3 positions and how 3988.HK did"
+    assert session.values == {}
+
+
+def test_question_placeholder_renders_back_as_the_user_wrote_it():
+    session = privacy.MaskingSession(currency="USD")
+    masked = privacy.mask_question("Is $5,000 in AAPL a lot?", SNAP, session)
+    assert masked == "Is {{Q1}} in AAPL a lot?"
+    rendered = privacy.render_answer("You asked about {{Q1}} in AAPL.", session, SNAP,
+                                     question="Is $5,000 in AAPL a lot?")
+    assert rendered.ok and rendered.text == "You asked about $5,000 in AAPL."
+    assert not [c for c in rendered.citations if c.kind == "figure"]
