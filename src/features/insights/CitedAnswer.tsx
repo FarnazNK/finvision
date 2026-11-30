@@ -17,7 +17,7 @@ const GUARDRAIL_LABELS: Record<string, string> = {
   'refused:advice': 'Investment advice declined',
   'refused:off_topic': 'Outside what this assistant covers',
   'refused:injection': 'Instruction override blocked',
-  'fallback:offline': 'Offline mode: computed directly',
+  'fallback:offline': 'Free demo · no AI model call',
   'fallback:api_error': 'Model unavailable: computed directly',
   'fallback:timeout': 'Model timed out: computed directly',
   'fallback:unverified_numbers': 'Model figures failed verification: computed directly',

@@ -154,7 +154,7 @@ Each response carries a `guardrail` field (for example `refused:advice` or `fall
 
 ![Insights panel with each figure footnoted to the tool and field it came from](docs/screenshots/ai-insights.png)
 
-*Offline mode, so this answer was computed directly; a model answer is cited the same way.*
+*The public demo runs without an AI model to stay free, so this answer was computed directly by the analytics tools; a model answer is cited the same way.*
 
 ### Evals
 
