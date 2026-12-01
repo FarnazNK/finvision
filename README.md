@@ -44,7 +44,9 @@ Sending a customer's balances and transactions to a third-party model provider i
 | Transaction dates and amounts | ❌ placeholders | ✅ |
 | Holding names and transaction descriptions (free text) | ❌ | names only |
 | Ticker symbols, asset classes, ranks, gain/loss direction | ✅ | ✅ |
-| The user's question | ✅ | ✅ |
+| The user's question (words, tickers, small counts) | ✅ | ✅ |
+| Figures the user types into the question | ❌ placeholders | ✅ |
+| Emails, phone numbers, SSN/SIN, card, IBAN and account numbers in the question | ❌ removed | ❌ removed |
 
 ### 🔌 MCP server for coding agents
 The same 5 analytics functions are also available to external AI agents through a **Model Context Protocol (MCP) server**. Clone the repo, open it in Claude Code, and ask "Use FinVision to check how concentrated the sample portfolio is". The agent discovers the tools from [`.mcp.json`](.mcp.json) and runs the real calculations. There is one implementation behind two interfaces: the in-app assistant and the MCP server call the same code, and a test checks they return identical numbers.

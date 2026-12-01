@@ -30,6 +30,9 @@ The user's question is masked the same way (``mask_question``): amounts,
 percentages, dates and long digit runs such as account numbers typed into the
 question become ``{{Q1}}``-style placeholders before it is sent.
 
+Personal identifiers typed into the question (emails, phone numbers, SSN/SIN,
+card, IBAN and account numbers) are removed by ``redact_pii`` in both data modes.
+
 What still reaches the model
 ----------------------------
 Masking covers figures, not everything. The model still receives public ticker
@@ -53,6 +56,30 @@ from .schemas import Citation, PortfolioSnapshot
 DataPolicy = Literal["masked", "full"]
 
 _TOKEN = re.compile(r"\{\{([FDQ]\d{1,4})\}\}")
+
+# Personal identifiers a user might type into a question. None of them helps answer a
+# portfolio question, so they are removed (not placeholdered) in every data mode.
+# Order matters: more specific formats first, so a card number is not half-eaten as a phone.
+_PII_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("EMAIL", re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")),
+    ("IBAN", re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b")),
+    ("CARD", re.compile(r"(?<![\w.])\d{4}(?:[ -]?\d{4}){2}[ -]?\d{1,7}(?![\w.])")),
+    ("SSN", re.compile(r"(?<![\w.])\d{3}-\d{2}-\d{4}(?![\w.])")),
+    ("PHONE", re.compile(
+        r"(?<![\w.])(?:\+?\d{1,3}[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}(?![\w.])")),
+    ("SIN", re.compile(r"(?<![\w.])\d{3}[ -]\d{3}[ -]\d{3}(?![\w.])")),
+    ("ACCOUNT", re.compile(
+        r"(?i)\b(?:account|acct|a/c|routing|transit|member|client)\s*"
+        r"(?:number|no\.?|num|id|#)?\s*[:#]?\s*"
+        r"(?:\d[\d -]{2,}\d|[A-Z]{0,4}\d[A-Z0-9-]{3,})\b")),
+)
+
+
+def redact_pii(text: str) -> str:
+    """Remove emails, phone numbers, SSN/SIN, card, IBAN and account numbers."""
+    for kind, pattern in _PII_PATTERNS:
+        text = pattern.sub(f"[REDACTED_{kind}]", text)
+    return text
 
 
 def data_policy() -> DataPolicy:
