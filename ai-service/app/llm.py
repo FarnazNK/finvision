@@ -273,7 +273,10 @@ def _model_loop(client, question: str, snapshot: PortfolioSnapshot) -> InsightsR
     }, separators=(",", ":"))
     messages: list[dict] = [{
         "role": "user",
-        "content": f"Portfolio snapshot (source of truth): {snapshot_summary}\n\nQuestion: {question}",
+        "content": (
+            f"Portfolio snapshot (source of truth): {snapshot_summary}"
+            f"\n\nQuestion: {privacy.redact_pii(question)}"
+        ),
     }]
 
     for _ in range(MAX_STEPS):
@@ -342,7 +345,7 @@ def _masked_model_loop(client, question: str, snapshot: PortfolioSnapshot) -> In
         "role": "user",
         "content": (
             f"Portfolio structure: {json.dumps(privacy.masked_snapshot(snapshot), separators=(',', ':'))}"
-            f"\n\nQuestion: {privacy.mask_question(question, snapshot, session)}"
+            f"\n\nQuestion: {privacy.mask_question(privacy.redact_pii(question), snapshot, session)}"
         ),
     }]
 

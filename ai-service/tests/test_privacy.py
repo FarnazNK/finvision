@@ -232,3 +232,47 @@ def test_question_placeholder_renders_back_as_the_user_wrote_it():
                                      question="Is $5,000 in AAPL a lot?")
     assert rendered.ok and rendered.text == "You asked about $5,000 in AAPL."
     assert not [c for c in rendered.citations if c.kind == "figure"]
+
+
+# --- Personal identifiers typed into the question ---------------------------------------
+
+IDENTIFIERS = [
+    "jane.doe@example.com", "416-555-0199", "046 454 286", "123-45-6789",
+    "4111 1111 1111 1111", "0012-3456-789", "GB82WEST12345698765432",
+]
+SENSITIVE_QUESTION = (
+    "I'm jane.doe@example.com, phone 416-555-0199, SIN 046 454 286, SSN 123-45-6789, "
+    "card 4111 1111 1111 1111, account number 0012-3456-789, IBAN GB82WEST12345698765432. "
+    "What is my largest position?"
+)
+
+
+@pytest.mark.parametrize("mode", ["masked", "full"])
+def test_identifiers_in_the_question_never_reach_the_model(monkeypatch, mode):
+    monkeypatch.setenv("FINVISION_MODEL_DATA", mode)
+    client = ScriptedClient(text("VTI is your largest position."))
+
+    llm.generate_insight(SENSITIVE_QUESTION, SNAP, client=client)
+
+    sent = json.dumps([r["messages"] for r in client.requests], default=str)
+    assert [value for value in IDENTIFIERS if value in sent] == []
+    assert "[REDACTED_EMAIL]" in sent and "largest position" in sent
+
+
+@pytest.mark.parametrize(
+    ("question", "kept"),
+    [
+        ("Is 2024 a good year to compare?", "2024"),
+        ("What happened to AAPL today?", "AAPL"),
+        ("Show my top 10 holdings", "10"),
+        ("What share of my account is in bonds?", "account is in bonds"),
+    ],
+)
+def test_identifier_redaction_leaves_ordinary_questions_alone(question, kept):
+    assert kept in privacy.redact_pii(question)
+
+
+def test_labelled_account_and_client_ids_are_redacted():
+    redacted = privacy.redact_pii("My acct # 778899 and client id AB12345 at the bank")
+    assert "778899" not in redacted and "AB12345" not in redacted
+    assert "at the bank" in redacted
