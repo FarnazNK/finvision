@@ -25,7 +25,10 @@ from .market_data import FinnhubClient, MarketDataError
 from .observability import RequestMetricsMiddleware, request_metrics
 from .persistence import HoldingRecord, SessionLocal, UserRecord
 from .rag import Document, InMemoryRetriever
-from .risk import RiskInputError, risk_report
+from .fx_valuation import FxRates, rates_from_quotes, to_base_prices, value_portfolio
+from .portfolio_optimizer import OptimizationError, PortfolioConstraints, optimization_report
+from .risk_backtesting import backtest_report
+from .risk_engine import RiskInputError, risk_report
 from .security import (
     create_access_token,
     decode_access_token,
@@ -48,7 +51,12 @@ from .schemas import (
     HoldingResponse,
     LoginRequest,
     RegisterRequest,
+    BacktestRequest,
+    ConstraintsModel,
+    OptimizeRequest,
+    PriceHistoryRequest,
     RiskRequest,
+    ValuationRequest,
     UserResponse,
 )
 
@@ -321,37 +329,76 @@ def market_search(
     )
 
 
-@app.post("/api/analytics/risk")
-def portfolio_risk(
-    req: RiskRequest,
-    _: None = Depends(enforce_rate_limit),
-) -> dict:
-    """Historical risk and performance for the prices and weights sent.
+_DISCLAIMER = ("Historical statistics for the prices provided. Optimized weights are fitted "
+               "in sample. Not a forecast and not investment advice.")
 
-    Deterministic and stateless: nothing is stored and no model is called, so it
-    is open under the per-IP rate limit like the market-data routes. Results
-    describe the past period only; they are not forecasts or advice.
-    """
+
+def _base_prices(req: PriceHistoryRequest) -> dict[str, list[float]]:
+    if not req.currencies:
+        return req.prices
+    return to_base_prices(req.prices, req.currencies, req.fxHistory or {}, req.baseCurrency)
+
+
+def _constraints(model: ConstraintsModel) -> PortfolioConstraints:
+    return PortfolioConstraints(min_weight=model.minWeight, max_weight=model.maxWeight,
+                                groups=model.groups, group_min=model.groupMin,
+                                group_max=model.groupMax)
+
+
+def _quant(run) -> dict:
+    """Run a deterministic analytics call and map input errors to 422."""
     try:
-        report = risk_report(
-            req.prices,
-            req.weights,
-            benchmark=req.benchmark,
-            risk_free_rate=req.riskFreeRate,
-            confidence=req.confidence,
-            periods_per_year=req.periodsPerYear,
-            max_weight=req.maxWeight,
-            rebalance_every=req.rebalanceEvery,
-            cost_bps=req.costBps,
-            lookback=req.lookback,
-        )
+        report = run()
+    except (RiskInputError, OptimizationError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    report["disclaimer"] = _DISCLAIMER
+    return report
+
+
+# The analytics routes are deterministic and stateless: nothing is stored and no
+# model is called, so they are open under the per-IP rate limit like the
+# market-data routes. Request sizes are bounded in the schemas.
+
+@app.post("/api/analytics/risk")
+def portfolio_risk(req: RiskRequest, _: None = Depends(enforce_rate_limit)) -> dict:
+    """Portfolio and asset risk, covariance and correlation, risk contributions,
+    diversification, VaR/CVaR, drawdown and benchmark beta/alpha."""
+    return _quant(lambda: {"baseCurrency": req.baseCurrency.upper(), **risk_report(
+        _base_prices(req), req.weights, benchmark=req.benchmark,
+        risk_free_rate=req.riskFreeRate, confidence=req.confidence,
+        periods_per_year=req.periodsPerYear, covariance_method=req.covarianceMethod)})
+
+
+@app.post("/api/analytics/optimize")
+def portfolio_optimize(req: OptimizeRequest, _: None = Depends(enforce_rate_limit)) -> dict:
+    """Markowitz minimum-variance and maximum-Sharpe portfolios and the efficient
+    frontier under weight and group constraints."""
+    return _quant(lambda: optimization_report(
+        _base_prices(req), _constraints(req.constraints), req.weights, req.riskFreeRate,
+        req.covarianceMethod, req.periodsPerYear, req.frontierPoints))
+
+
+@app.post("/api/analytics/backtest")
+def portfolio_backtest(req: BacktestRequest, _: None = Depends(enforce_rate_limit)) -> dict:
+    """Walk-forward out-of-sample strategy backtest and VaR model backtest."""
+    return _quant(lambda: backtest_report(
+        _base_prices(req), req.weights, req.lookback, req.rebalanceEvery, req.costBps,
+        _constraints(req.constraints), req.covarianceMethod, req.riskFreeRate,
+        req.varWindow, req.varConfidence, req.periodsPerYear))
+
+
+@app.post("/api/portfolio/valuation")
+def portfolio_valuation(req: ValuationRequest, _: None = Depends(enforce_rate_limit)) -> dict:
+    """Holdings normalized into the portfolio's base currency, with consistency checks."""
+    def run():
+        base = req.portfolio.baseCurrency
+        fx = (FxRates.create(base, req.fxRates) if req.fxRates is not None
+              else rates_from_quotes(base, req.fxQuotes))
+        return value_portfolio(req.portfolio, fx)
+    try:
+        return run()
     except RiskInputError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    report["disclaimer"] = (
-        "Historical, in-sample statistics for the prices provided. "
-        "Not a forecast and not investment advice."
-    )
-    return report
 
 
 @app.post("/api/insights", response_model=InsightsResponse)

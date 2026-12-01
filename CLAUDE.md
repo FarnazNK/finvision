@@ -17,6 +17,7 @@ Portfolio tracker with an AI assistant. Two rules define the product, and every 
 | `src/` | React + TypeScript dashboard (Vite, Zustand, Zod) |
 | `src/services/priceModel.ts` | Correlated GBM price simulation for the demo (statistically tested) |
 | `ai-service/app/` | FastAPI backend: `llm.py` (tool loop), `privacy.py`, `guardrails.py`, `analytics.py`, `billing.py` (Stripe), `mcp_server.py` |
+| `ai-service/app/risk_engine.py`, `portfolio_optimizer.py`, `risk_backtesting.py`, `fx_valuation.py` | Quant module: covariance and risk, Markowitz optimization, out-of-sample backtesting, multi-currency valuation |
 | `ai-service/evals/cases.json` | Assistant eval set, run with `python -m evals.run` |
 | `.mcp.json` | Registers the FinVision MCP server, so you can call the real analytics tools while working |
 
@@ -45,6 +46,7 @@ A change is done when the tests, typecheck, lint and evals that touch it pass.
   in `billing.verify_event` before anything is applied.
 - **Billing is server-side.** Pro access is decided by `billing.is_pro` on the server, never by the
   client. Never log card data, Stripe secrets or webhook payloads.
+- **No look-ahead in backtests.** `risk_backtesting` may only use returns up to each decision date; the look-ahead tests in `tests/test_risk_backtesting.py` must keep passing.
 - **Simulated prices stay realistic.** Changes to `priceModel.ts` must keep `priceModel.test.ts`
   passing (volatility, correlation and bounded intraday moves).
 - **Secrets and lockfiles.** Never edit `.env` files or keys. Change dependencies with `npm install`,

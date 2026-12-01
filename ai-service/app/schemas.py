@@ -184,24 +184,29 @@ class HoldingResponse(HoldingCreate):
 
 MAX_RISK_SYMBOLS = 20
 MAX_RISK_PERIODS = 2520  # ten years of daily closes
+CovarianceMethod = Literal["sample", "ewma", "ledoit_wolf"]
 
 
-class RiskRequest(BaseModel):
-    """Aligned close prices (oldest first) for the risk and performance report."""
+class PriceHistoryRequest(BaseModel):
+    """Aligned close prices, oldest first, one series per symbol.
+
+    Prices can be in different currencies: give ``currencies`` (symbol -> code)
+    and ``fxHistory`` (code -> base-currency units per one unit, aligned with the
+    prices), and every series is converted to ``baseCurrency`` before any return
+    is computed, so returns include the currency effect.
+    """
 
     prices: dict[str, list[float]] = Field(..., min_length=1, max_length=MAX_RISK_SYMBOLS)
     weights: Optional[dict[str, float]] = None
-    benchmark: Optional[list[float]] = Field(default=None, max_length=MAX_RISK_PERIODS)
     riskFreeRate: float = Field(default=0.0, ge=-0.05, le=0.25)
-    confidence: float = Field(default=0.95, ge=0.8, le=0.995)
     periodsPerYear: int = Field(default=252, ge=1, le=366)
-    maxWeight: float = Field(default=1.0, gt=0, le=1)
-    rebalanceEvery: int = Field(default=21, ge=0, le=MAX_RISK_PERIODS)
-    costBps: float = Field(default=0.0, ge=0, le=500)
-    lookback: int = Field(default=126, ge=20, le=MAX_RISK_PERIODS)
+    covarianceMethod: CovarianceMethod = "ledoit_wolf"
+    baseCurrency: str = Field(default="USD", min_length=3, max_length=3)
+    currencies: Optional[dict[str, str]] = None
+    fxHistory: Optional[dict[str, list[float]]] = Field(default=None, max_length=10)
 
     @model_validator(mode="after")
-    def _check_shapes(self) -> "RiskRequest":
+    def _check_shapes(self):
         lengths = {len(v) for v in self.prices.values()}
         if len(lengths) != 1:
             raise ValueError("all price series must have the same length")
@@ -211,8 +216,66 @@ class RiskRequest(BaseModel):
         for symbol in self.prices:
             if not 1 <= len(symbol) <= 20:
                 raise ValueError("symbols must be 1 to 20 characters")
-        if self.benchmark is not None and len(self.benchmark) != n:
-            raise ValueError("benchmark must have the same length as the price series")
         if self.weights is not None and set(self.weights) - set(self.prices):
             raise ValueError("weights refer to symbols without prices")
+        if self.currencies is not None and set(self.currencies) - set(self.prices):
+            raise ValueError("currencies refer to symbols without prices")
+        for series in (self.fxHistory or {}).values():
+            if len(series) != n:
+                raise ValueError("each FX history must have the same length as the prices")
+        return self
+
+
+class ConstraintsModel(BaseModel):
+    """Per-asset bounds and group (e.g. asset class) limits for optimization."""
+
+    minWeight: float = Field(default=0.0, ge=-1, le=1)
+    maxWeight: float = Field(default=1.0, gt=0, le=2)
+    groups: dict[str, list[str]] = Field(default_factory=dict, max_length=10)
+    groupMin: dict[str, float] = Field(default_factory=dict)
+    groupMax: dict[str, float] = Field(default_factory=dict)
+
+
+class RiskRequest(PriceHistoryRequest):
+    benchmark: Optional[list[float]] = Field(default=None, max_length=MAX_RISK_PERIODS)
+    confidence: float = Field(default=0.95, ge=0.8, le=0.995)
+
+    @model_validator(mode="after")
+    def _check_benchmark(self):
+        n = len(next(iter(self.prices.values())))
+        if self.benchmark is not None and len(self.benchmark) != n:
+            raise ValueError("benchmark must have the same length as the price series")
+        return self
+
+
+class OptimizeRequest(PriceHistoryRequest):
+    constraints: ConstraintsModel = Field(default_factory=ConstraintsModel)
+    frontierPoints: int = Field(default=25, ge=5, le=60)
+
+
+class BacktestRequest(PriceHistoryRequest):
+    constraints: ConstraintsModel = Field(default_factory=ConstraintsModel)
+    lookback: int = Field(default=126, ge=20, le=1260)
+    rebalanceEvery: int = Field(default=21, ge=10, le=252)
+    costBps: float = Field(default=0.0, ge=0, le=500)
+    varWindow: int = Field(default=250, ge=50, le=1260)
+    varConfidence: float = Field(default=0.99, ge=0.9, le=0.995)
+
+
+class ValuationRequest(BaseModel):
+    """Value a portfolio in its base currency from rates or pair quotes.
+
+    ``fxRates``: base-currency units per one unit of each currency.
+    ``fxQuotes``: pair quotes like ``{"EUR/USD": 1.08}`` (1 EUR = 1.08 USD),
+    checked for triangular consistency.
+    """
+
+    portfolio: PortfolioSnapshot
+    fxRates: Optional[dict[str, float]] = Field(default=None, max_length=50)
+    fxQuotes: Optional[dict[str, float]] = Field(default=None, max_length=100)
+
+    @model_validator(mode="after")
+    def _one_source(self):
+        if (self.fxRates is None) == (self.fxQuotes is None):
+            raise ValueError("give exactly one of fxRates or fxQuotes")
         return self
