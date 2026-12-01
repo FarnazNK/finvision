@@ -25,6 +25,7 @@ from .market_data import FinnhubClient, MarketDataError
 from .observability import RequestMetricsMiddleware, request_metrics
 from .persistence import HoldingRecord, SessionLocal, UserRecord
 from .rag import Document, InMemoryRetriever
+from .risk import RiskInputError, risk_report
 from .security import (
     create_access_token,
     decode_access_token,
@@ -47,6 +48,7 @@ from .schemas import (
     HoldingResponse,
     LoginRequest,
     RegisterRequest,
+    RiskRequest,
     UserResponse,
 )
 
@@ -317,6 +319,39 @@ def market_search(
             for item in data.get("result", [])
         ]
     )
+
+
+@app.post("/api/analytics/risk")
+def portfolio_risk(
+    req: RiskRequest,
+    _: None = Depends(enforce_rate_limit),
+) -> dict:
+    """Historical risk and performance for the prices and weights sent.
+
+    Deterministic and stateless: nothing is stored and no model is called, so it
+    is open under the per-IP rate limit like the market-data routes. Results
+    describe the past period only; they are not forecasts or advice.
+    """
+    try:
+        report = risk_report(
+            req.prices,
+            req.weights,
+            benchmark=req.benchmark,
+            risk_free_rate=req.riskFreeRate,
+            confidence=req.confidence,
+            periods_per_year=req.periodsPerYear,
+            max_weight=req.maxWeight,
+            rebalance_every=req.rebalanceEvery,
+            cost_bps=req.costBps,
+            lookback=req.lookback,
+        )
+    except RiskInputError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    report["disclaimer"] = (
+        "Historical, in-sample statistics for the prices provided. "
+        "Not a forecast and not investment advice."
+    )
+    return report
 
 
 @app.post("/api/insights", response_model=InsightsResponse)

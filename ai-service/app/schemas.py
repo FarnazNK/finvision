@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 AssetClass = Literal["equity", "fixed_income", "cash", "alternative", "crypto"]
 TxnType = Literal["buy", "sell", "dividend", "deposit", "withdrawal", "fee"]
@@ -181,3 +181,38 @@ class HoldingCreate(BaseModel):
 
 class HoldingResponse(HoldingCreate):
     id: int
+
+MAX_RISK_SYMBOLS = 20
+MAX_RISK_PERIODS = 2520  # ten years of daily closes
+
+
+class RiskRequest(BaseModel):
+    """Aligned close prices (oldest first) for the risk and performance report."""
+
+    prices: dict[str, list[float]] = Field(..., min_length=1, max_length=MAX_RISK_SYMBOLS)
+    weights: Optional[dict[str, float]] = None
+    benchmark: Optional[list[float]] = Field(default=None, max_length=MAX_RISK_PERIODS)
+    riskFreeRate: float = Field(default=0.0, ge=-0.05, le=0.25)
+    confidence: float = Field(default=0.95, ge=0.8, le=0.995)
+    periodsPerYear: int = Field(default=252, ge=1, le=366)
+    maxWeight: float = Field(default=1.0, gt=0, le=1)
+    rebalanceEvery: int = Field(default=21, ge=0, le=MAX_RISK_PERIODS)
+    costBps: float = Field(default=0.0, ge=0, le=500)
+    lookback: int = Field(default=126, ge=20, le=MAX_RISK_PERIODS)
+
+    @model_validator(mode="after")
+    def _check_shapes(self) -> "RiskRequest":
+        lengths = {len(v) for v in self.prices.values()}
+        if len(lengths) != 1:
+            raise ValueError("all price series must have the same length")
+        n = lengths.pop()
+        if not 30 <= n <= MAX_RISK_PERIODS:
+            raise ValueError(f"each price series needs 30 to {MAX_RISK_PERIODS} observations")
+        for symbol in self.prices:
+            if not 1 <= len(symbol) <= 20:
+                raise ValueError("symbols must be 1 to 20 characters")
+        if self.benchmark is not None and len(self.benchmark) != n:
+            raise ValueError("benchmark must have the same length as the price series")
+        if self.weights is not None and set(self.weights) - set(self.prices):
+            raise ValueError("weights refer to symbols without prices")
+        return self

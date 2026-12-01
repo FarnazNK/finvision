@@ -10,3 +10,4 @@ boto3>=1.35,<2
 strawberry-graphql[fastapi]>=0.260,<1
 prometheus-client>=0.21,<1
 stripe>=11,<18
+numpy>=1.26,<3
