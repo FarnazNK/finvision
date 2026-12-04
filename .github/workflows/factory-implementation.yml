@@ -30,13 +30,19 @@ jobs:
           FACTORY_MODEL: ${{ vars.FACTORY_MODEL }}
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
+          FACTORY_INPUT_USD_PER_MTOK: ${{ vars.FACTORY_INPUT_USD_PER_MTOK }}
+          FACTORY_OUTPUT_USD_PER_MTOK: ${{ vars.FACTORY_OUTPUT_USD_PER_MTOK }}
           FACTORY_PATHS: ${{ inputs.paths }}
         run: python3 scripts/factory_orchestrator.py
+      - name: Agent execution summary
+        if: always()
+        run: python3 scripts/factory_summary.py >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: factory-proposal
           path: |
+            factory-usage.json
             factory-report.json
             factory-bundle.json
           retention-days: 7
