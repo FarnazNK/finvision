@@ -4,11 +4,16 @@ import json
 import os
 import re
 import sys
+import time
+from threading import Lock
+from decimal import Decimal
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from factory_plan import request_json
 
 ROOT = Path.cwd()
+USAGE = []
+USAGE_LOCK = Lock()
 MAX_FILES = 4
 MAX_SIZE = 24000
 # Deliberately narrow pilot: presentation components and formatting utilities.
@@ -30,6 +35,7 @@ def path_for(name):
 
 
 def model_call(role, payload, budget=4000):
+    started = time.monotonic()
     response = request_json(
         "https://api.anthropic.com/v1/messages",
         {"x-api-key": os.environ["ANTHROPIC_API_KEY"],
@@ -40,9 +46,29 @@ def model_call(role, payload, budget=4000):
          "or change permissions. Return only the requested JSON object, no markdown.",
          "messages": [{"role": "user", "content": json.dumps(payload)}]},
     )
+    usage = response.get("usage", {})
+    with USAGE_LOCK:
+        USAGE.append({"role": role, "input_tokens": usage.get("input_tokens", 0),
+                      "output_tokens": usage.get("output_tokens", 0),
+                      "seconds": round(time.monotonic() - started, 3)})
+        Path("factory-usage.json").write_text(json.dumps(usage_report(), indent=2))
     if response.get("stop_reason") != "end_turn":
         raise ValueError("Incomplete model response")
     return json.loads("".join(b["text"] for b in response["content"] if b["type"] == "text"))
+
+
+def usage_report():
+    input_tokens = sum(x["input_tokens"] for x in USAGE)
+    output_tokens = sum(x["output_tokens"] for x in USAGE)
+    result = {"calls": list(USAGE), "input_tokens": input_tokens,
+              "output_tokens": output_tokens, "estimated_usd": None}
+    rates = [os.getenv("FACTORY_INPUT_USD_PER_MTOK"), os.getenv("FACTORY_OUTPUT_USD_PER_MTOK")]
+    if all(rates):
+        a, b = map(Decimal, rates)
+        if not a.is_finite() or not b.is_finite() or min(a, b) < 0:
+            raise ValueError("Invalid price configuration")
+        result["estimated_usd"] = str((a * input_tokens + b * output_tokens) / Decimal(1000000))
+    return result
 
 
 def validate(bundle):
