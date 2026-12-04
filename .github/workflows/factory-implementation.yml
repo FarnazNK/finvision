@@ -1,0 +1,74 @@
+name: Factory implementation pilot
+on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Open maintainer issue, synthetic data only
+        required: true
+        type: number
+      paths:
+        description: JSON array of 1-4 approved presentation or utility file paths
+        required: true
+        type: string
+permissions:
+  contents: read
+  issues: read
+concurrency:
+  group: factory-implementation-${{ inputs.issue_number }}
+  cancel-in-progress: false
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Generate and independently review candidate
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FACTORY_MODEL: ${{ vars.FACTORY_MODEL }}
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          FACTORY_PATHS: ${{ inputs.paths }}
+        run: python3 scripts/factory_orchestrator.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: factory-proposal
+          path: |
+            factory-report.json
+            factory-bundle.json
+          retention-days: 7
+  validate:
+    needs: propose
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: factory-proposal
+      - run: python3 scripts/factory_orchestrator.py apply
+      - name: Independent frontend validation
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test -- --runInBand
+          npm run build
+          npm audit --omit=dev --audit-level=high
+      - name: Export reviewed patch
+        run: git diff -- src/ > factory.patch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: factory-validated-patch
+          path: factory.patch
+          retention-days: 7
