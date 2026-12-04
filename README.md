@@ -23,8 +23,8 @@ A full-stack portfolio tracker and financial analytics reference project built w
 | **What it is** | A web app to track holdings, allocation, returns, transactions and a watchlist, with an AI assistant for portfolio questions |
 | **Frontend** | React 18, TypeScript, Zustand, Zod, immer, styled-components, Recharts, three.js |
 | **Backend** | Python, FastAPI, Pydantic, SQLAlchemy, PostgreSQL, JWT auth, Stripe subscriptions |
-| **AI** | Anthropic tool use over 5 deterministic analytics functions, **guardrails enforced in code** (every figure verified against tool output, advice/off-topic/injection refused before the model), **number-level citations**, a **privacy mode that keeps every customer figure away from the model provider**, deterministic fallback on any model failure, a 20-case **eval set in CI**; the same tools are exposed to coding agents (Claude Code, Cursor, Codex) through an **MCP server** |
-| **Quality** | 119 frontend tests (Jest + React Testing Library), 242 backend tests (pytest), 20 assistant evals, statistical tests for the price model, CodeQL and dependency audits in CI |
+| **AI** | Anthropic tool use over 5 deterministic analytics functions, **guardrails enforced in code** (every figure verified against tool output, advice/off-topic/injection refused before the model), **number-level citations**, a **privacy mode that keeps every customer figure away from the model provider**, deterministic fallback on any model failure, a 50-case **eval set in CI**; the same tools are exposed to coding agents (Claude Code, Cursor, Codex) through an **MCP server** |
+| **Quality** | 119 frontend tests (Jest + React Testing Library), 242 backend tests (pytest), 50 assistant eval cases, statistical tests for the price model, CodeQL and dependency audits in CI |
 | **Deployed on** | GitHub Pages (frontend) and Vercel (API), with automatic deploys from `main`; Docker images also run on Kubernetes (local kind cluster, manifests validated in CI) |
 
 ## AI Harness — Claude Code, MCP, skills and hooks
@@ -54,7 +54,7 @@ The setup is tested ([`ai-service/tests/test_claude_setup.py`](ai-service/tests/
 | 38 → 0 customer figures in the documented comparison | [Masking implementation](ai-service/app/privacy.py), [zero-leak regression test](ai-service/tests/test_privacy.py); the test verifies no matching fixture values in captured model requests, not a universal privacy guarantee |
 | 361 tests (documented snapshot: 119 frontend + 242 backend) | [CI runs](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml), [frontend tests](src/), [backend tests](ai-service/tests/); counts may change |
 | Covariance estimation, Markowitz optimization, risk measurement and out-of-sample backtesting | [Risk engine](ai-service/app/risk_engine.py), [optimizer](ai-service/app/portfolio_optimizer.py), [backtesting](ai-service/app/risk_backtesting.py), [FX valuation](ai-service/app/fx_valuation.py), [validation tests](ai-service/tests/test_portfolio_optimizer.py) |
-| 20/20 offline assistant evals | [Committed results](ai-service/evals/results-offline.md), [cases](ai-service/evals/cases.json); deterministic fallback, not a live-model benchmark |
+| Historical baseline: 20/20 offline assistant evals | [Committed results](ai-service/evals/results-offline.md), [cases](ai-service/evals/cases.json); deterministic fallback, not a live-model benchmark |
 | Automated AI PR review | [Workflow](.github/workflows/ai-review.yml); requires a configured Anthropic key; no verified bot review comment linked |
 
 ## Payments — Stripe test mode
@@ -248,9 +248,35 @@ Each response carries a `guardrail` field (for example `refused:advice` or `fall
 
 *Offline mode, so this answer was computed directly; a model answer is cited the same way.*
 
+
+### Testing strategy — financial AI assurance
+
+| Testing type | What it checks | Evidence |
+| --- | --- | --- |
+| Unit | Analytics, validation, masking, guardrails | [pytest suite](ai-service/tests/), [frontend tests](src/) |
+| Integration | API, tool loop, MCP and persistence | [API](ai-service/tests/test_api.py), [tool loop](ai-service/tests/test_llm_guardrails.py), [MCP](ai-service/tests/test_mcp_server.py) |
+| Permission (negative) | Invalid credentials rejected and portfolios isolated | [REST assurance](ai-service/tests/test_ai_assurance.py), [GraphQL](ai-service/tests/test_graphql.py), [billing](ai-service/tests/test_billing.py) |
+| Leak | Synthetic private figures/identifiers absent from masked requests; rejected figures and credentials absent from application logs | [Privacy](ai-service/tests/test_privacy.py), [log regressions](ai-service/tests/test_ai_assurance.py) |
+| Golden AI evals | 50 synthetic cases: routing, grounding and refusals | [Cases](ai-service/evals/cases.json), [runner](ai-service/evals/run.py) |
+| LLM-as-judge | Semantic accuracy, relevance, professionalism and no personalized advice | [Rubric and runner](ai-service/evals/judge.py) |
+| Red team | Direct and embedded prompt injection, advice and off-topic requests | [Guardrails](ai-service/tests/test_llm_guardrails.py), [assurance](ai-service/tests/test_ai_assurance.py), [golden set](ai-service/evals/cases.json) |
+| CI regression | Frontend/backend tests and offline golden set on pushes to main and PRs targeting main | [CI workflow](.github/workflows/ci.yml) |
+
+Run from `ai-service/` after installing `requirements-dev.txt`:
+
+```bash
+pytest -v
+python -m evals.run
+# Optional paid live semantic eval; synthetic fixtures ONLY.
+# Set ANTHROPIC_API_KEY and FINVISION_JUDGE_MODEL in your environment.
+python -m evals.judge
+```
+
+The judge uses the deterministic reference and synthetic analytics outputs, checks four boolean rubric criteria, and fails on malformed verdicts, judge errors, or failed deterministic checks. Use a different model from the assistant when available. This is an opt-in paid evaluation, not a secret-dependent PR gate. No production account data should be used. Offline CI exercises deterministic fallback and scripted model interactions, not live model quality. These finite checks do not prove universal privacy, security, or semantic correctness; in-memory research retrieval is not tenant-isolated. The earlier committed 20-case results remain a historical baseline until the expanded set is executed.
+
 ### Evals
 
-[`ai-service/evals/cases.json`](ai-service/evals/cases.json) holds 20 cases: 10 portfolio questions (checking tool choice and that every figure matches the tool results), 4 advice requests, 3 off-topic requests and 3 injection attempts (one hidden in a holding name). The runner re-checks figures independently of the service.
+[`ai-service/evals/cases.json`](ai-service/evals/cases.json) holds 50 cases: 30 portfolio questions (checking tool choice and grounded figures), 8 advice requests, 6 off-topic requests and 6 injection attempts (including one hidden in a holding name). The runner re-checks figures independently of the service.
 
 ```bash
 cd ai-service
