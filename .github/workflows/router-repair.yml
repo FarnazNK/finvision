@@ -1,4 +1,5 @@
 name: Temporary React Router security repair
+# Retry with Jest Encoding API compatibility fix.
 on:
   push:
     branches:
