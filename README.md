@@ -2,6 +2,10 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+**Explore your portfolio, understand asset allocation, and ask AI questions backed by reproducible financial calculations.**
+
+FinVision combines a portfolio dashboard with a financial analytics MCP server for developers building AI-powered finance tools. Start with the linked demo and sample data; this is a reference project, not investment advice or a production brokerage service.
+
 A full-stack portfolio tracker and financial analytics reference project built with React, TypeScript, Python and FastAPI. Explore holdings, asset allocation, portfolio concentration and unrealized gains through an interactive dashboard, or ask an AI assistant backed by deterministic financial calculation tools. The same analytics are available through a local Model Context Protocol (MCP) server for coding agents.
 
 **Useful for:** developers exploring financial dashboards, grounded LLM tool calling, MCP integration and testable portfolio analytics.
