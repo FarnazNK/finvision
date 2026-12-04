@@ -15,16 +15,19 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install local coding model
+        run: bash scripts/factory_setup.sh
       - name: Generate bounded implementation plan
         env:
           GH_TOKEN: ${{ github.token }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          FACTORY_MODEL: ${{ vars.FACTORY_MODEL }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
         run: python3 scripts/factory_plan.py
       - uses: actions/upload-artifact@v4

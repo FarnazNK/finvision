@@ -47,6 +47,16 @@ class FactoryBoundaryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 factory.validate({"files": [{**self.item, "content": content}]})
 
+    def test_local_inference_contract(self):
+        import factory_local
+        fake = SimpleNamespace(create_chat_completion=lambda **kwargs: {
+            "choices": [{"finish_reason": "stop", "message": {"content": '{"approved": true}'}}],
+            "usage": {"prompt_tokens": 12, "completion_tokens": 4}})
+        with patch.object(factory_local, "_MODEL", fake):
+            raw, usage = factory_local.infer("review", {"synthetic": True}, 100)
+        self.assertEqual(json.loads(raw), {"approved": True})
+        self.assertEqual(usage, {"input_tokens": 12, "output_tokens": 4})
+
     def test_backend_allowlist(self):
         target = self.root / "ai-service/app/rag.py"
         target.parent.mkdir(parents=True)

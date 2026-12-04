@@ -19,19 +19,20 @@ concurrency:
 jobs:
   propose:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install local coding model
+        run: bash scripts/factory_setup.sh
       - name: Generate and independently review candidate
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          FACTORY_MODEL: ${{ vars.FACTORY_MODEL }}
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
-          FACTORY_INPUT_USD_PER_MTOK: ${{ vars.FACTORY_INPUT_USD_PER_MTOK }}
-          FACTORY_OUTPUT_USD_PER_MTOK: ${{ vars.FACTORY_OUTPUT_USD_PER_MTOK }}
           FACTORY_PATHS: ${{ inputs.paths }}
         run: python3 scripts/factory_orchestrator.py
       - name: Agent execution summary
@@ -88,7 +89,7 @@ jobs:
     needs: [propose, validate]
     if: needs.validate.outputs.passed == 'false'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
         with:
@@ -99,15 +100,16 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: factory-first-checks
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install local coding model
+        run: bash scripts/factory_setup.sh
       - name: Repair once and review again
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          FACTORY_MODEL: ${{ vars.FACTORY_MODEL }}
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
           FACTORY_PATHS: ${{ inputs.paths }}
-          FACTORY_INPUT_USD_PER_MTOK: ${{ vars.FACTORY_INPUT_USD_PER_MTOK }}
-          FACTORY_OUTPUT_USD_PER_MTOK: ${{ vars.FACTORY_OUTPUT_USD_PER_MTOK }}
         run: python3 scripts/factory_orchestrator.py repair
       - name: Repair usage summary
         if: always()
