@@ -1,4 +1,8 @@
 import '@testing-library/jest-dom';
+import { TextEncoder, TextDecoder } from 'node:util';
+
+// React Router v7 needs the Encoding API, which Jest's jsdom lacks.
+Object.assign(globalThis, { TextEncoder, TextDecoder });
 
 // jsdom doesn't implement matchMedia — needed by AppThemeProvider and any
 // components using prefers-color-scheme.
