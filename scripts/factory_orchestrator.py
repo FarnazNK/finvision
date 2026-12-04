@@ -16,8 +16,8 @@ USAGE = []
 USAGE_LOCK = Lock()
 MAX_FILES = 4
 MAX_SIZE = 24000
-# Deliberately narrow pilot: presentation components and formatting utilities.
-ALLOWED = re.compile(r"src/(?:components/(?:primitives|charts)|utils)/[A-Za-z0-9_/-]+\.(?:ts|tsx)")
+# Explicit pilot allowlist: presentation, utilities and selected backend modules.
+ALLOWED = re.compile(r"(?:src/(?:components/(?:primitives|charts)|utils)/[A-Za-z0-9_/-]+\.(?:ts|tsx)|ai-service/app/(?:rag|market_data|observability)\.py)")
 
 
 def path_for(name):
@@ -123,7 +123,22 @@ def generate():
     context = {"issue": {"title": issue["title"][:500], "body": (issue.get("body") or "")[:6000]},
                "sources": sources, "rules": (ROOT / "CLAUDE.md").read_text()[:12000]}
     plan = model_call("architect", {**context, "request": "Return {plan: string, acceptance: [string]}."}, 1800)
-    candidate = model_call("developer", {**context, "plan": plan, "request": "Return {files: [{path: string, content: complete replacement string}]}. Only modify supplied files."}, 8000)
+    repair_mode = sys.argv[1:] == ["repair"]
+    if repair_mode:
+        previous = json.loads(Path("factory-bundle.json").read_text())
+        validate(previous)
+        if any(item["path"] not in sources for item in previous["files"]):
+            raise ValueError("Previous proposal exceeds authorized scope")
+        failed = json.loads(Path("factory-checks.json").read_text())
+        if failed.get("passed") is not False:
+            raise ValueError("Repair requires a failed validation")
+        candidate = model_call("test failure repair developer", {
+            **context, "plan": plan, "candidate": previous,
+            "failed_checks": failed.get("failed_checks", []),
+            "request": "Return {files: [{path: string, content: complete replacement string}]}. Correct failures using only supplied files. Do not disable tests or checks."
+        }, 8000)
+    else:
+        candidate = model_call("developer", {**context, "plan": plan, "request": "Return {files: [{path: string, content: complete replacement string}]}. Only modify supplied files."}, 8000)
     files = candidate["files"]
     for item in files:
         if item["path"] not in sources:
@@ -159,7 +174,7 @@ def generate():
 if __name__ == "__main__":
     if sys.argv[1:] == ["apply"]:
         apply_bundle(json.loads(Path("factory-bundle.json").read_text()))
-    elif not sys.argv[1:]:
+    elif sys.argv[1:] in ([], ["repair"]):
         generate()
     else:
         raise SystemExit("Unknown command")
