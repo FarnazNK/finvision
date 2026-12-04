@@ -1,0 +1,184 @@
+name: Factory implementation pilot
+on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Open maintainer issue, synthetic data only
+        required: true
+        type: number
+      paths:
+        description: JSON array of 1-4 approved frontend or selected backend paths
+        required: true
+        type: string
+permissions:
+  contents: read
+  issues: read
+concurrency:
+  group: factory-implementation-${{ inputs.issue_number }}
+  cancel-in-progress: false
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Generate and independently review candidate
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FACTORY_MODEL: ${{ vars.FACTORY_MODEL }}
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          FACTORY_INPUT_USD_PER_MTOK: ${{ vars.FACTORY_INPUT_USD_PER_MTOK }}
+          FACTORY_OUTPUT_USD_PER_MTOK: ${{ vars.FACTORY_OUTPUT_USD_PER_MTOK }}
+          FACTORY_PATHS: ${{ inputs.paths }}
+        run: python3 scripts/factory_orchestrator.py
+      - name: Agent execution summary
+        if: always()
+        run: python3 scripts/factory_summary.py >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: factory-proposal
+          path: |
+            factory-usage.json
+            factory-report.json
+            factory-bundle.json
+          retention-days: 7
+  validate:
+    needs: propose
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      passed: ${{ steps.checks.outputs.passed }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: pip install -r ai-service/requirements-dev.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: factory-proposal
+      - run: python3 scripts/factory_orchestrator.py apply
+      - name: Independent validation
+        id: checks
+        run: |
+          if python3 scripts/factory_checks.py; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          else
+            test -f factory-checks.json
+            echo "passed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: factory-first-checks
+          path: factory-checks.json
+          retention-days: 7
+  repair:
+    needs: [propose, validate]
+    if: needs.validate.outputs.passed == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: factory-proposal
+      - uses: actions/download-artifact@v4
+        with:
+          name: factory-first-checks
+      - name: Repair once and review again
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FACTORY_MODEL: ${{ vars.FACTORY_MODEL }}
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          FACTORY_PATHS: ${{ inputs.paths }}
+          FACTORY_INPUT_USD_PER_MTOK: ${{ vars.FACTORY_INPUT_USD_PER_MTOK }}
+          FACTORY_OUTPUT_USD_PER_MTOK: ${{ vars.FACTORY_OUTPUT_USD_PER_MTOK }}
+        run: python3 scripts/factory_orchestrator.py repair
+      - name: Repair usage summary
+        if: always()
+        run: python3 scripts/factory_summary.py >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: factory-repaired-proposal
+          path: |
+            factory-bundle.json
+            factory-report.json
+            factory-usage.json
+          retention-days: 7
+  revalidate:
+    needs: repair
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: pip install -r ai-service/requirements-dev.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: factory-repaired-proposal
+      - run: python3 scripts/factory_orchestrator.py apply
+      - run: python3 scripts/factory_checks.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: factory-final-checks
+          path: factory-checks.json
+          retention-days: 7
+  publish:
+    needs: [propose, validate, repair, revalidate]
+    if: ${{ !cancelled() && needs.propose.result == 'success' && needs.validate.result == 'success' && (needs.validate.outputs.passed == 'true' || (needs.repair.result == 'success' && needs.revalidate.result == 'success')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.validate.outputs.passed == 'true' && 'factory-proposal' || 'factory-repaired-proposal' }}
+      - name: Create draft PR from reviewed bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          BASE_REF: ${{ github.ref_name }}
+        run: |
+          python3 scripts/factory_orchestrator.py apply
+          branch="factory/issue-${ISSUE_NUMBER}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git switch -c "$branch"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- src/ ai-service/app/
+          git diff --cached --quiet && exit 1
+          git commit -m "factory: proposed changes for issue #${ISSUE_NUMBER}"
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --draft --base "$BASE_REF" --head "$branch" --title "Factory proposal for issue #${ISSUE_NUMBER}" --body "AI-generated proposal. Pilot validation completed; independently review the diff and run normal CI before merging. See workflow run ${GITHUB_RUN_ID}. No deployment authorized."

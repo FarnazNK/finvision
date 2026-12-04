@@ -12,3 +12,7 @@ prometheus-client>=0.21,<1
 stripe>=11,<18
 numpy>=1.26,<3
 scipy>=1.11,<2
+
+# FastAPI 0.165.1 uses the pre-1.46 OpenTelemetry logging API.
+# Remove this compatibility cap once upstream supports the new signature.
+opentelemetry-api<1.46
