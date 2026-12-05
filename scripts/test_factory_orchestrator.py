@@ -40,6 +40,24 @@ class FactoryBoundaryTests(unittest.TestCase):
             self.assertEqual(json.loads(content), {"approved": True})
             self.assertEqual(usage["input_tokens"], 10)
 
+    def test_graph_review_repair_and_rejection(self):
+        from factory_graph import run_graph
+        calls = []
+        context = {"sources": {self.path: "export const x = 1;"}}
+        def fake(role, payload, budget):
+            calls.append(role)
+            if role == "architect":
+                return {"plan": "edit", "acceptance": ["change x"]}
+            if role in ("developer", "repair developer"):
+                return {"files": [{"path": self.path, "content": "export const x = 2;"}]}
+            return {"approved": False, "findings": ["reject"]}
+        result = run_graph({"context": context, "repair_count": 0}, fake, factory.validate)
+        self.assertFalse(result["approved"])
+        self.assertEqual(result["repair_count"], 1)
+        self.assertEqual(calls.count("repair developer"), 1)
+        self.assertEqual(calls.count("privacy and security reviewer"), 2)
+        self.assertEqual(calls.count("financial correctness and QA reviewer"), 2)
+
     def test_valid_bundle(self):
         factory.apply_bundle({"files": [self.item]})
         self.assertEqual((self.root / self.path).read_text(), self.item["content"])

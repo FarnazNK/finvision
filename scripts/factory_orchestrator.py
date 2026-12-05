@@ -6,7 +6,6 @@ import re
 import sys
 import time
 from threading import Lock
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from factory_plan import request_json
 from factory_model import chat, MODEL
@@ -109,8 +108,10 @@ def generate():
         sources[name] = raw.decode()
     context = {"issue": {"title": issue["title"][:500], "body": (issue.get("body") or "")[:6000]},
                "sources": sources, "rules": (ROOT / "CLAUDE.md").read_text()[:12000]}
-    plan = model_call("architect", {**context, "request": "Return {plan: string, acceptance: [string]}."}, 1800)
+    # Import only for generation; validation and publishing need no SDK.
+    from factory_graph import run_graph
     repair_mode = sys.argv[1:] == ["repair"]
+    initial = {"context": context, "repair_count": 0}
     if repair_mode:
         previous = json.loads(Path("factory-bundle.json").read_text())
         validate(previous)
@@ -119,39 +120,14 @@ def generate():
         failed = json.loads(Path("factory-checks.json").read_text())
         if failed.get("passed") is not False:
             raise ValueError("Repair requires a failed validation")
-        candidate = model_call("test failure repair developer", {
-            **context, "plan": plan, "candidate": previous,
-            "failed_checks": failed.get("failed_checks", []),
-            "request": "Return {files: [{path: string, content: complete replacement string}]}. Correct failures using only supplied files. Do not disable tests or checks."
-        }, 8000)
-    else:
-        candidate = model_call("developer", {**context, "plan": plan, "request": "Return {files: [{path: string, content: complete replacement string}]}. Only modify supplied files."}, 8000)
-    files = candidate["files"]
-    for item in files:
-        if item["path"] not in sources:
-            raise ValueError("Unapproved path")
-        item["before"] = hashlib.sha256(sources[item["path"]].encode()).hexdigest()
-    bundle = {"files": files}
-    validate(bundle)
-    def review(role):
-        return model_call(role, {**context, "plan": plan, "candidate": bundle,
-                                  "request": "Return {approved: boolean, findings: [string]}. Reject unsafe or incorrect changes."}, 1500)
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        reviews = list(pool.map(review, ["privacy and security reviewer", "financial correctness and QA reviewer"]))
-    if not all(r.get("approved") is True for r in reviews):
-        # One bounded remediation attempt, followed by a fresh independent review.
-        candidate = model_call("repair developer", {**context, "plan": plan, "candidate": bundle,
-                               "reviews": reviews, "request": "Return {files: [{path: string, content: complete replacement string}]} addressing findings."}, 8000)
-        for item in candidate["files"]:
-            if item["path"] not in sources:
-                raise ValueError("Unapproved repair path")
-            item["before"] = hashlib.sha256(sources[item["path"]].encode()).hexdigest()
-        bundle = {"files": candidate["files"]}
-        validate(bundle)
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            reviews = list(pool.map(review, ["privacy and security reviewer", "financial correctness and QA reviewer"]))
-    report = {"issue": number, "plan": plan, "reviews": reviews,
-              "approved": all(r.get("approved") is True for r in reviews)}
+        initial.update(previous=previous, failed_checks=failed.get("failed_checks", []))
+    state = run_graph(initial, model_call, validate)
+    bundle = state["bundle"]
+    report = {"issue": number, "plan": state["plan"],
+              "reviews": [state["security"], state["qa"]],
+              "approved": state["approved"],
+              "repair_count": state["repair_count"],
+              "orchestration": "LangGraph"}
     Path("factory-report.json").write_text(json.dumps(report, indent=2))
     if not report["approved"]:
         raise RuntimeError("Independent review rejected candidate")
