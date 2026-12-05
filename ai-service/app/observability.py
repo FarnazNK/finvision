@@ -20,7 +20,7 @@ _request_counts: Counter[str] = Counter()
 
 class RequestMetricsMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
-        request_id = request.headers.get("x-request-id", uuid4().hex)
+        request_id = uuid4().hex  # Never log an untrusted caller-supplied identifier.
         started = time.perf_counter()
         response = await call_next(request)
         duration_ms = round((time.perf_counter() - started) * 1000, 2)

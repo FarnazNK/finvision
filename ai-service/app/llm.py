@@ -318,7 +318,7 @@ def _model_loop(client, question: str, snapshot: PortfolioSnapshot) -> InsightsR
                 citations=[*(Citation(kind="metric", ref=t) for t in used), *check.citations],
                 model=MODEL,
             )
-        logger.warning("unsupported figures in model answer: %s", check.unsupported)
+        logger.warning("unsupported figures in model answer: %d", len(check.unsupported))
         if retries_left <= 0:
             raise _Fallback("unverified_numbers")
         retries_left -= 1
