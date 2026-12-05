@@ -4,6 +4,7 @@ import os
 import re
 from pathlib import Path
 from urllib.request import Request, urlopen
+from factory_model import chat
 
 
 def request_json(url, headers, payload=None):
@@ -20,10 +21,6 @@ def main():
         raise ValueError("Expected a positive issue number")
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
         raise ValueError("Invalid repository")
-    key = os.environ.get("ANTHROPIC_API_KEY")
-    model = os.environ.get("FACTORY_MODEL")
-    if not key or not model:
-        raise RuntimeError("Configure ANTHROPIC_API_KEY and FACTORY_MODEL")
     issue = request_json(
         f"https://api.github.com/repos/{repo}/issues/{number}",
         {"Authorization": "Bearer " + os.environ["GH_TOKEN"],
@@ -42,20 +39,9 @@ def main():
         "Do not claim tests have run. Project instructions follow:\n"
         + Path("CLAUDE.md").read_text(encoding="utf-8")[:12000]
     )
-    result = request_json(
-        "https://api.anthropic.com/v1/messages",
-        {"x-api-key": key, "anthropic-version": "2023-06-01",
-         "content-type": "application/json"},
-        {"model": model, "max_tokens": 2000, "system": system,
-         "messages": [{"role": "user", "content": json.dumps({
-             "title": issue["title"][:500],
-             "body": (issue.get("body") or "")[:6000],
-         })}]},
-    )
-    plan = "\n".join(block["text"] for block in result["content"]
-                     if block["type"] == "text")
-    if not plan.strip() or result.get("stop_reason") == "max_tokens":
-        raise RuntimeError("Missing or truncated plan")
+    plan, _ = chat(system, {"title": issue["title"][:500],
+                            "body": (issue.get("body") or "")[:6000]},
+                   2000, structured=False)
     Path("factory-plan.md").write_text(
         f"# Draft plan for issue #{number}\n\n"
         "Untrusted AI proposal; requires human review. No tests executed.\n\n"

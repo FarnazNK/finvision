@@ -15,5 +15,5 @@ else:
         print(f"| {role} | {call['input_tokens']} | {call['output_tokens']} | {call['seconds']} |")
     print(f"\nTotal input/output tokens: {report['input_tokens']} / {report['output_tokens']}")
     cost = report.get("estimated_usd")
-    print(f"\nEstimated USD: {cost}" if cost is not None else "\nCost not configured.")
-    print("\nUsage covers completed model responses only; actual billing may differ.")
+    print(f"\nModel API cost (USD): {cost}" if cost is not None else "\nCost not recorded.")
+    print("\nUsage covers completed model responses only. Standard public-repository runner compute is free; storage limits still apply.")
