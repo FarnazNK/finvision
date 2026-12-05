@@ -64,3 +64,27 @@ def test_research_ingest_and_query_returns_citations(monkeypatch):
     body = response.json()
     assert body["citations"][0]["documentId"] == "aapl-report"
     assert body["citations"][0]["sourceUrl"] == "https://example.test/aapl"
+
+def test_agentic_research_expands_and_deduplicates():
+    from app.agentic_research import agentic_search, MAX_SEARCHES
+    store = InMemoryRetriever()
+    store.add_document(Document("a", "Revenue", "https://example.test/a", "AAPL", None,
+                                "Sales and turnover grew."))
+    store.add_document(Document("b", "Risk", "https://example.test/b", "AAPL", None,
+                                "Exposure and volatility remain important."))
+    result = agentic_search(store, "revenue and risks", symbol="AAPL")
+    assert 1 < len(result["queries"]) <= MAX_SEARCHES
+    ids = [m.chunk.document_id for m in result["matches"]]
+    assert set(ids) == {"a", "b"}
+    assert len(ids) == len(set(ids))
+
+
+def test_agentic_research_bounds_and_symbol_filter():
+    from app.agentic_research import agentic_search, MAX_SEARCHES
+    store = InMemoryRetriever()
+    store.add_document(Document("a", "Risk", "https://example.test/a", "NVDA", None,
+                                "Risk and volatility."))
+    result = agentic_search(store, "risk and revenue and profit and returns", symbol="AAPL")
+    assert result["matches"] == []
+    assert result["coverage"] == 0
+    assert len(result["queries"]) <= MAX_SEARCHES

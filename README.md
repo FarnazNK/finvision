@@ -65,6 +65,10 @@ The setup is tested ([`ai-service/tests/test_claude_setup.py`](ai-service/tests/
 
 The server creates subscription checkout sessions, verifies signed webhooks, deduplicates events and enforces Pro access. To try it in a configured test environment, use Stripe's test card `4242 4242 4242 4242`, a future expiry and any three-digit CVC. The public demo does not promise enabled billing. [Configuration and steps](#turn-on-stripe-billing-test-mode) · [Billing tests](ai-service/tests/test_billing.py).
 
+## Free adaptive research (LangGraph)
+
+The authenticated `/api/research` endpoint uses a bounded, rule-based LangGraph workflow to plan queries, retrieve indexed documents, check lexical evidence coverage and retry with subqueries or financial synonyms. It returns source excerpts, citations, search count and lexical coverage, not a generated financial recommendation. No model API, embeddings service, hosted tracing or external search service is called. The existing process-local research index and protected ingestion endpoint remain unchanged. This is an adaptive retrieval demo, not autonomous LLM reasoning or live internet search.
+
 ## What I built
 
 ### 🤖 AI assistant with validated financial calculations
