@@ -48,10 +48,42 @@ The repository ships its own coding-agent setup, so an agent keeps the product's
 
 The setup is tested ([`ai-service/tests/test_claude_setup.py`](ai-service/tests/test_claude_setup.py)): the hooks block and allow the right files, catch real Python and ESLint errors, and fail open on bad input; every subagent is read-only.
 
+## Agentic Software Factory
+
+FinVision includes a maintainer-triggered software factory that turns a scoped GitHub issue into a reviewed and tested code proposal. It runs on standard GitHub-hosted runners for this public repository using LangGraph and local Ollama inference (Qwen2.5-Coder 3B), without a paid model API.
+
+```mermaid
+flowchart TD
+    A[Maintainer issue and approved paths] --> B[Architect]
+    B --> C[Developer]
+    C --> D[Security reviewer]
+    C --> E[QA reviewer]
+    D --> F[Review decision]
+    E --> F
+    F --> G[Independent CI validation]
+    G -->|Failed: bounded repair| H[One repair and review]
+    H --> I[Revalidation]
+    G -->|Passed| J[Push validated branch]
+    I -->|Passed| J
+    J --> K[Human creates and reviews PR]
+```
+
+- **Orchestration:** LangGraph coordinates architecture, implementation, security and QA review, with a bounded repair path.
+- **Inference:** Ollama runs the public coding model on the runner CPU; no hosted model API key is required.
+- **Controls:** Maintainer-selected existing files, bounded edits, independent validation, separate publishing job, and no automatic merge or deployment.
+- **Human approval:** Keep GitHub Actions PR creation/approval disabled. Review the validated branch and create the PR manually.
+
+**Demonstrated execution:** [Workflow run #4](https://github.com/FarnazNK/finvision/actions/runs/47464652043) successfully generated, reviewed, validated and pushed a candidate for [issue #79](https://github.com/FarnazNK/finvision/issues/79). The overall run failed at automatic PR creation because repository permissions correctly prevented it. [PR #82](https://github.com/FarnazNK/finvision/pull/82) was subsequently created manually. A fully green end-to-end workflow has not yet been demonstrated. The workflow still attempts automatic PR creation; removing that command and updating vulnerable LangGraph dependencies remain follow-up work.
+
+**Cost:** No paid inference or additional hosting is required for this public-repository pilot under standard GitHub-hosted runner usage terms. This is not a continuously hosted AI service.
+
+[Launch factory workflow](https://github.com/FarnazNK/finvision/actions/workflows/factory-implementation.yml) · [Execution history](https://github.com/FarnazNK/finvision/actions/workflows/factory-implementation.yml) · [Orchestrator](scripts/factory_orchestrator.py) · [LangGraph implementation](scripts/factory_graph.py)
+
 ## Resume claims → evidence
 
 | Claim | Inspect the implementation or test |
 | --- | --- |
+| Agentic software factory (partial live demonstration) | [Workflow run #4](https://github.com/FarnazNK/finvision/actions/runs/47464652043), [manual PR #82](https://github.com/FarnazNK/finvision/pull/82), [graph](scripts/factory_graph.py); automatic PR creation blocked, full green run pending |
 | Claude Code harness, skills, hooks and reviewer subagents | [Project rules](CLAUDE.md), [settings](.claude/settings.json), [agents](.claude/agents/), [skills](.claude/skills/), [harness tests](ai-service/tests/test_claude_setup.py) |
 | MCP tools with deterministic portfolio analytics | [Configuration](.mcp.json), [server](ai-service/app/mcp_server.py), [MCP tests](ai-service/tests/test_mcp_server.py) |
 | Stripe subscriptions, signed/idempotent webhook and server-side entitlement | [Billing implementation](ai-service/app/billing.py), [billing tests](ai-service/tests/test_billing.py), [test-mode setup](#turn-on-stripe-billing-test-mode) |
