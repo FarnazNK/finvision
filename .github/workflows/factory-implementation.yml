@@ -21,7 +21,7 @@ jobs:
     if: github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    steps:    steps:
+    steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
@@ -55,10 +55,10 @@ jobs:
             factory-usage.json
             factory-report.json
             factory-bundle.json
-          retention-days: 7
+          retention-days: 1
   validate:
     needs: propose
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -93,13 +93,13 @@ jobs:
         with:
           name: factory-first-checks
           path: factory-checks.json
-          retention-days: 7
+          retention-days: 1
   repair:
     needs: [propose, validate]
     if: needs.validate.outputs.passed == 'false'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
-    steps:    steps:
+    steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
@@ -139,10 +139,10 @@ jobs:
             factory-bundle.json
             factory-report.json
             factory-usage.json
-          retention-days: 7
+          retention-days: 1
   revalidate:
     needs: repair
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -168,11 +168,11 @@ jobs:
         with:
           name: factory-final-checks
           path: factory-checks.json
-          retention-days: 7
+          retention-days: 1
   publish:
     needs: [propose, validate, repair, revalidate]
     if: ${{ !cancelled() && needs.propose.result == 'success' && needs.validate.result == 'success' && (needs.validate.outputs.passed == 'true' || (needs.repair.result == 'success' && needs.revalidate.result == 'success')) }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
