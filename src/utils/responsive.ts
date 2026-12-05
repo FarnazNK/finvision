@@ -4,9 +4,14 @@ import type { AppTheme } from '@/theme/tokens';
 /**
  * Mobile-first media-query helper.
  *
+ * Usage:
  *     ${media.md`padding: ${({theme}) => theme.space[8]};`}
  *
  * Generates `@media (min-width: ${theme.breakpoint.md})` blocks.
+ *
+ * Example:
+ *     // Apply padding on medium screens and above
+ *     <div css={media.md({ padding: '16px' })}>Content</div>
  */
 type Breakpoint = keyof AppTheme['breakpoint'];
 
