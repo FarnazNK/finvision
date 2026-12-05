@@ -114,6 +114,8 @@ class ResearchResponse(BaseModel):
     answer: str
     citations: list[ResearchCitation] = Field(default_factory=list)
     model: str = "retrieval-only"
+    searchCount: int = 0
+    evidenceCoverage: float = 0.0
 
 
 class MarketQuote(BaseModel):
