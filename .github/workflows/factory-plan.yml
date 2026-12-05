@@ -14,17 +14,29 @@ concurrency:
   cancel-in-progress: false
 jobs:
   plan:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:    steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Start free CPU inference
+        env:
+          OLLAMA_HOST: 127.0.0.1:11434
+          OLLAMA_NO_CLOUD: "1"
+          OLLAMA_NUM_PARALLEL: "1"
+        run: |
+          docker run -d --name factory-ollama -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 ollama/ollama:0.13.5
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/tags; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags
+          docker exec factory-ollama ollama pull qwen2.5-coder:3b
       - name: Generate bounded implementation plan
         env:
           GH_TOKEN: ${{ github.token }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          FACTORY_MODEL: ${{ vars.FACTORY_MODEL }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
         run: python3 scripts/factory_plan.py
       - uses: actions/upload-artifact@v4

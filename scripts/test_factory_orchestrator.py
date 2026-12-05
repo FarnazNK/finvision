@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
 import factory_checks
+import factory_model
 import factory_orchestrator as factory
 
 
@@ -25,6 +26,19 @@ class FactoryBoundaryTests(unittest.TestCase):
         self.item = {"path": self.path,
                      "before": hashlib.sha256(target.read_bytes()).hexdigest(),
                      "content": "export const x = 2;"}
+
+    def test_local_model_transport(self):
+        response = {"done": True, "done_reason": "stop",
+                    "message": {"content": '{"approved": true}'},
+                    "prompt_eval_count": 10, "eval_count": 4}
+        with patch.object(factory_model, "urlopen") as mock:
+            mock.return_value.__enter__.return_value.read.return_value = json.dumps(response)
+            content, usage = factory_model.chat("review", {"x": 1}, 100)
+            request = mock.call_args.args[0]
+            self.assertEqual(request.full_url, "http://127.0.0.1:11434/api/chat")
+            self.assertEqual(json.loads(request.data)["model"], "qwen2.5-coder:3b")
+            self.assertEqual(json.loads(content), {"approved": True})
+            self.assertEqual(usage["input_tokens"], 10)
 
     def test_valid_bundle(self):
         factory.apply_bundle({"files": [self.item]})
