@@ -147,7 +147,8 @@ The factory restricts writable files, checks base-file hashes, uses fixed valida
 | --- | --- |
 | 361 application tests (documented snapshot) | 119 frontend and 242 backend tests; counts may change |
 | 79 quantitative tests (included in backend count) | Independent numerical references, analytical solutions, statistical checks and no-look-ahead tests |
-| 20/20 offline AI evaluations | Deterministic tool grounding and tested refusal cases; not live-model accuracy |
+| 20/20 offline AI evaluations | Deterministic tool grounding and tested refusal cases |
+| 20/20 live local-model evaluations | [Verified Qwen2.5 7B run](https://github.com/FarnazNK/finvision/actions/runs/47593258181): 10/10 grounded cases and 10/10 code-enforced refusals; $0 model API charges |
 | 38 → 0 matching customer figures | Before/after privacy regression fixture; not a universal privacy guarantee |
 | CI, dependency audits and delivery checks | Automated TypeScript/Python validation, CodeQL, audits, build and deployment workflows |
 
@@ -181,7 +182,7 @@ No paid model key is required for deterministic assistant responses. Optional in
 - **Financial correctness:** The legacy dashboard does not normalize mixed-currency holdings; the assistant rejects mixed-currency inputs rather than summing nominal amounts. Use the currency-aware API for valuation. Historical FX cost basis and cash-flow-aware investment returns are not established.
 - **Product integration:** A synthetic risk and optimization panel is implemented; backtesting and currency valuation remain API-only. Further integration, broader stress scenarios, TWR/XIRR and attribution remain priorities.
 - **Data and models:** Demo history is simulated, with constant parameters and static holdings. Historical mean return estimates are noisy; Gaussian VaR simplifies tail risk.
-- **AI and privacy:** A runner-local live-model evaluation workflow is configured; passing results remain pending. Signed-in insights load saved holdings and verified USD quotes server-side; anonymous demo snapshots are browser-supplied. Free-text exposure and pattern-based screening limit assurance.
+- **AI and privacy:** The runner-local Qwen2.5 7B evaluation passed all 20 cases in the linked validation run; this is a bounded synthetic evaluation, not a production accuracy guarantee. Optional paid AI review requires explicit opt-in. Signed-in insights load saved holdings and verified USD quotes server-side; anonymous demo snapshots are browser-supplied. Free-text exposure and pattern-based screening limit assurance.
 - **Research:** In-memory retrieval prototype without persistent, user-isolated document storage.
 - **Engineering:** Factory publication now stops at a validated branch and provides a manual PR link; updated dependency constraints are audited separately. A fully green factory run is still pending. Billing is optional test mode.
 
