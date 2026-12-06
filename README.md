@@ -17,6 +17,12 @@ FinVision is a full-stack investment analytics reference platform that brings to
 
 ## 1. Financial decision support
 
+### Management overview
+
+FinVision helps an investment manager review portfolio performance, identify concentrated exposures, assess potential losses and investigate breaches of investment limits before a human makes a decision. The demonstration uses synthetic data; it does not execute trades, certify compliance or replace independent market-data controls.
+
+**A typical review:** validate prices and weights → assess portfolio risk → compare policy limits → stress-test exposures → review exceptions → export a decision-support report.
+
 | Management question | FinVision capability | Availability |
 | --- | --- | --- |
 | What is the portfolio worth? | Holdings, cost basis, unrealized gains and allocation | Dashboard |
@@ -26,9 +32,16 @@ FinVision is a full-stack investment analytics reference platform that brings to
 | How can capital be allocated under constraints? | Minimum variance, maximum Sharpe, target return, efficient frontier | Synthetic dashboard / API |
 | How does a strategy perform out of sample? | Walk-forward testing, transaction costs, turnover and VaR calibration | Quantitative API |
 | How does currency exposure affect value? | Base-currency valuation, consistent FX quotes and historical price conversion | Quantitative API |
+| Are investment limits breached? | Data-quality gates, position and risk limits, exception reporting | Synthetic dashboard / API |
+| What happens under adverse market conditions? | Equity, bond and combined shocks; batch asset-level scenarios | Synthetic dashboard / API |
+| How did investments perform after external cash flows? | Time-weighted return (TWR), annualized money-weighted return (XIRR), benchmark-relative return | API |
 | Can AI explain the figures reliably? | Deterministic analytics, figure citations, privacy masking and fallback | Dashboard / API |
 
 FinVision focuses on investment portfolios, not corporate budgeting, general ledger accounting or FP&A.
+
+### Investment review workflow
+
+A deterministic review pipeline validates dated prices and portfolio weights, computes risk, flags investment-policy exceptions and evaluates batched scenarios. The synthetic dashboard exports a review report with a reproducibility fingerprint; the performance API computes TWR and XIRR from supplied dated valuations and cash flows. See [investment process methodology](docs/investment-process.md). [Application CI passed on the merged implementation](https://github.com/FarnazNK/finvision/actions/runs/47595659443). Live transaction and real-account workflows are not independently verified.
 
 ## 2. Quantitative finance
 
@@ -51,6 +64,8 @@ The optimizer supports per-asset and group constraints. Backtests use trailing o
 | `POST /api/analytics/optimize` | Minimum-variance and maximum-Sharpe portfolios, efficient frontier |
 | `POST /api/analytics/backtest` | Out-of-sample strategies and risk model backtesting |
 | `POST /api/portfolio/valuation` | Base-currency valuation and currency exposure |
+| `POST /api/investment/review` | Data quality, risk limits, scenarios and human-review report |
+| `POST /api/investment/performance` | TWR, XIRR and benchmark-relative return |
 
 [Quantitative methodology, assumptions and numerical validation](docs/quantitative-finance.md)
 
@@ -141,9 +156,6 @@ The factory restricts writable files, checks base-file hashes, uses fixed valida
 
 [Factory operating procedure](docs/agentic-factory.md) · [Workflow](.github/workflows/factory-implementation.yml) · [Graph](scripts/factory_graph.py) · [Engineering evidence](docs/engineering.md)
 
-### Investment review workflow
-
-A deterministic review pipeline validates dated prices and portfolio weights, computes risk, flags investment-policy exceptions and evaluates batched scenarios. The synthetic dashboard exports a review report with a reproducibility fingerprint; the performance API computes TWR and XIRR from supplied dated valuations and cash flows. See [investment process methodology](docs/investment-process.md). Validation of this new implementation is pending.
 
 ## 7. Validation and evidence
 
@@ -183,8 +195,8 @@ No paid model key is required for deterministic assistant responses. Optional in
 
 ## 9. Limitations and next priorities
 
-- **Financial correctness:** The legacy dashboard does not normalize mixed-currency holdings; the assistant rejects mixed-currency inputs rather than summing nominal amounts. Use the currency-aware API for valuation. Historical FX cost basis and cash-flow-aware investment returns are not established.
-- **Product integration:** A synthetic risk and optimization panel is implemented; backtesting and currency valuation remain API-only. Further integration, broader stress scenarios, TWR/XIRR and attribution remain priorities.
+- **Financial correctness:** The legacy dashboard does not normalize mixed-currency holdings; the assistant rejects mixed-currency inputs rather than summing nominal amounts. Use the currency-aware API for valuation. Historical FX cost basis is not established. Cash-flow-aware returns are available through the performance API, not reconstructed from the account ledger.
+- **Product integration:** A synthetic risk and optimization panel is implemented; backtesting and currency valuation remain API-only. TWR/XIRR are implemented in the performance API; dashboard integration, historical account reconciliation and attribution remain priorities.
 - **Data and models:** Demo history is simulated, with constant parameters and static holdings. Historical mean return estimates are noisy; Gaussian VaR simplifies tail risk.
 - **AI and privacy:** The runner-local Qwen2.5 7B evaluation passed all 20 cases in the linked validation run; this is a bounded synthetic evaluation, not a production accuracy guarantee. Optional paid AI review requires explicit opt-in. Signed-in insights load saved holdings and verified USD quotes server-side; anonymous demo snapshots are browser-supplied. Free-text exposure and pattern-based screening limit assurance.
 - **Research:** In-memory retrieval prototype without persistent, user-isolated document storage.
@@ -196,6 +208,7 @@ No paid model key is required for deterministic assistant responses. Optional in
 
 | Guide | Contents |
 | --- | --- |
+| [Investment process](docs/investment-process.md) | Data quality, policy checks, scenario analysis and cash-flow returns |
 | [Quantitative finance](docs/quantitative-finance.md) | Model assumptions, methods, tests and API contracts |
 | [Financial AI](docs/financial-ai.md) | Assistant internals, privacy, MCP and evaluation design |
 | [Engineering](docs/engineering.md) | Architecture, agent harness, factory controls, billing and evidence |
