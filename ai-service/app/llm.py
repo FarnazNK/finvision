@@ -412,6 +412,11 @@ def _masked_model_loop(client, question: str, snapshot: PortfolioSnapshot) -> In
 def generate_insight(question: str, snapshot: PortfolioSnapshot, client=None) -> InsightsResponse:
     """Answer a portfolio question. Always returns a response; never raises for
     model-side failures. ``client`` is injectable for tests and evals."""
+    # Never aggregate different nominal currencies or relabel them as base currency.
+    if any(h.currency.upper() != snapshot.baseCurrency.upper() for h in snapshot.holdings) or any(
+        t.currency.upper() != snapshot.baseCurrency.upper() for t in snapshot.transactions
+    ):
+        return InsightsResponse(answer="Mixed-currency insights require verified FX conversion and historical cost basis. Use the currency-aware valuation endpoint for current market value.", citations=[], model="guardrail", guardrail="refused:currency_mismatch")
     screen = guardrails.screen_question(question, snapshot)
     if not screen.allowed:
         return _refusal(question, snapshot, screen.reason)

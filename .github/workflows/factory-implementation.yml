@@ -184,7 +184,6 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@v5
         with:
@@ -192,7 +191,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: ${{ needs.validate.outputs.passed == 'true' && 'factory-proposal' || 'factory-repaired-proposal' }}
-      - name: Create draft PR from reviewed bundle
+      - name: Publish reviewed candidate for manual PR
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
@@ -208,4 +207,4 @@ jobs:
           git commit -m "factory: proposed changes for issue #${ISSUE_NUMBER}"
           gh auth setup-git
           git push origin "HEAD:refs/heads/$branch"
-          gh pr create --draft --base "$BASE_REF" --head "$branch" --title "Factory proposal for issue #${ISSUE_NUMBER}" --body "AI-generated proposal. Pilot validation completed; independently review the diff and run normal CI before merging. See workflow run ${GITHUB_RUN_ID}. No deployment authorized."
+          printf 'Validated branch: `%s`\n\n[Create pull request manually](https://github.com/%s/compare/%s...%s?expand=1)\n' "$branch" "$GITHUB_REPOSITORY" "$BASE_REF" "$branch" >> "$GITHUB_STEP_SUMMARY"
