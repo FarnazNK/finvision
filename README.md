@@ -1,35 +1,130 @@
-# FinVision — AI Portfolio Tracker & Financial Analytics MCP Server
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-
-**Explore your portfolio, understand asset allocation, and ask AI questions backed by reproducible financial calculations.**
-
-FinVision combines a portfolio dashboard with a financial analytics MCP server for developers building AI-powered finance tools. Start with the linked demo and sample data; this is a reference project, not investment advice or a production brokerage service.
-
-A full-stack portfolio tracker and financial analytics reference project built with React, TypeScript, Python and FastAPI. Explore holdings, asset allocation, portfolio concentration and unrealized gains through an interactive dashboard, or ask an AI assistant backed by deterministic financial calculation tools. The same analytics are available through a local Model Context Protocol (MCP) server for coding agents.
-
-**Useful for:** developers exploring financial dashboards, grounded LLM tool calling, MCP integration and testable portfolio analytics.
+# FinVision — Financial AI, Quantitative Analytics & Agentic Software Factory
 
 [![CI](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml)
 [![Security](https://github.com/FarnazNK/finvision/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/security.yml)
 [![Deploy](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**[🌐 Live website](https://farnaznk.github.io/finvision/)** · **[📊 Live dashboard](https://farnaznk.github.io/finvision/app)** · **[📘 API docs](https://finvision-api.vercel.app/docs)**
+**A full-stack portfolio analytics application and a controlled, multi-agent system for developing it.**
 
-![FinVision landing page with an animated 3D portfolio scene](docs/screenshots/landing.png)
+FinVision explores two engineering challenges: how to make generative AI useful in finance without trusting it to calculate financial figures or exposing customer balances by default, and how to automate software development without surrendering engineering control.
 
----
+**Design principle: AI generates; deterministic software validates; humans govern.**
+
+[Live website](https://farnaznk.github.io/finvision/) · [Interactive dashboard](https://farnaznk.github.io/finvision/app) · [API documentation](https://finvision-api.vercel.app/docs) · [Factory execution evidence](https://github.com/FarnazNK/finvision/actions/runs/47464652043)
+
+![FinVision dashboard showing portfolio performance, asset allocation and holdings](docs/screenshots/dashboard.png)
 
 ## At a glance
 
-| | |
+| Engineering project | What I built |
 | --- | --- |
-| **What it is** | A web app to track holdings, allocation, returns, transactions and a watchlist, with an AI assistant for portfolio questions |
-| **Frontend** | React 18, TypeScript, Zustand, Zod, immer, styled-components, Recharts, three.js |
-| **Backend** | Python, FastAPI, Pydantic, SQLAlchemy, PostgreSQL, JWT auth, Stripe subscriptions |
-| **AI** | Anthropic tool use over 5 deterministic analytics functions, **guardrails enforced in code** (every figure verified against tool output, advice/off-topic/injection refused before the model), **number-level citations**, a **privacy mode that keeps every customer figure away from the model provider**, deterministic fallback on any model failure, a 20-case **eval set in CI**; the same tools are exposed to coding agents (Claude Code, Cursor, Codex) through an **MCP server** |
-| **Quality** | 119 frontend tests (Jest + React Testing Library), 242 backend tests (pytest), 20 assistant evals, statistical tests for the price model, CodeQL and dependency audits in CI |
-| **Deployed on** | GitHub Pages (frontend) and Vercel (API), with automatic deploys from `main`; Docker images also run on Kubernetes (local kind cluster, manifests validated in CI) |
+| **Financial AI application** | A responsive portfolio tracker with holdings, returns, allocation, transactions, watchlists and a tool-grounded AI assistant. |
+| **Agentic software factory** | A maintainer-triggered multi-agent SDLC pipeline: architecture, implementation, parallel security/QA reviews, independent tests, bounded repair and candidate branch publishing. |
+| **Quantitative finance engine** | Covariance estimation, constrained Markowitz optimization, efficient frontier, VaR/CVaR, walk-forward backtesting and multi-currency valuation. |
+| **AI harness & MCP** | Reusable read-only analytics tools for coding agents, repository rules, edit hooks, specialist reviewers, skills and automated evaluations. |
+| **Full-stack & DevSecOps** | React/TypeScript, Python/FastAPI, PostgreSQL, JWT authentication, Stripe test-mode billing, CI/CD, security checks, Docker and local Kubernetes monitoring. |
+
+### Evidence at a glance
+
+| Result | Evidence and scope |
+| --- | --- |
+| **361 application tests** | Documented snapshot: 119 frontend and 242 backend tests, including quantitative validation. [CI workflow](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml) |
+| **20/20 offline AI evaluations** | Grounded answers, advice refusals, off-topic and injection cases. [Committed results](ai-service/evals/results-offline.md); live-model evaluation remains pending. |
+| **38 → 0 customer figures** | Before/after privacy regression fixture, not a universal privacy guarantee. [Privacy tests](ai-service/tests/test_privacy.py) |
+| **79 quantitative tests** | Included in the backend test suite; independent numerical references, statistical checks and no-look-ahead tests. [Optimizer tests](ai-service/tests/test_portfolio_optimizer.py) |
+| **$0 model API cost for the factory pilot** | Open-weight Qwen running through Ollama on a standard public-repository GitHub CPU runner. [Factory model adapter](scripts/factory_model.py) |
+| **Real factory execution** | Generated, reviewed, validated and pushed a small code proposal. Automatic PR creation was blocked; [manual PR #82](https://github.com/FarnazNK/finvision/pull/82) was created afterward. [Run #4](https://github.com/FarnazNK/finvision/actions/runs/47464652043) |
+
+### Two complementary AI systems
+
+```mermaid
+flowchart TD
+    subgraph Product["FinVision product — financial AI"]
+        U["Investor / demo user"] --> UI["React + TypeScript dashboard"]
+        UI --> API["FastAPI"]
+        API --> T["Deterministic financial tools"]
+        API --> P["Privacy masking + optional Claude"]
+        T --> V["Verified, cited financial answers"]
+        P --> V
+        API --> Q["Quantitative risk and optimization API"]
+        MCP["Local MCP server"] --> T
+    end
+    subgraph Factory["Software factory — engineering AI"]
+        I["Maintainer issue + approved files"] --> L["LangGraph + local Qwen / Ollama"]
+        L --> R["Architect, developer, security and QA roles"]
+        R --> CI["Independent CI validation"]
+        CI --> H["Candidate branch + human review"]
+    end
+    H -. "Human-approved changes" .-> UI
+    H -. "Human-approved changes within scope" .-> API
+```
+
+The financial assistant explains portfolio data. The software factory proposes changes to the repository. They are separate systems, with different models, tools and trust boundaries.
+
+### Explore the repository
+
+[Software factory](#agentic-software-factory) · [AI harness](#ai-harness--claude-code-mcp-skills-and-hooks) · [Implementation evidence](#resume-claims--evidence) · [Product capabilities](#what-i-built) · [Architecture](#architecture) · [AI assistant internals](#how-the-ai-assistant-works) · [Run locally](#run-it-locally) · [Limitations](#honest-limitations)
+
+> **Project status:** A deployed portfolio/reference project, not production brokerage or investment software. The public dashboard uses simulated market data; advanced quantitative analytics are API-only. Billing is test-mode and optional. The software factory is a controlled pilot, not an autonomous release system.
+
+## Agentic Software Factory
+
+**Goal:** automate a scoped engineering task from a GitHub issue to a tested code proposal, without granting the AI unrestricted repository access or authority to merge.
+
+The factory runs on a standard GitHub-hosted CPU runner in this public repository. It uses LangGraph for stateful orchestration, Ollama for runner-local inference and Qwen2.5-Coder 3B as the coding model. The architect, developer and reviewer roles are separate model calls using the same model, not separately trained agents.
+
+```mermaid
+flowchart TD
+    A["Maintainer issue + 1–4 approved files"] --> B["Architect: plan and acceptance criteria"]
+    B --> C["Developer: structured replacement files"]
+    C --> D["Security / privacy reviewer"]
+    C --> E["Correctness / QA reviewer"]
+    D --> F{"Both approve?"}
+    E --> F
+    F -->|First rejection| R["Bounded review-driven repair"]
+    R --> D
+    R --> E
+    F -->|Rejected again| X["Stop: no publication"]
+    F -->|Approved| G["Independent CI validation"]
+    G -->|Failed| H["Clean runner: repair and review"]
+    H --> I["Independent revalidation"]
+    I -->|Failed| X
+    G -->|Passed| J["Publish candidate branch"]
+    I -->|Passed| J
+    J --> K["Human PR review and merge decision"]
+```
+
+### Agent responsibilities and tooling
+
+| Component | Responsibility |
+| --- | --- |
+| Architect | Reads the issue, source files and project rules; generates a plan and acceptance criteria. |
+| Developer | Produces structured JSON containing replacement content for approved files only. |
+| Security / privacy reviewer | Looks for unsafe changes and weakened privacy or security guarantees. |
+| Correctness / QA reviewer | Reviews the implementation against the requirement and expected behavior. |
+| Repair developer | Receives review findings or failed check names and attempts a bounded correction. |
+| LangGraph | Coordinates shared state, parallel reviewer nodes, conditional routing and repair. |
+| GitHub Actions | Separates proposal, validation, repair, revalidation and publishing into jobs. |
+| Ollama + Qwen2.5-Coder 3B | Runs the coding model on the runner CPU without paid inference or hosted model API keys. |
+
+### Engineering controls
+
+- **Scope:** open maintainer-associated issues, one to four explicitly approved existing files, bounded file sizes, SHA-256 base-file checks and an allowlist that excludes tests, workflows, dependencies and sensitive financial/authentication/privacy modules.
+- **Validation:** fixed commands for TypeScript checking, linting, Jest, production build, npm dependency audit, pytest and offline assistant evaluations. The model does not choose shell commands.
+- **Separation of duties:** inference and validation run separately from the write-enabled publishing job. A failed revalidation blocks publishing. Model review is not a substitute for tests or human review, and the validation runner is not a hardened sandbox.
+- **Human governance:** no autonomous merge or deployment. Maintainers approve scope, review the branch/PR and require normal CI before merging.
+- **Observability:** run summaries capture per-role duration, token usage, estimated model API cost, review findings and validation artifacts.
+
+### Demonstrated execution
+
+[Issue #79](https://github.com/FarnazNK/finvision/issues/79) asked the factory to improve documentation in an existing responsive utility without altering behavior. In [workflow run #4](https://github.com/FarnazNK/finvision/actions/runs/47464652043), proposal generation, AI review, independent validation and branch push succeeded. Automatic PR creation was blocked by repository permissions, making the overall workflow unsuccessful; [PR #82](https://github.com/FarnazNK/finvision/pull/82) was created manually and was open at the documented demonstration.
+
+This is evidence of the core pipeline working on a small synthetic task, not proof of autonomous feature development. A fully green end-to-end run is still pending. The current workflow attempts automatic PR creation; the intended follow-up is to remove that command and retain manual PR creation/approval. Updating vulnerable LangGraph dependencies is also outstanding.
+
+**Cost:** zero model API charges for the pilot, subject to standard public-repository GitHub runner and artifact usage terms. The factory is not a continuously hosted service.
+
+[Planning workflow](https://github.com/FarnazNK/finvision/actions/workflows/factory-plan.yml) · [Implementation workflow](https://github.com/FarnazNK/finvision/actions/workflows/factory-implementation.yml) · [Operating procedure](docs/agentic-factory.md) · [Orchestrator](scripts/factory_orchestrator.py) · [LangGraph implementation](scripts/factory_graph.py) · [Validation checks](scripts/factory_checks.py) · [Factory tests](scripts/test_factory_orchestrator.py)
 
 ## AI Harness — Claude Code, MCP, skills and hooks
 
@@ -47,37 +142,6 @@ The repository ships its own coding-agent setup, so an agent keeps the product's
 | [`add-eval-case`](.claude/skills/add-eval-case/SKILL.md) skill | Adds grounded or refusal cases to the assistant eval set |
 
 The setup is tested ([`ai-service/tests/test_claude_setup.py`](ai-service/tests/test_claude_setup.py)): the hooks block and allow the right files, catch real Python and ESLint errors, and fail open on bad input; every subagent is read-only.
-
-## Agentic Software Factory
-
-FinVision includes a maintainer-triggered software factory that turns a scoped GitHub issue into a reviewed and tested code proposal. It runs on standard GitHub-hosted runners for this public repository using LangGraph and local Ollama inference (Qwen2.5-Coder 3B), without a paid model API.
-
-```mermaid
-flowchart TD
-    A[Maintainer issue and approved paths] --> B[Architect]
-    B --> C[Developer]
-    C --> D[Security reviewer]
-    C --> E[QA reviewer]
-    D --> F[Review decision]
-    E --> F
-    F --> G[Independent CI validation]
-    G -->|Failed: bounded repair| H[One repair and review]
-    H --> I[Revalidation]
-    G -->|Passed| J[Push validated branch]
-    I -->|Passed| J
-    J --> K[Human creates and reviews PR]
-```
-
-- **Orchestration:** LangGraph coordinates architecture, implementation, security and QA review, with a bounded repair path.
-- **Inference:** Ollama runs the public coding model on the runner CPU; no hosted model API key is required.
-- **Controls:** Maintainer-selected existing files, bounded edits, independent validation, separate publishing job, and no automatic merge or deployment.
-- **Human approval:** Keep GitHub Actions PR creation/approval disabled. Review the validated branch and create the PR manually.
-
-**Demonstrated execution:** [Workflow run #4](https://github.com/FarnazNK/finvision/actions/runs/47464652043) successfully generated, reviewed, validated and pushed a candidate for [issue #79](https://github.com/FarnazNK/finvision/issues/79). The overall run failed at automatic PR creation because repository permissions correctly prevented it. [PR #82](https://github.com/FarnazNK/finvision/pull/82) was subsequently created manually. A fully green end-to-end workflow has not yet been demonstrated. The workflow still attempts automatic PR creation; removing that command and updating vulnerable LangGraph dependencies remain follow-up work.
-
-**Cost:** No paid inference or additional hosting is required for this public-repository pilot under standard GitHub-hosted runner usage terms. This is not a continuously hosted AI service.
-
-[Launch factory workflow](https://github.com/FarnazNK/finvision/actions/workflows/factory-implementation.yml) · [Execution history](https://github.com/FarnazNK/finvision/actions/workflows/factory-implementation.yml) · [Orchestrator](scripts/factory_orchestrator.py) · [LangGraph implementation](scripts/factory_graph.py)
 
 ## Resume claims → evidence
 
@@ -103,7 +167,7 @@ The server creates subscription checkout sessions, verifies signed webhooks, ded
 LLMs are bad at arithmetic, and financial figures must be exact. So the model never calculates. It calls **5 Python tools** (`get_portfolio_summary`, `get_allocation`, `get_concentration`, `get_top_movers`, `get_recent_activity`) through Anthropic function calling, then explains the results. The rules aren't only in the prompt: **code checks every number in the answer against the tool results**, and each verified figure is cited to the tool and field it came from. Advice, off-topic and prompt-injection requests are refused before the model is called. If the model fails (no key, API error, timeout, or figures that don't verify), the service answers deterministically instead of erroring. Details in [How the AI assistant works](#how-the-ai-assistant-works).
 → [`ai-service/app/llm.py`](ai-service/app/llm.py), [`ai-service/app/guardrails.py`](ai-service/app/guardrails.py), [`ai-service/app/analytics.py`](ai-service/app/analytics.py), [`ai-service/evals/`](ai-service/evals/)
 
-### 🛡️ Customer figures never reach the model
+### 🛡️ Privacy masking for customer financial figures
 Sending a customer's balances and transactions to a third-party model provider is what usually stops financial AI projects in compliance and vendor-risk review. Because the model never calculates here, it doesn't need the numbers either. By default, every customer-derived value (amounts, weights, percentages, transaction dates) is swapped for a placeholder like `{{F3}}` before anything is sent. The model sees only public ticker symbols, asset classes, ranks, gain/loss direction and size words ("large", "majority"), writes its answer with the placeholders, and the server inserts the real values afterwards. A draft with any number of its own is rejected, since the model had none to copy, and the rendered answer still goes through the normal figure check. Figures the user types into the question (amounts, percentages, dates, account-like numbers) are masked the same way, as `{{Q1}}`. A test runs every tool and asserts that none of the portfolio's values appear in any request: the old path sent 38 of them, the new one sends 0. **What still reaches the model:** ticker symbols, asset classes, ranks, size words and the words of the question. Masking covers figures, not free text, so a name or description a user types is sent as written. Set `FINVISION_MODEL_DATA=full` to compare against the old behaviour.
 → [`ai-service/app/privacy.py`](ai-service/app/privacy.py), [tests](ai-service/tests/test_privacy.py)
 
@@ -123,7 +187,7 @@ The same 5 analytics functions are also available to external AI agents through 
 It's written for agents: every tool says when to use it, inputs are typed and bounded, invalid input returns an error naming the bad field, optional fields have defaults so an agent doesn't have to invent IDs, and a sample portfolio resource lets an agent try the tools with no setup. Tools are marked read-only. Version 1 is **stateless**: the agent passes the portfolio in each call, so the server needs no credentials and can't expose anyone's saved data.
 → [`ai-service/app/mcp_server.py`](ai-service/app/mcp_server.py), [tests](ai-service/tests/test_mcp_server.py), [setup](#use-finvision-from-a-coding-agent-mcp)
 
-### 📈 Market simulation that behaves like real markets
+### 📈 Reproducible correlated market simulation
 The public demo has no paid market-data feed, so prices are simulated, and they're built to pass a quant's sniff test. A year of daily history comes from **correlated geometric Brownian motion**: realistic volatility per asset (VTI 16%, AAPL 27%, BND 6%, gold 15%, cash 0), with correlations applied through a **Cholesky** factor so stocks move together and bonds mostly don't. The path ends exactly at today's prices, and each holding's day change is the last return of that same path, so the chart, the "Day's change" tile and the landing page always agree. Live ticks use a mean-reverting (**Ornstein–Uhlenbeck**) intraday model, so the day's move stays at a normal daily size however long the page is open. Everything is seeded and reproducible; the demo year comes out at +9.1% with 11% annualized volatility and a −12.5% maximum drawdown. Tests simulate ten years and check that the realized volatilities and correlations match their targets.
 → [`src/services/priceModel.ts`](src/services/priceModel.ts), [tests](src/services/priceModel.test.ts)
 
@@ -207,7 +271,7 @@ An animated **three.js** portfolio scene: rising bars, a growth line and orbitin
 → [`src/components/three/PortfolioScene.tsx`](src/components/three/PortfolioScene.tsx)
 
 ### 🚀 CI/CD and delivery
-On every push GitHub Actions runs type checking, ESLint, Jest, pytest, **CodeQL**, `npm audit` and `pip-audit`, builds Docker images to GHCR, deploys the frontend to GitHub Pages, and runs a smoke test against the live APIs.
+GitHub Actions workflows cover type checking, ESLint, Jest, pytest, **CodeQL**, `npm audit` and `pip-audit`, Docker image publishing to GHCR, frontend deployment to GitHub Pages, and smoke tests against the live APIs.
 → [`.github/workflows/`](.github/workflows/)
 
 ## Screenshots
@@ -409,7 +473,10 @@ None of these need a paid account. All run locally.
 | [`src/`](src/) | React frontend: pages, components, Zustand store and slices, Zod contracts, charts, 3D scene |
 | [`ai-service/`](ai-service/) | FastAPI backend: API, auth, analytics tools, LLM layer, MCP server, tests |
 | [`.mcp.json`](.mcp.json) | Registers the FinVision MCP server for Claude Code |
-| [`.github/workflows/`](.github/workflows/) | CI, security scans, Docker publishing, deploys, live smoke test |
+| [`.github/workflows/`](.github/workflows/) | CI, security scans, Docker publishing, deploys, smoke tests and factory workflows |
+| [`scripts/`](scripts/) | Factory planning, LangGraph orchestration, model adapter, validation and tests |
+| [`docs/agentic-factory.md`](docs/agentic-factory.md) | Factory operating procedure and trust boundaries |
+| [`.claude/`](.claude/) | Coding-agent hooks, skills and specialist reviewers |
 | [`k8s/`](k8s/), [`aws_agentcore/`](aws_agentcore/) | Optional local extras |
 | [`SECURITY.md`](SECURITY.md) | Security policy |
 
