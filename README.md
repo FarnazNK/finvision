@@ -13,7 +13,7 @@ FinVision is a full-stack investment analytics reference platform that brings to
 
 ![FinVision portfolio dashboard](docs/screenshots/dashboard.png)
 
-> **Scope:** The deployed dashboard uses simulated market data. Advanced quantitative models are implemented in the API, not yet integrated into the live dashboard. FinVision is a reference project, not a brokerage, investment advisory service or production financial system.
+> **Scope:** The deployed dashboard uses simulated market data. A synthetic risk and optimization panel connects the dashboard to the quantitative API; backtesting and currency valuation remain API-only. FinVision is a reference project, not a brokerage, investment advisory service or production financial system.
 
 ## 1. Financial decision support
 
@@ -137,7 +137,7 @@ flowchart LR
 
 The factory restricts writable files, checks base-file hashes, uses fixed validation commands and separates inference from write-enabled publication. Model review is not a hardened sandbox or a replacement for independent human review.
 
-**Demonstrated outcome:** [Issue #79](https://github.com/FarnazNK/finvision/issues/79) produced a reviewed and validated documentation-only change. The branch was pushed, but automatic PR creation was blocked by repository permissions. [PR #82](https://github.com/FarnazNK/finvision/pull/82) was created manually. The overall [factory run](https://github.com/FarnazNK/finvision/actions/runs/47464652043) remains unsuccessful; a fully green end-to-end execution is pending. Model API charges for that pilot were $0.
+**Demonstrated outcome:** [Issue #79](https://github.com/FarnazNK/finvision/issues/79) produced a reviewed and validated documentation-only change. The branch was pushed, but automatic PR creation was blocked by repository permissions. [PR #82](https://github.com/FarnazNK/finvision/pull/82) was created manually. The historical [factory run](https://github.com/FarnazNK/finvision/actions/runs/47464652043) remains unsuccessful; a fully green end-to-end execution is pending. Model API charges for that pilot were $0.
 
 [Factory operating procedure](docs/agentic-factory.md) · [Workflow](.github/workflows/factory-implementation.yml) · [Graph](scripts/factory_graph.py) · [Engineering evidence](docs/engineering.md)
 
@@ -178,12 +178,12 @@ No paid model key is required for deterministic assistant responses. Optional in
 
 ## 9. Limitations and next priorities
 
-- **Financial correctness:** The legacy dashboard and assistant do not yet consistently normalize mixed-currency holdings; use the currency-aware API for valuation. Historical FX cost basis and cash-flow-aware investment returns are not established.
-- **Product integration:** Quantitative risk, optimization and backtesting are API-only. Dashboard integration, stress scenarios, TWR/XIRR and attribution remain priorities.
+- **Financial correctness:** The legacy dashboard does not normalize mixed-currency holdings; the assistant rejects mixed-currency inputs rather than summing nominal amounts. Use the currency-aware API for valuation. Historical FX cost basis and cash-flow-aware investment returns are not established.
+- **Product integration:** A synthetic risk and optimization panel is implemented; backtesting and currency valuation remain API-only. Further integration, broader stress scenarios, TWR/XIRR and attribution remain priorities.
 - **Data and models:** Demo history is simulated, with constant parameters and static holdings. Historical mean return estimates are noisy; Gaussian VaR simplifies tail risk.
 - **AI and privacy:** Live-model evaluations remain pending; browser-supplied snapshots, free-text exposure and pattern-based screening limit assurance.
 - **Research:** In-memory retrieval prototype without persistent, user-isolated document storage.
-- **Engineering:** Factory publication and dependency corrections are pending; draft or unmerged work is not a deployed feature. Billing is optional test mode.
+- **Engineering:** Factory publication now stops at a validated branch and provides a manual PR link; updated dependency constraints are audited separately. A fully green factory run is still pending. Billing is optional test mode.
 
 [Full limitations and development priorities](docs/limitations.md)
 
