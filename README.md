@@ -135,29 +135,76 @@ The public demo is not a live brokerage account.
 
 ## Architecture
 
+FinVision separates the investment management interface, financial calculation engine, governed AI assistant and supporting services. Financial results are calculated in Python; the optional language model explains verified analytics rather than acting as a pricing or risk engine.
+
 ```mermaid
-flowchart LR
-    U["Browser"] --> UI["React / TypeScript"]
-    UI --> API["FastAPI / Pydantic"]
-    API --> DB[("PostgreSQL")]
-    API --> Q["NumPy / SciPy quantitative engine"]
-    API --> T["Deterministic portfolio analytics"]
-    T --> AI["Privacy masking / optional Claude"]
-    MCP["Local MCP tools"] --> T
-    API -.-> MD["Optional market adapter"]
-    API -.-> B["Optional test-mode billing"]
+flowchart TD
+    U["Investment manager"] --> UI
+
+    subgraph FE["Presentation · GitHub Pages"]
+        UI["React / TypeScript dashboard"]
+        UI --- P["Holdings · allocation · performance"]
+        UI --- R["Risk · optimization · investment review"]
+        UI --- I["Financial AI insights"]
+    end
+
+    UI -->|HTTPS / JSON| API
+
+    subgraph BE["Application services · FastAPI / Vercel"]
+        API["REST / read-only GraphQL"]
+        API --> C["Authentication · input validation · rate limits"]
+        C --> INV["Investment review and performance APIs"]
+        C --> Q["Quantitative analytics APIs"]
+        C --> A["Portfolio insights"]
+        C --> H["Account and holdings services"]
+        C --> M["Market data adapter"]
+        C --> D["Document retrieval prototype"]
+        C --> B["Optional test-mode billing"]
+    end
+
+    subgraph FIN["Deterministic financial engine · NumPy / SciPy"]
+        INV --> V["Data quality · FX normalization"]
+        V --> K["Risk limits · scenarios · report fingerprint"]
+        INV --> T["TWR · XIRR"]
+        Q --> E["Risk · covariance · attribution of risk"]
+        Q --> O["Constrained optimization · efficient frontier"]
+        Q --> W["Walk-forward backtesting · FX valuation"]
+        K --> E
+        K -.->|Optional| O
+    end
+
+    subgraph AI["Governed financial AI"]
+        A --> G["Question screening"]
+        G --> F["Five portfolio analytics tools"]
+        F --> S["Privacy masking"]
+        S -.-> L["Optional language model"]
+        L --> N["Numerical verification"]
+        F --> X["Deterministic fallback"]
+        N --> Y["Cited financial response"]
+        N -->|Verification failure| X
+        X --> Y
+    end
+
+    H --> DB[("PostgreSQL · users and holdings")]
+    M -.-> MD["Finnhub · optional"]
+    AG["External AI client"] --> MCP["Local read-only MCP server"]
+    MCP --> F
 ```
 
-| Layer | Stack |
-| --- | --- |
-| Frontend | React, TypeScript, Zustand, Zod, Recharts, styled-components, three.js |
-| Backend | Python, FastAPI, Pydantic, PostgreSQL, JWT |
-| Quantitative engine | NumPy, SciPy |
-| AI | Optional Anthropic function calling, deterministic fallback, MCP |
-| Delivery | GitHub Pages, Vercel, GitHub Actions, Docker/GHCR |
-| Local infrastructure | Kubernetes, Prometheus, Grafana; optional AWS AgentCore demonstration |
+| Architectural layer | Responsibility | Technology |
+| --- | --- | --- |
+| Presentation | Portfolio dashboard, risk visualization, investment review and report export | React, TypeScript, Zustand, Zod, Recharts, styled-components, three.js |
+| Application services | Typed APIs, authentication, account isolation, validation and rate limiting | Python, FastAPI, Pydantic, JWT, read-only GraphQL |
+| Investment process | Input-quality gates, policy exceptions, vectorized scenario analysis, TWR and XIRR | [Investment workflow](docs/investment-process.md) |
+| Quantitative engine | Portfolio risk, covariance estimation, constrained optimization, backtesting and FX valuation | NumPy, SciPy |
+| Financial AI | Tool-based analysis, privacy masking, numerical citations and deterministic fallback | Python analytics, optional Anthropic model, local MCP |
+| Data and persistence | Synthetic demo history, submitted financial inputs, saved holdings and optional market quotes | PostgreSQL, Finnhub adapter |
+| Delivery and engineering | Automated tests, security checks, deployment and separately governed software factory | GitHub Actions, GitHub Pages, Vercel, Docker/GHCR, LangGraph, Ollama |
+| Local infrastructure | Container orchestration and monitoring demonstrations | Kubernetes, Prometheus, Grafana; optional AWS AgentCore demonstration |
 
-[Detailed engineering architecture and implementation](docs/engineering.md)
+**Deployment boundaries:** GitHub Pages hosts the frontend and Vercel hosts the API. The local MCP server and runner-local software factory are separate from the public application. The investment review uses synthetic or submitted inputs; its report is for human review, not trade execution or certified compliance. Optional market data and billing require configuration.
+
+[Engineering details](docs/engineering.md) · [Quantitative methodology](docs/quantitative-finance.md) · [Financial AI](docs/financial-ai.md) · [API reference](https://finvision-api.vercel.app/docs)
 
 ## Agentic software factory
 
