@@ -16,3 +16,6 @@ scipy>=1.11,<2
 # FastAPI 0.165.1 uses the pre-1.46 OpenTelemetry logging API.
 # Remove this compatibility cap once upstream supports the new signature.
 opentelemetry-api<1.46
+
+# Free local graph orchestration; no hosted inference or tracing required.
+langgraph==0.6.11

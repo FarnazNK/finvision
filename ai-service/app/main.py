@@ -25,6 +25,7 @@ from .market_data import FinnhubClient, MarketDataError
 from .observability import RequestMetricsMiddleware, request_metrics
 from .persistence import HoldingRecord, SessionLocal, UserRecord
 from .rag import Document, InMemoryRetriever
+from .agentic_research import agentic_search
 from .fx_valuation import FxRates, rates_from_quotes, to_base_prices, value_portfolio
 from .portfolio_optimizer import OptimizationError, PortfolioConstraints, optimization_report
 from .risk_backtesting import backtest_report
@@ -453,10 +454,14 @@ def research(
     _: None = Depends(authorize),
     __: None = Depends(enforce_rate_limit),
 ) -> ResearchResponse:
-    matches = retriever.search(req.question, symbol=req.symbol, limit=req.limit)
+    result = agentic_search(retriever, req.question, symbol=req.symbol, limit=req.limit)
+    matches = result["matches"]
+    metadata = {"model": "langgraph-rule-based", "searchCount": len(result["queries"]),
+                "evidenceCoverage": round(result["coverage"], 4)}
     if not matches:
         return ResearchResponse(
             answer="I could not find a relevant indexed document for that question.",
+            **metadata,
         )
     citations = [
         ResearchCitation(
@@ -473,7 +478,9 @@ def research(
         f"[{index}] {citation.excerpt}"
         for index, citation in enumerate(citations, start=1)
     )
-    return ResearchResponse(answer=answer, citations=citations)
+    if result["coverage"] < 0.6:
+        answer = "Limited lexical evidence; these passages may not fully answer the question.\n\n" + answer
+    return ResearchResponse(answer=answer, citations=citations, **metadata)
 class AgentCoreQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
 
