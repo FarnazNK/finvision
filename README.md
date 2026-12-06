@@ -199,7 +199,7 @@ flowchart TD
 | Quantitative engine | Portfolio risk, covariance estimation, constrained optimization, backtesting and FX valuation | NumPy, SciPy |
 | Financial AI | Tool-based analysis, privacy masking, numerical citations and deterministic fallback | Python analytics, optional Anthropic model, local MCP |
 | Data and persistence | Synthetic demo history, submitted financial inputs, saved holdings and optional market quotes | PostgreSQL, Finnhub adapter |
-| Delivery and engineering | Automated tests, security checks, deployment and separately governed software factory | GitHub Actions, GitHub Pages, Vercel, Docker/GHCR, LangGraph, Ollama |
+| Delivery and engineering | Automated tests, security checks, deployment and separately governed software factory | GitHub Actions, GitHub Pages, Vercel, Docker/GHCR, LangGraph, Ollama, Git worktree |
 | Local infrastructure | Container orchestration and monitoring demonstrations | Kubernetes, Prometheus, Grafana; optional AWS AgentCore demonstration |
 
 **Deployment boundaries:** GitHub Pages hosts the frontend and Vercel hosts the API. The local MCP server and runner-local software factory are separate from the public application. The investment review uses synthetic or submitted inputs; its report is for human review, not trade execution or certified compliance. Optional market data and billing require configuration.
@@ -221,7 +221,7 @@ flowchart LR
     B --> H["Human PR and merge review"]
 ```
 
-The factory restricts writable files, checks base-file hashes, uses fixed validation commands and separates inference from write-enabled publication. Model review is not a hardened sandbox or a replacement for independent human review.
+Disposable Git worktrees isolate candidate validation and branch publication from the original checkout. The factory restricts writable files, checks base-file hashes, uses fixed validation commands and separates inference from write-enabled publication. Model review is not a hardened sandbox or a replacement for independent human review.
 
 **Demonstrated outcome:** [Issue #79](https://github.com/FarnazNK/finvision/issues/79) produced a reviewed and validated documentation-only change. The branch was pushed, but automatic PR creation was blocked by repository permissions. [PR #82](https://github.com/FarnazNK/finvision/pull/82) was created manually. The historical [factory run](https://github.com/FarnazNK/finvision/actions/runs/47464652043) remains unsuccessful; a fully green end-to-end execution is pending. Model API charges for that pilot were $0.
 

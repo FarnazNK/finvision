@@ -81,18 +81,16 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: npm ci
       - run: pip install -r ai-service/requirements-dev.txt
       - uses: actions/download-artifact@v4
         with:
           name: factory-proposal
-      - run: python3 scripts/factory_orchestrator.py apply
       - name: Independent validation
         id: checks
         env:
           ISSUE_NUMBER: ${{ inputs.issue_number || 88 }}
         run: |
-          if python3 scripts/factory_checks.py; then
+          if python3 scripts/factory_worktree.py validate; then
             echo "passed=true" >> "$GITHUB_OUTPUT"
           else
             test -f factory-checks.json
@@ -169,13 +167,11 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: npm ci
       - run: pip install -r ai-service/requirements-dev.txt
       - uses: actions/download-artifact@v4
         with:
           name: factory-repaired-proposal
-      - run: python3 scripts/factory_orchestrator.py apply
-      - run: python3 scripts/factory_checks.py
+      - run: python3 scripts/factory_worktree.py validate
         env:
           ISSUE_NUMBER: ${{ inputs.issue_number || 88 }}
       - uses: actions/upload-artifact@v4
@@ -204,14 +200,7 @@ jobs:
           ISSUE_NUMBER: ${{ inputs.issue_number || 88 }}
           BASE_REF: ${{ github.ref_name }}
         run: |
-          python3 scripts/factory_orchestrator.py apply
-          branch="factory/issue-${ISSUE_NUMBER}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          git switch -c "$branch"
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- src/ ai-service/app/
-          git diff --cached --quiet && exit 1
-          git commit -m "factory: proposed changes for issue #${ISSUE_NUMBER}"
           gh auth setup-git
-          git push origin "HEAD:refs/heads/$branch"
+          python3 scripts/factory_worktree.py publish
+          branch="factory/issue-${ISSUE_NUMBER}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           printf 'Validated branch: `%s`\n\n[Create pull request manually](https://github.com/%s/compare/%s...%s?expand=1)\n' "$branch" "$GITHUB_REPOSITORY" "$BASE_REF" "$branch" >> "$GITHUB_STEP_SUMMARY"
