@@ -123,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
         os.environ["ANTHROPIC_API_KEY"] = "ollama"
         os.environ["ANTHROPIC_BASE_URL"] = "http://127.0.0.1:11434"
         os.environ["FINVISION_MODEL_DATA"] = "masked"
-        llm.MODEL = "qwen2.5:7b"
+        llm.MODEL = "finvision-eval"
     if args.live and not os.getenv("ANTHROPIC_API_KEY"):
         print("--live needs ANTHROPIC_API_KEY", file=sys.stderr)
         return 2

@@ -47,11 +47,11 @@ export function InvestmentReviewPanel() {
       <Button disabled={busy} onClick={() => { void run(); }}>{busy ? 'Running review…' : 'Run investment review'}</Button>
       {error && <p role="alert">{error}</p>}
       {report && <>
-        <h3>{report.status.replaceAll('_', ' ')}</h3>
+        <h3>{report.status.replace(/_/g, ' ')}</h3>
         <p>Data quality: {report.quality.passed ? 'Passed input checks' : 'Blocked'} · {report.quality.assets} assets · {report.quality.observations} observations</p>
         {report.quality.errors.map(e => <p key={e} role="alert">{e}</p>)}
         {report.quality.warnings.map(w => <p key={w}>{w}</p>)}
-        <h3>Policy checks</h3><table><thead><tr><th>Rule</th><th>Observed</th><th>Limit</th><th>Result</th></tr></thead><tbody>{report.policy.map(p => <tr key={p.rule}><td>{p.rule.replaceAll('_', ' ')}</td><td>{pct(p.observed)}</td><td>{pct(p.limit)}</td><td>{p.passed ? 'Pass' : 'Exception'}</td></tr>)}</tbody></table>
+        <h3>Policy checks</h3><table><thead><tr><th>Rule</th><th>Observed</th><th>Limit</th><th>Result</th></tr></thead><tbody>{report.policy.map(p => <tr key={p.rule}><td>{p.rule.replace(/_/g, ' ')}</td><td>{pct(p.observed)}</td><td>{pct(p.limit)}</td><td>{p.passed ? 'Pass' : 'Exception'}</td></tr>)}</tbody></table>
         <h3>Scenario results</h3>{report.scenarios.map(s => <p key={s.name}>{s.name}: <strong>{pct(s.portfolioReturn)}</strong></p>)}
         <p>Approval: human review required. No orders or trades are authorized.</p>
         <details><summary>Reproducibility fingerprint</summary><code>{report.inputHash}</code></details>
