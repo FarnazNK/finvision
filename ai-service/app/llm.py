@@ -261,7 +261,7 @@ def _model_loop(client, question: str, snapshot: PortfolioSnapshot) -> InsightsR
     tools = _tool_specs()
     # Use the deterministic router for single-position questions, rather than
     # allowing a portfolio-wide total to stand in for a holding's market value.
-    if route_question(question, snapshot) == "get_concentration" and mentioned_symbols(question, snapshot):
+    if route_question(question, snapshot) == "get_concentration":
         tools = [tool for tool in tools if tool["name"] == "get_concentration"]
     tool_outputs: list[tuple[str, Any]] = []
     used: list[str] = []
@@ -364,7 +364,13 @@ def _masked_model_loop(client, question: str, snapshot: PortfolioSnapshot) -> In
         if remaining < 1:
             raise _Fallback("timeout")
         resp = client.messages.create(
-            model=MODEL, max_tokens=1024, system=SYSTEM_PROMPT + MASKED_PROMPT, tools=tools,
+            model=MODEL, max_tokens=1024, system=SYSTEM_PROMPT + MASKED_PROMPT + (
+                "\nFor concentration questions, use the ranked positions. For the largest positions, "
+                "list the requested number of symbols and copy each weight placeholder verbatim. "
+                "For an individual symbol, quote only its own values. Never add weights or "
+                "calculate a combined percentage. Do not repeat rank numbers in the answer."
+                if len(tools) == 1 and tools[0]["name"] == "get_concentration" else ""
+            ), tools=tools,
             messages=messages, timeout=min(remaining, float(os.getenv("FINVISION_REQUEST_TIMEOUT", "20"))),
         )
 

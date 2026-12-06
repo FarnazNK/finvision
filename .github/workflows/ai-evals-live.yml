@@ -44,6 +44,8 @@ jobs:
           done
           curl -fsS http://127.0.0.1:11434/api/tags
           docker exec eval-ollama ollama pull qwen2.5:7b
+          printf 'FROM qwen2.5:7b\nPARAMETER temperature 0\nPARAMETER seed 42\n' | docker exec -i eval-ollama sh -c 'cat > /tmp/FinVisionModelfile'
+          docker exec eval-ollama ollama create finvision-eval -f /tmp/FinVisionModelfile
       - name: Real model evaluation on synthetic data
         working-directory: ai-service
         run: |
