@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hmac
+import math
 import os
 import time
 from collections import defaultdict, deque
@@ -37,6 +38,8 @@ from .security import (
 )
 from .schemas import (
     InsightsRequest,
+    Holding,
+    PortfolioSnapshot,
     InsightsResponse,
     ResearchCitation,
     ResearchIngestRequest,
@@ -417,6 +420,66 @@ def insights(
         return generate_insight(req.question, req.portfolio)
     require_insights_access(authorization)
     return generate_insight(req.question, req.portfolio)
+
+class AccountInsightsRequest(BaseModel):
+    question: str = Field(..., min_length=1, max_length=1000)
+
+
+def account_snapshot(user_id: int) -> PortfolioSnapshot:
+    """Read only authenticated account holdings; never accept client prices or quantities."""
+    with SessionLocal() as session:
+        records = session.scalars(
+            select(HoldingRecord).where(HoldingRecord.user_id == user_id)
+            .order_by(HoldingRecord.id).limit(21)
+        ).all()
+    if len(records) > 20:
+        raise HTTPException(status_code=422, detail="Account analytics supports at most 20 positions")
+    if any(r.currency.upper() != "USD" for r in records):
+        raise HTTPException(status_code=422, detail="Account insights need verified FX rates for non-USD holdings")
+    holdings = []
+    for record in records:
+        # The stored account contains no current marks or historical FX. Do not use cost
+        # basis as a quote or silently substitute demo prices.
+        if record.asset_class == "cash":
+            price, change = 1.0, 0.0
+        else:
+            try:
+                quote = market_client.quote(record.symbol)
+                price = float(quote["c"])
+                previous = float(quote["pc"])
+                stamp = float(quote["t"])
+                if (not all(math.isfinite(x) for x in (price, previous, stamp))
+                        or price <= 0 or previous <= 0
+                        or not 0 <= time.time() - stamp <= 7 * 86400):
+                    raise ValueError("Invalid or stale quote")
+                change = price / previous - 1
+            except (MarketDataError, ValueError, KeyError, TypeError, OverflowError):
+                raise HTTPException(status_code=503, detail="Verified market prices unavailable") from None
+        holdings.append(Holding(
+            id=str(record.id), symbol=record.symbol, name=record.name,
+            assetClass=record.asset_class, quantity=record.quantity, costBasis=record.cost_basis,
+            price=price, dayChangePct=change, currency=record.currency,
+        ))
+    return PortfolioSnapshot(holdings=holdings, transactions=[], baseCurrency="USD")
+
+
+@app.post("/api/insights/account", response_model=InsightsResponse)
+def account_insights(
+    req: AccountInsightsRequest,
+    user: UserRecord = Depends(current_user),
+    _: None = Depends(enforce_rate_limit),
+) -> InsightsResponse:
+    if billing_enabled() and not is_pro(user.id):
+        raise HTTPException(status_code=402, detail="FinVision Pro is required for AI insights")
+    snapshot = account_snapshot(user.id)
+    if not snapshot.holdings:
+        return InsightsResponse(answer="No saved holdings are available in this account.", model="account-data")
+    # Account transaction history is not persisted yet; never imply it is empty.
+    from .llm import route_question
+    if route_question(req.question, snapshot) == "get_recent_activity":
+        return InsightsResponse(answer="Account transaction history is not available from server records.", model="account-data")
+    return generate_insight(req.question, snapshot)
+
 
 @app.post(
     "/api/research/ingest",

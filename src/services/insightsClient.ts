@@ -29,7 +29,8 @@ export async function askInsight(
   // feature checked against that user's subscription on the server.
   const credential = accessToken || API_KEY;
 
-  const res = await fetch(`${API_BASE_URL}/api/insights`, {
+  const endpoint = accessToken ? '/api/insights/account' : '/api/insights';
+  const res = await fetch(API_BASE_URL + endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -37,7 +38,7 @@ export async function askInsight(
     },
     body: JSON.stringify({
       question,
-      portfolio: { holdings, transactions, baseCurrency },
+      ...(!accessToken ? { portfolio: { holdings, transactions, baseCurrency } } : {}),
     }),
     signal,
   });
@@ -51,5 +52,5 @@ export async function askInsight(
   if (!res.ok) {
     throw new InsightsRequestError(res.status);
   }
-  return parseResponse(insightsResponseSchema, await res.json(), '/api/insights');
+  return parseResponse(insightsResponseSchema, await res.json(), endpoint);
 }
