@@ -106,7 +106,7 @@ export function InsightsPanel() {
   return (
     <Card
       title="Portfolio Insights"
-      description="Ask about the portfolio shown here. Answers use its holdings and transactions; demo prices are simulated."
+      description="Signed-in answers use saved account holdings and verified quotes; anonymous demo answers use simulated holdings. Account transaction history is not available."
     >
       <Row>
         <Field

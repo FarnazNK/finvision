@@ -100,3 +100,17 @@ def test_valuation_route():
 ])
 def test_invalid_requests_are_rejected(route, body):
     assert client.post(route, json=body).status_code == 422
+
+
+def test_risk_insight_citations_match_calculations():
+    body = {"prices": prices(), "weights": {"VTI": .5, "BND": .3, "XIC": .2}}
+    expected = client.post("/api/analytics/risk", json=body).json()["portfolio"]
+    response = client.post("/api/insights/risk", json=body)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["model"] == "deterministic-risk"
+    for citation in result["citations"]:
+        if citation["kind"] == "figure":
+            field = citation["path"].split(".")[-1]
+            assert citation["value"] == pytest.approx(expected[field])
+            assert citation["text"] in result["answer"]

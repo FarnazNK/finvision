@@ -1,13 +1,13 @@
-# Runs the repo's own Claude Code reviewer subagents on every pull request that
+# Optional paid review: runs Claude Code reviewer subagents on explicitly opted-in pull requests that
 # touches money, customer data or calculations, and posts their findings as PR
 # comments. The same subagents run locally before a PR is opened (.claude/agents).
 #
-# Setup: add an ANTHROPIC_API_KEY repository secret. Without it the job skips.
+# Requires both the paid-ai-review label and an ANTHROPIC_API_KEY secret.
 name: AI review
 
 on:
   pull_request:
-    types: [opened, synchronize, ready_for_review, reopened]
+    types: [opened, synchronize, ready_for_review, reopened, labeled]
     paths:
       - "ai-service/app/**"
       - "ai-service/evals/**"
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   review:
-    if: github.event.pull_request.draft == false
+    if: github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'paid-ai-review')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

@@ -141,3 +141,13 @@ def test_default_model_name():
 ])
 def test_deterministic_router(q, tool):
     assert llm.route_question(q, SNAP) == tool
+
+
+@pytest.mark.parametrize("mode", ["masked", "full"])
+def test_symbol_value_requires_position_tool(monkeypatch, mode):
+    monkeypatch.setenv("FINVISION_MODEL_DATA", mode)
+    client = ScriptedClient(text("Your entire portfolio is worth a large amount."))
+    response = llm.generate_insight("How much is AAPL worth?", SNAP, client=client)
+    assert [tool["name"] for tool in client.requests[0]["tools"]] == ["get_concentration"]
+    assert response.guardrail == "fallback:unverified_numbers"
+    assert "AAPL" in response.answer

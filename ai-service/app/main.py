@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hmac
+import math
 import os
 import time
 from collections import defaultdict, deque
@@ -37,7 +38,10 @@ from .security import (
 )
 from .schemas import (
     InsightsRequest,
+    Holding,
+    PortfolioSnapshot,
     InsightsResponse,
+    Citation,
     ResearchCitation,
     ResearchIngestRequest,
     ResearchIngestResponse,
@@ -369,6 +373,35 @@ def portfolio_risk(req: RiskRequest, _: None = Depends(enforce_rate_limit)) -> d
         periods_per_year=req.periodsPerYear, covariance_method=req.covarianceMethod)})
 
 
+@app.post("/api/insights/risk", response_model=InsightsResponse)
+def risk_insight(req: RiskRequest, _: None = Depends(enforce_rate_limit)) -> InsightsResponse:
+    """Deterministic explanation of submitted historical/scenario data, not account advice."""
+    report = portfolio_risk(req, None)
+    p = report["portfolio"]
+    fields = [
+        ("annualizedReturn", "Annualized return"),
+        ("annualizedVolatility", "Annualized volatility"),
+        ("maxDrawdown", "Maximum drawdown"),
+        ("valueAtRisk", "Historical one-period VaR"),
+        ("conditionalValueAtRisk", "Historical one-period expected shortfall"),
+    ]
+    citations = [Citation(kind="metric", ref="risk_report")]
+    descriptions = []
+    for field, label in fields:
+        value = p[field]
+        written = f"{value * 100:.2f}%"
+        descriptions.append(f"{label}: {written}")
+        citations.append(Citation(kind="figure", ref="risk_report", path=f"portfolio.{field}",
+                                  value=value, text=written))
+    descriptions.append(f"Tail metrics use {p['confidence']:.1%} confidence.")
+    citations.append(Citation(kind="figure", ref="risk_report", path="portfolio.confidence",
+                              value=p["confidence"], text=f"{p['confidence']:.1%}"))
+    return InsightsResponse(
+        answer="; ".join(descriptions) + " Results describe submitted observations and fixed portfolio weights, not future performance or investment advice.",
+        citations=citations, model="deterministic-risk",
+    )
+
+
 @app.post("/api/analytics/optimize")
 def portfolio_optimize(req: OptimizeRequest, _: None = Depends(enforce_rate_limit)) -> dict:
     """Markowitz minimum-variance and maximum-Sharpe portfolios and the efficient
@@ -417,6 +450,67 @@ def insights(
         return generate_insight(req.question, req.portfolio)
     require_insights_access(authorization)
     return generate_insight(req.question, req.portfolio)
+
+class AccountInsightsRequest(BaseModel):
+    question: str = Field(..., min_length=1, max_length=1000)
+
+
+def account_snapshot(user_id: int) -> PortfolioSnapshot:
+    """Read only authenticated account holdings; never accept client prices or quantities."""
+    with SessionLocal() as session:
+        records = session.scalars(
+            select(HoldingRecord).where(HoldingRecord.user_id == user_id)
+            .order_by(HoldingRecord.id).limit(21)
+        ).all()
+    if len(records) > 20:
+        raise HTTPException(status_code=422, detail="Account analytics supports at most 20 positions")
+    if any(r.currency.upper() != "USD" for r in records):
+        raise HTTPException(status_code=422, detail="Account insights need verified FX rates for non-USD holdings")
+    holdings = []
+    for record in records:
+        # The stored account contains no current marks or historical FX. Do not use cost
+        # basis as a quote or silently substitute demo prices.
+        if record.asset_class == "cash":
+            price, change = 1.0, 0.0
+        else:
+            try:
+                quote = market_client.quote(record.symbol)
+                price = float(quote["c"])
+                previous = float(quote["pc"])
+                stamp = float(quote["t"])
+                if (not all(math.isfinite(x) for x in (price, previous, stamp))
+                        or price <= 0 or previous <= 0
+                        or not 0 <= time.time() - stamp <= 7 * 86400):
+                    raise ValueError("Invalid or stale quote")
+                change = price / previous - 1
+            except (MarketDataError, ValueError, KeyError, TypeError, OverflowError):
+                raise HTTPException(status_code=503, detail="Verified market prices unavailable") from None
+        holdings.append(Holding(
+            id=str(record.id), symbol=record.symbol, name=record.name,
+            assetClass=record.asset_class, quantity=record.quantity, costBasis=record.cost_basis,
+            price=price, dayChangePct=change, currency=record.currency,
+        ))
+    return PortfolioSnapshot(holdings=holdings, transactions=[], baseCurrency="USD")
+
+
+@app.post("/api/insights/account", response_model=InsightsResponse)
+def account_insights(
+    req: AccountInsightsRequest,
+    user: UserRecord = Depends(current_user),
+    _: None = Depends(enforce_rate_limit),
+) -> InsightsResponse:
+    if billing_enabled() and not is_pro(user.id):
+        raise HTTPException(status_code=402, detail="FinVision Pro is required for AI insights")
+    snapshot = account_snapshot(user.id)
+    if not snapshot.holdings:
+        return InsightsResponse(answer="No saved holdings are available in this account.", model="account-data")
+    # Account transaction history is not persisted yet; never imply it is empty.
+    from .llm import route_question
+    from .guardrails import screen_question
+    if screen_question(req.question, snapshot).allowed and route_question(req.question, snapshot) == "get_recent_activity":
+        return InsightsResponse(answer="Account transaction history is not available from server records.", model="account-data")
+    return generate_insight(req.question, snapshot)
+
 
 @app.post(
     "/api/research/ingest",

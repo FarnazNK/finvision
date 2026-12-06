@@ -259,6 +259,10 @@ def _model_loop(client, question: str, snapshot: PortfolioSnapshot) -> InsightsR
         return _masked_model_loop(client, question, snapshot)
     deadline = time.monotonic() + float(os.getenv("FINVISION_TOTAL_BUDGET", "40"))
     tools = _tool_specs()
+    # Use the deterministic router for single-position questions, rather than
+    # allowing a portfolio-wide total to stand in for a holding's market value.
+    if route_question(question, snapshot) == "get_concentration":
+        tools = [tool for tool in tools if tool["name"] == "get_concentration"]
     tool_outputs: list[tuple[str, Any]] = []
     used: list[str] = []
     retries_left = VERIFY_RETRIES
@@ -309,6 +313,8 @@ def _model_loop(client, question: str, snapshot: PortfolioSnapshot) -> InsightsR
         text = "".join(b.text for b in resp.content if b.type == "text").strip()
         if not text:
             raise _Fallback("unverified_numbers")
+        if len(tools) == 1 and tools[0]["name"] not in used:
+            raise _Fallback("unverified_numbers")
         if guardrails.contains_advice(text):
             raise _Fallback("advice_in_output")
         check = guardrails.verify_numbers(text, tool_outputs, snapshot, question)
@@ -337,6 +343,10 @@ def _masked_model_loop(client, question: str, snapshot: PortfolioSnapshot) -> In
     """Tool loop where the model only ever sees placeholders (see privacy.py)."""
     deadline = time.monotonic() + float(os.getenv("FINVISION_TOTAL_BUDGET", "40"))
     tools = _tool_specs()
+    # Use the deterministic router for single-position questions, rather than
+    # allowing a portfolio-wide total to stand in for a holding's market value.
+    if route_question(question, snapshot) == "get_concentration" and mentioned_symbols(question, snapshot):
+        tools = [tool for tool in tools if tool["name"] == "get_concentration"]
     session = privacy.MaskingSession(currency=snapshot.baseCurrency)
     tool_outputs: list[tuple[str, Any]] = []
     used: list[str] = []
@@ -354,7 +364,13 @@ def _masked_model_loop(client, question: str, snapshot: PortfolioSnapshot) -> In
         if remaining < 1:
             raise _Fallback("timeout")
         resp = client.messages.create(
-            model=MODEL, max_tokens=1024, system=SYSTEM_PROMPT + MASKED_PROMPT, tools=tools,
+            model=MODEL, max_tokens=1024, system=SYSTEM_PROMPT + MASKED_PROMPT + (
+                "\nFor concentration questions, use the ranked positions. For the largest positions, "
+                "list the requested number of symbols and copy each weight placeholder verbatim. "
+                "For an individual symbol, quote only its own values. Never add weights or "
+                "calculate a combined percentage. Do not repeat rank numbers in the answer."
+                if len(tools) == 1 and tools[0]["name"] == "get_concentration" else ""
+            ), tools=tools,
             messages=messages, timeout=min(remaining, float(os.getenv("FINVISION_REQUEST_TIMEOUT", "20"))),
         )
 
@@ -379,6 +395,8 @@ def _masked_model_loop(client, question: str, snapshot: PortfolioSnapshot) -> In
 
         draft = "".join(b.text for b in resp.content if b.type == "text").strip()
         if not draft:
+            raise _Fallback("unverified_numbers")
+        if len(tools) == 1 and tools[0]["name"] not in used:
             raise _Fallback("unverified_numbers")
         rendered = privacy.render_answer(draft, session, snapshot, question)
         if rendered.ok:
@@ -412,6 +430,11 @@ def _masked_model_loop(client, question: str, snapshot: PortfolioSnapshot) -> In
 def generate_insight(question: str, snapshot: PortfolioSnapshot, client=None) -> InsightsResponse:
     """Answer a portfolio question. Always returns a response; never raises for
     model-side failures. ``client`` is injectable for tests and evals."""
+    # Never aggregate different nominal currencies or relabel them as base currency.
+    if any(h.currency.upper() != snapshot.baseCurrency.upper() for h in snapshot.holdings) or any(
+        t.currency.upper() != snapshot.baseCurrency.upper() for t in snapshot.transactions
+    ):
+        return InsightsResponse(answer="Mixed-currency insights require verified FX conversion and historical cost basis. Use the currency-aware valuation endpoint for current market value.", citations=[], model="guardrail", guardrail="refused:currency_mismatch")
     screen = guardrails.screen_question(question, snapshot)
     if not screen.allowed:
         return _refusal(question, snapshot, screen.reason)

@@ -1,5 +1,8 @@
 name: Factory implementation pilot
 on:
+  push:
+    branches: [main]
+    paths: ['docs/factory-pilots/88.md']
   workflow_dispatch:
     inputs:
       issue_number:
@@ -14,7 +17,7 @@ permissions:
   contents: read
   issues: read
 concurrency:
-  group: factory-implementation-${{ inputs.issue_number }}
+  group: factory-implementation-${{ inputs.issue_number || 88 }}
   cancel-in-progress: false
 jobs:
   propose:
@@ -45,8 +48,8 @@ jobs:
       - name: Generate and independently review candidate
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ inputs.issue_number }}
-          FACTORY_PATHS: ${{ inputs.paths }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || 88 }}
+          FACTORY_PATHS: ${{ inputs.paths || '["src/utils/format.ts"]' }}
         run: python3 scripts/factory_orchestrator.py
       - name: Agent execution summary
         if: always()
@@ -86,6 +89,8 @@ jobs:
       - run: python3 scripts/factory_orchestrator.py apply
       - name: Independent validation
         id: checks
+        env:
+          ISSUE_NUMBER: ${{ inputs.issue_number || 88 }}
         run: |
           if python3 scripts/factory_checks.py; then
             echo "passed=true" >> "$GITHUB_OUTPUT"
@@ -133,8 +138,8 @@ jobs:
       - name: Repair once and review again
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ inputs.issue_number }}
-          FACTORY_PATHS: ${{ inputs.paths }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || 88 }}
+          FACTORY_PATHS: ${{ inputs.paths || '["src/utils/format.ts"]' }}
         run: python3 scripts/factory_orchestrator.py repair
       - name: Repair usage summary
         if: always()
@@ -171,6 +176,8 @@ jobs:
           name: factory-repaired-proposal
       - run: python3 scripts/factory_orchestrator.py apply
       - run: python3 scripts/factory_checks.py
+        env:
+          ISSUE_NUMBER: ${{ inputs.issue_number || 88 }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -184,7 +191,6 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@v5
         with:
@@ -192,10 +198,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: ${{ needs.validate.outputs.passed == 'true' && 'factory-proposal' || 'factory-repaired-proposal' }}
-      - name: Create draft PR from reviewed bundle
+      - name: Publish reviewed candidate for manual PR
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || 88 }}
           BASE_REF: ${{ github.ref_name }}
         run: |
           python3 scripts/factory_orchestrator.py apply
@@ -208,4 +214,4 @@ jobs:
           git commit -m "factory: proposed changes for issue #${ISSUE_NUMBER}"
           gh auth setup-git
           git push origin "HEAD:refs/heads/$branch"
-          gh pr create --draft --base "$BASE_REF" --head "$branch" --title "Factory proposal for issue #${ISSUE_NUMBER}" --body "AI-generated proposal. Pilot validation completed; independently review the diff and run normal CI before merging. See workflow run ${GITHUB_RUN_ID}. No deployment authorized."
+          printf 'Validated branch: `%s`\n\n[Create pull request manually](https://github.com/%s/compare/%s...%s?expand=1)\n' "$branch" "$GITHUB_REPOSITORY" "$BASE_REF" "$branch" >> "$GITHUB_STEP_SUMMARY"
