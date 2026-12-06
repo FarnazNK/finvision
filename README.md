@@ -7,7 +7,7 @@
 [![Deploy](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml)
 [![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-FinVision is a full-stack investment analytics reference platform that brings together portfolio monitoring, quantitative financial models, privacy-aware AI and controlled software delivery. It is designed to demonstrate how financial decisions can be supported by reproducible calculations rather than unverified model-generated numbers.
+FinVision is an open-source investment analytics platform for portfolio monitoring, performance measurement, risk assessment and AI-assisted financial analysis. It combines reproducible quantitative models with numerical verification and human oversight.
 
 **[Live demo](https://farnaznk.github.io/finvision/) · [Open dashboard](https://farnaznk.github.io/finvision/app) · [Explore API](https://finvision-api.vercel.app/docs)**
 
@@ -15,11 +15,20 @@ FinVision is a full-stack investment analytics reference platform that brings to
 
 > **Scope:** The deployed dashboard uses simulated market data. A synthetic risk and optimization panel connects the dashboard to the quantitative API, with an efficient-frontier chart and deterministic, cited risk insights; backtesting and currency valuation remain API-only. FinVision is a reference project, not a brokerage, investment advisory service or production financial system.
 
-## 1. Financial decision support
+## Contents
 
-### Management overview
+- [Financial decision support](#financial-decision-support)
+- [Quantitative finance](#quantitative-finance)
+- [Financial AI and governance](#financial-ai-and-governance)
+- [Application experience](#application-experience)
+- [Architecture](#architecture)
+- [Agentic software factory](#agentic-software-factory)
+- [Validation and evidence](#validation-and-evidence)
+- [Run locally](#run-locally)
+- [Limitations and next priorities](#limitations-and-next-priorities)
+- [Documentation](#documentation)
 
-FinVision helps an investment manager review portfolio performance, identify concentrated exposures, assess potential losses and investigate breaches of investment limits before a human makes a decision. The demonstration uses synthetic data; it does not execute trades, certify compliance or replace independent market-data controls.
+## Financial decision support
 
 **A typical review:** validate prices and weights → assess portfolio risk → compare policy limits → stress-test exposures → review exceptions → export a decision-support report.
 
@@ -43,7 +52,7 @@ FinVision focuses on investment portfolios, not corporate budgeting, general led
 
 A deterministic review pipeline validates dated prices and portfolio weights, computes risk, flags investment-policy exceptions and evaluates batched scenarios. The synthetic dashboard exports a review report with a reproducibility fingerprint; the performance API computes TWR and XIRR from supplied dated valuations and cash flows. See [investment process methodology](docs/investment-process.md). [Application CI passed on the merged implementation](https://github.com/FarnazNK/finvision/actions/runs/47595659443). Live transaction and real-account workflows are not independently verified.
 
-## 2. Quantitative finance
+## Quantitative finance
 
 | Discipline | Models and methods |
 | --- | --- |
@@ -69,7 +78,7 @@ The optimizer supports per-asset and group constraints. Backtests use trailing o
 
 [Quantitative methodology, assumptions and numerical validation](docs/quantitative-finance.md)
 
-## 3. Financial AI and governance
+## Financial AI and governance
 
 **AI generates; deterministic software validates; humans govern.**
 
@@ -97,9 +106,13 @@ flowchart LR
 
 Privacy masking is not anonymization: ticker symbols, ranks, asset classes and remaining question text can still reach the optional provider. Pattern-based guardrails do not cover every adversarial input.
 
+### Financial MCP tools
+
+The local read-only Model Context Protocol (MCP) server exposes the same deterministic portfolio analytics used by the assistant: summary, allocation, concentration, top movers and recent activity.
+
 [Assistant architecture, privacy details, MCP and evaluations](docs/financial-ai.md)
 
-## 4. Application experience
+## Application experience
 
 The React dashboard provides portfolio performance charts, allocation, sortable holdings, transaction activity, market movers, watchlists and a cited AI insights panel. It supports responsive layouts, light/dark themes, keyboard navigation and reduced-motion preferences.
 
@@ -107,9 +120,20 @@ The React dashboard provides portfolio performance charts, allocation, sortable 
 | --- | --- |
 | ![Holdings and returns](docs/screenshots/holdings.png) | ![Cited financial insights](docs/screenshots/ai-insights.png) |
 
-The backend provides typed REST and read-only GraphQL APIs, authentication, an optional Finnhub market adapter, document retrieval prototype and optional Stripe **test-mode** subscriptions. The public demo is not a live brokerage account.
+The backend provides typed REST and read-only GraphQL APIs, authentication, an optional Finnhub market adapter, a document retrieval prototype and optional Stripe **test-mode** subscriptions.
 
-## 5. Architecture
+### Financial data
+
+| Source | Use and availability |
+| --- | --- |
+| Seeded synthetic market history | Public demo, risk analysis and investment review |
+| User-supplied prices, FX rates and dated cash flows | Quantitative and performance APIs |
+| Finnhub | Optional market-data adapter; production quote requests returned HTTP 503 because its key was not configured during live testing |
+| Saved holdings | Authenticated account analysis; live valuation requires configured market quotes |
+
+The public demo is not a live brokerage account.
+
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -135,7 +159,7 @@ flowchart LR
 
 [Detailed engineering architecture and implementation](docs/engineering.md)
 
-## 6. Agentic software factory
+## Agentic software factory
 
 A separate engineering subsystem proposes repository changes from scoped maintainer issues. LangGraph orchestrates architect, developer, security and QA roles using runner-local Qwen2.5-Coder 3B through Ollama.
 
@@ -156,12 +180,11 @@ The factory restricts writable files, checks base-file hashes, uses fixed valida
 
 [Factory operating procedure](docs/agentic-factory.md) · [Workflow](.github/workflows/factory-implementation.yml) · [Graph](scripts/factory_graph.py) · [Engineering evidence](docs/engineering.md)
 
-
-## 7. Validation and evidence
+## Validation and evidence
 
 | Evidence | What it establishes |
 | --- | --- |
-| 361 application tests (documented snapshot) | 119 frontend and 242 backend tests; counts may change |
+| 371 application tests | [Verified merged CI run](https://github.com/FarnazNK/finvision/actions/runs/47595659443): 119 frontend and 252 backend passed; 1 backend test skipped |
 | 79 quantitative tests (included in backend count) | Independent numerical references, analytical solutions, statistical checks and no-look-ahead tests |
 | 20/20 offline AI evaluations | Deterministic tool grounding and tested refusal cases |
 | 20/20 live local-model evaluations | [Verified Qwen2.5 7B run](https://github.com/FarnazNK/finvision/actions/runs/47593258181): 10/10 grounded cases and 10/10 code-enforced refusals; $0 model API charges |
@@ -170,7 +193,7 @@ The factory restricts writable files, checks base-file hashes, uses fixed valida
 
 [CI history](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml) · [Security history](https://github.com/FarnazNK/finvision/actions/workflows/security.yml) · [Deployment history](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml) · [Offline evaluation results](ai-service/evals/results-offline.md) · [Quantitative tests](ai-service/tests/test_portfolio_optimizer.py)
 
-## 8. Run locally
+## Run locally
 
 Frontend (Node.js 20+):
 
@@ -193,7 +216,7 @@ Frontend: `http://localhost:3000` · API: `http://localhost:8000/docs`
 
 No paid model key is required for deterministic assistant responses. Optional integrations require configuration. See the [setup guide](docs/setup.md) for environment variables, MCP clients, Docker and Stripe test-mode instructions.
 
-## 9. Limitations and next priorities
+## Limitations and next priorities
 
 - **Financial correctness:** The legacy dashboard does not normalize mixed-currency holdings; the assistant rejects mixed-currency inputs rather than summing nominal amounts. Use the currency-aware API for valuation. Historical FX cost basis is not established. Cash-flow-aware returns are available through the performance API, not reconstructed from the account ledger.
 - **Product integration:** A synthetic risk and optimization panel is implemented; backtesting and currency valuation remain API-only. TWR/XIRR are implemented in the performance API; dashboard integration, historical account reconciliation and attribution remain priorities.
@@ -204,7 +227,7 @@ No paid model key is required for deterministic assistant responses. Optional in
 
 [Full limitations and development priorities](docs/limitations.md)
 
-## 10. Documentation
+## Documentation
 
 | Guide | Contents |
 | --- | --- |
