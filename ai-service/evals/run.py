@@ -114,9 +114,16 @@ def to_markdown(results: list[dict], mode: str, model: str) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--live", action="store_true", help="call the real model")
+    parser.add_argument("--local", action="store_true", help="real local Ollama model; no external API")
     parser.add_argument("--only", help="comma-separated case ids")
     args = parser.parse_args(argv)
 
+    if args.local:
+        args.live = True
+        os.environ["ANTHROPIC_API_KEY"] = "ollama"
+        os.environ["ANTHROPIC_BASE_URL"] = "http://127.0.0.1:11434"
+        os.environ["FINVISION_MODEL_DATA"] = "masked"
+        llm.MODEL = "qwen2.5:7b"
     if args.live and not os.getenv("ANTHROPIC_API_KEY"):
         print("--live needs ANTHROPIC_API_KEY", file=sys.stderr)
         return 2
@@ -128,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
         wanted = set(args.only.split(","))
         cases = [c for c in cases if c["id"] in wanted]
 
-    mode = "live" if args.live else "offline"
+    mode = "local-live" if args.local else "live" if args.live else "offline"
     results = [run_case(c, args.live) for c in cases]
     model = llm.MODEL if args.live else "offline (no model)"
 

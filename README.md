@@ -181,7 +181,7 @@ No paid model key is required for deterministic assistant responses. Optional in
 - **Financial correctness:** The legacy dashboard does not normalize mixed-currency holdings; the assistant rejects mixed-currency inputs rather than summing nominal amounts. Use the currency-aware API for valuation. Historical FX cost basis and cash-flow-aware investment returns are not established.
 - **Product integration:** A synthetic risk and optimization panel is implemented; backtesting and currency valuation remain API-only. Further integration, broader stress scenarios, TWR/XIRR and attribution remain priorities.
 - **Data and models:** Demo history is simulated, with constant parameters and static holdings. Historical mean return estimates are noisy; Gaussian VaR simplifies tail risk.
-- **AI and privacy:** Live-model evaluations remain pending; browser-supplied snapshots, free-text exposure and pattern-based screening limit assurance.
+- **AI and privacy:** A runner-local live-model evaluation workflow is configured; passing results remain pending. Signed-in insights load saved holdings and verified USD quotes server-side; anonymous demo snapshots are browser-supplied. Free-text exposure and pattern-based screening limit assurance.
 - **Research:** In-memory retrieval prototype without persistent, user-isolated document storage.
 - **Engineering:** Factory publication now stops at a validated branch and provides a manual PR link; updated dependency constraints are audited separately. A fully green factory run is still pending. Billing is optional test mode.
 

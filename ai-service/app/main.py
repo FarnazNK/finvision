@@ -476,7 +476,8 @@ def account_insights(
         return InsightsResponse(answer="No saved holdings are available in this account.", model="account-data")
     # Account transaction history is not persisted yet; never imply it is empty.
     from .llm import route_question
-    if route_question(req.question, snapshot) == "get_recent_activity":
+    from .guardrails import screen_question
+    if screen_question(req.question, snapshot).allowed and route_question(req.question, snapshot) == "get_recent_activity":
         return InsightsResponse(answer="Account transaction history is not available from server records.", model="account-data")
     return generate_insight(req.question, snapshot)
 
