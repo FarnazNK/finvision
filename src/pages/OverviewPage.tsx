@@ -20,6 +20,7 @@ import { makeSelectRecentTransactions } from '@/features/transactions/transactio
 import { PortfolioCurveChart } from '@/components/charts/PortfolioCurveChart';
 import { AllocationDonut } from '@/components/charts/AllocationDonut';
 import { MiniTrend } from '@/components/charts/MiniTrend';
+import { RiskDecisionPanel } from '@/features/risk/RiskDecisionPanel';
 import { InsightsPanel } from '@/features/insights/InsightsPanel';
 import { ASSET_CLASS_LABEL, formatDate, formatMoney, formatPercent } from '@/utils/format';
 import { media } from '@/utils/responsive';
@@ -213,6 +214,8 @@ export function OverviewPage() {
           </HoldingList>
         </Card>
       </Grid>
+      <SectionLabel>Investment risk</SectionLabel>
+      <RiskDecisionPanel />
       <SectionLabel>Intelligence</SectionLabel>
       <FullWidth>
         <InsightsPanel />

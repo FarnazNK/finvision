@@ -1,11 +1,11 @@
-# FinVision — Financial AI, Quantitative Analytics & Agentic Software Factory
+# FinVision — Investment Analytics, Portfolio Risk & Financial Engineering
 
 [![CI](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml)
 [![Security](https://github.com/FarnazNK/finvision/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/security.yml)
 [![Deploy](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**A full-stack portfolio analytics application and a controlled, multi-agent system for developing it.**
+**A financial decision-support reference platform with reproducible portfolio analytics, quantitative risk models and controlled AI-assisted engineering.**
 
 FinVision explores two engineering challenges: how to make generative AI useful in finance without trusting it to calculate financial figures or exposing customer balances by default, and how to automate software development without surrendering engineering control.
 
@@ -14,6 +14,21 @@ FinVision explores two engineering challenges: how to make generative AI useful 
 [Live website](https://farnaznk.github.io/finvision/) · [Interactive dashboard](https://farnaznk.github.io/finvision/app) · [API documentation](https://finvision-api.vercel.app/docs) · [Factory execution evidence](https://github.com/FarnazNK/finvision/actions/runs/47464652043)
 
 ![FinVision dashboard showing portfolio performance, asset allocation and holdings](docs/screenshots/dashboard.png)
+
+## Finance manager overview
+
+FinVision is an investment analytics demonstration, not an accounting system, brokerage or FP&A suite. Its financial objective is to help a manager understand portfolio exposure, downside risk, risk-adjusted returns and the limitations of model-based decisions.
+
+| Management question | Evidence / feature |
+| --- | --- |
+| Where is capital concentrated? | Portfolio allocation, concentration and risk contribution. |
+| How much downside risk is modeled? | Historical VaR, expected shortfall, drawdown and risk-model validation. |
+| What is the risk-return trade-off? | Constrained optimization and efficient frontier API. |
+| What happens under a market shock? | Illustrative deterministic scenario analysis in the demo risk panel. |
+| Are limits breached? | Illustrative single-position policy threshold in the demo risk panel. |
+| Can the figures be trusted? | Deterministic calculations, numerical tests, citations and explicit data limitations. |
+
+The dashboard risk panel uses a fixed synthetic USD portfolio and a reproducible simulated price history. It is not a live market forecast or personal investment recommendation. Full cash-flow-aware performance attribution, TWR/XIRR, historical cost-basis FX conversion and user-specific policy reporting remain future work. Do not use the simulated portfolio curve as an actual investor return record.
 
 ## At a glance
 
