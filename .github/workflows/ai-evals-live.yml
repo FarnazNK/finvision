@@ -11,6 +11,10 @@ on:
     paths:
       - '.github/workflows/ai-evals-live.yml'
 
+concurrency:
+  group: local-live-evals-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 

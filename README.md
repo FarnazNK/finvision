@@ -13,7 +13,7 @@ FinVision is a full-stack investment analytics reference platform that brings to
 
 ![FinVision portfolio dashboard](docs/screenshots/dashboard.png)
 
-> **Scope:** The deployed dashboard uses simulated market data. A synthetic risk and optimization panel connects the dashboard to the quantitative API; backtesting and currency valuation remain API-only. FinVision is a reference project, not a brokerage, investment advisory service or production financial system.
+> **Scope:** The deployed dashboard uses simulated market data. A synthetic risk and optimization panel connects the dashboard to the quantitative API, with an efficient-frontier chart and deterministic, cited risk insights; backtesting and currency valuation remain API-only. FinVision is a reference project, not a brokerage, investment advisory service or production financial system.
 
 ## 1. Financial decision support
 
@@ -21,9 +21,9 @@ FinVision is a full-stack investment analytics reference platform that brings to
 | --- | --- | --- |
 | What is the portfolio worth? | Holdings, cost basis, unrealized gains and allocation | Dashboard |
 | Where is capital concentrated? | Position weights, asset-class exposure, largest holdings | Dashboard / AI tools |
-| What are the main sources of investment risk? | Volatility, covariance, risk contributions, diversification | Quantitative API |
-| What is the potential downside? | Historical and Gaussian VaR, expected shortfall, maximum drawdown | Quantitative API |
-| How can capital be allocated under constraints? | Minimum variance, maximum Sharpe, target return, efficient frontier | Quantitative API |
+| What are the main sources of investment risk? | Volatility, covariance, risk contributions, diversification | Synthetic dashboard / API |
+| What is the potential downside? | Historical and Gaussian VaR, expected shortfall, maximum drawdown | Synthetic dashboard / API |
+| How can capital be allocated under constraints? | Minimum variance, maximum Sharpe, target return, efficient frontier | Synthetic dashboard / API |
 | How does a strategy perform out of sample? | Walk-forward testing, transaction costs, turnover and VaR calibration | Quantitative API |
 | How does currency exposure affect value? | Base-currency valuation, consistent FX quotes and historical price conversion | Quantitative API |
 | Can AI explain the figures reliably? | Deterministic analytics, figure citations, privacy masking and fallback | Dashboard / API |

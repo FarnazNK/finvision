@@ -41,6 +41,7 @@ from .schemas import (
     Holding,
     PortfolioSnapshot,
     InsightsResponse,
+    Citation,
     ResearchCitation,
     ResearchIngestRequest,
     ResearchIngestResponse,
@@ -370,6 +371,35 @@ def portfolio_risk(req: RiskRequest, _: None = Depends(enforce_rate_limit)) -> d
         _base_prices(req), req.weights, benchmark=req.benchmark,
         risk_free_rate=req.riskFreeRate, confidence=req.confidence,
         periods_per_year=req.periodsPerYear, covariance_method=req.covarianceMethod)})
+
+
+@app.post("/api/insights/risk", response_model=InsightsResponse)
+def risk_insight(req: RiskRequest, _: None = Depends(enforce_rate_limit)) -> InsightsResponse:
+    """Deterministic explanation of submitted historical/scenario data, not account advice."""
+    report = portfolio_risk(req, None)
+    p = report["portfolio"]
+    fields = [
+        ("annualizedReturn", "Annualized return"),
+        ("annualizedVolatility", "Annualized volatility"),
+        ("maxDrawdown", "Maximum drawdown"),
+        ("valueAtRisk", "Historical one-period VaR"),
+        ("conditionalValueAtRisk", "Historical one-period expected shortfall"),
+    ]
+    citations = [Citation(kind="metric", ref="risk_report")]
+    descriptions = []
+    for field, label in fields:
+        value = p[field]
+        written = f"{value * 100:.2f}%"
+        descriptions.append(f"{label}: {written}")
+        citations.append(Citation(kind="figure", ref="risk_report", path=f"portfolio.{field}",
+                                  value=value, text=written))
+    descriptions.append(f"Tail metrics use {p['confidence']:.1%} confidence.")
+    citations.append(Citation(kind="figure", ref="risk_report", path="portfolio.confidence",
+                              value=p["confidence"], text=f"{p['confidence']:.1%}"))
+    return InsightsResponse(
+        answer="; ".join(descriptions) + " Results describe submitted observations and fixed portfolio weights, not future performance or investment advice.",
+        citations=citations, model="deterministic-risk",
+    )
 
 
 @app.post("/api/analytics/optimize")
