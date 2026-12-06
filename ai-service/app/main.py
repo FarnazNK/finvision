@@ -30,6 +30,7 @@ from .fx_valuation import FxRates, rates_from_quotes, to_base_prices, value_port
 from .portfolio_optimizer import OptimizationError, PortfolioConstraints, optimization_report
 from .risk_backtesting import backtest_report
 from .risk_engine import RiskInputError, risk_report
+from .investment_process import InvestmentRequest, PerformanceRequest, investment_report, performance_report
 from .security import (
     create_access_token,
     decode_access_token,
@@ -400,6 +401,19 @@ def risk_insight(req: RiskRequest, _: None = Depends(enforce_rate_limit)) -> Ins
         answer="; ".join(descriptions) + " Results describe submitted observations and fixed portfolio weights, not future performance or investment advice.",
         citations=citations, model="deterministic-risk",
     )
+
+
+@app.post("/api/investment/review")
+def investment_review(req: InvestmentRequest, _: None = Depends(enforce_rate_limit)) -> dict:
+    return investment_report(req)
+
+
+@app.post("/api/investment/performance")
+def investment_performance(req: PerformanceRequest, _: None = Depends(enforce_rate_limit)) -> dict:
+    try:
+        return performance_report(req)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/api/analytics/optimize")
