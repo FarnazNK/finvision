@@ -20,6 +20,7 @@ import { makeSelectRecentTransactions } from '@/features/transactions/transactio
 import { PortfolioCurveChart } from '@/components/charts/PortfolioCurveChart';
 import { AllocationDonut } from '@/components/charts/AllocationDonut';
 import { MiniTrend } from '@/components/charts/MiniTrend';
+import { InvestmentReviewPanel } from '@/features/risk/InvestmentReviewPanel';
 import { RiskDecisionPanel } from '@/features/risk/RiskDecisionPanel';
 import { InsightsPanel } from '@/features/insights/InsightsPanel';
 import { ASSET_CLASS_LABEL, formatDate, formatMoney, formatPercent } from '@/utils/format';
@@ -216,6 +217,7 @@ export function OverviewPage() {
       </Grid>
       <SectionLabel>Investment risk</SectionLabel>
       <RiskDecisionPanel />
+      <InvestmentReviewPanel />
       <SectionLabel>Intelligence</SectionLabel>
       <FullWidth>
         <InsightsPanel />

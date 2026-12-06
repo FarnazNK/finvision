@@ -141,6 +141,10 @@ The factory restricts writable files, checks base-file hashes, uses fixed valida
 
 [Factory operating procedure](docs/agentic-factory.md) · [Workflow](.github/workflows/factory-implementation.yml) · [Graph](scripts/factory_graph.py) · [Engineering evidence](docs/engineering.md)
 
+### Investment review workflow
+
+A deterministic review pipeline validates dated prices and portfolio weights, computes risk, flags investment-policy exceptions and evaluates batched scenarios. The synthetic dashboard exports a review report with a reproducibility fingerprint; the performance API computes TWR and XIRR from supplied dated valuations and cash flows. See [investment process methodology](docs/investment-process.md). Validation of this new implementation is pending.
+
 ## 7. Validation and evidence
 
 | Evidence | What it establishes |
