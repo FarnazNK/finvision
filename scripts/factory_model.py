@@ -6,9 +6,9 @@ MODEL = "qwen2.5-coder:3b"
 URL = "http://127.0.0.1:11434/api/chat"
 
 
-def chat(system, payload, budget, structured=True):
+def chat(system, payload, budget, structured=True, model=MODEL):
     body = {
-        "model": MODEL,
+        "model": model,
         "stream": False,
         "messages": [{"role": "system", "content": system},
                      {"role": "user", "content": json.dumps(payload)}],

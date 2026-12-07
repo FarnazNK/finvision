@@ -119,7 +119,7 @@ class FactoryBoundaryTests(unittest.TestCase):
 
     def test_fixed_checks_report_failure(self):
         with patch.object(factory_checks.subprocess, "run", side_effect=[SimpleNamespace(returncode=1, stdout="", stderr="AssertionError")] + [SimpleNamespace(returncode=0)] * (len(factory_checks.CHECKS) - 1)):
-            self.assertEqual(factory_checks.run_checks(), {"passed": False, "failed_checks": ["typecheck"], "diagnostics": [{"check": "typecheck", "exit_code": 1, "categories": ["assertion"]}]})
+            self.assertEqual(factory_checks.run_checks(), {"passed": False, "failed_checks": ["typecheck"], "diagnostics": [{"check": "typecheck", "exit_code": 1, "categories": ["assertion"], "codes": []}]})
 
     def test_symlink(self):
         (self.root / "src/utils/alias.ts").symlink_to(self.root / self.path)

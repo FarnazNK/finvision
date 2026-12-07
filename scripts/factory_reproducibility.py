@@ -20,9 +20,21 @@ def verify_model_manifest(expected, tags):
         raise ValueError("Empty model manifest")
 
 
+def pinned_image(value):
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]*@sha256:[0-9a-f]{64}", value or ""):
+        raise ValueError("Container image must be pinned by registry digest")
+    return value
+
+
 def require_hash_lock(path):
-    # Structural precheck only; pip --require-hashes performs actual verification.
-    lines = Path(path).read_text().replace("\\\n", " ").splitlines()
+    # Structural precheck; pip --require-hashes performs actual verification.
+    lines = Path(path).read_text().replace(chr(92) + "\n", " ").splitlines()
     active = [line.strip() for line in lines if line.strip() and not line.lstrip().startswith("#")]
-    if not active or any(not re.fullmatch(r"[A-Za-z0-9_.-]+==[^\s;]+(?:\s+--hash=sha256:[0-9a-f]{64})+", line) for line in active):
-        raise ValueError("Every dependency must be pinned and hash-locked")
+    if not active:
+        raise ValueError("Empty dependency lock")
+    for line in active:
+        requirement, marker, hashes = line.partition(" --hash=")
+        if not marker or not re.match(r"^[A-Za-z0-9_.-]+(?:\[[A-Za-z0-9_,.-]+\])?==[^\s;]+(?:\s*;[^\n]+)?$", requirement.rstrip()):
+            raise ValueError("Every dependency must have an exact version and hashes")
+        if not re.fullmatch(r"sha256:[0-9a-f]{64}(?:\s+--hash=sha256:[0-9a-f]{64})*", hashes.strip()):
+            raise ValueError("Invalid dependency hashes")

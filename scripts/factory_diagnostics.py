@@ -1,4 +1,4 @@
-"""Fail closed on diagnostics: only allowlisted categories cross the model boundary."""
+"""Only allowlisted diagnostic categories and compiler codes cross the model boundary."""
 import re
 
 RULES = {
@@ -12,7 +12,7 @@ RULES = {
 
 
 def summarize(check, output, returncode):
-    # Never forward raw logs, paths, source snippets, arbitrary strings or secrets.
     output = output[-100000:]
     return {"check": check, "exit_code": int(returncode),
-            "categories": sorted(k for k, pattern in RULES.items() if re.search(pattern, output, re.I))}
+            "categories": sorted(k for k, pattern in RULES.items() if re.search(pattern, output, re.I)),
+            "codes": sorted(set(re.findall(r"\bTS[0-9]{4}\b", output)))[:30]}
