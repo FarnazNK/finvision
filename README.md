@@ -6,7 +6,6 @@
 [![Security](https://github.com/FarnazNK/finvision/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/security.yml)
 [![Deploy](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml)
 [![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/FarnazNK/finvision?style=social)](https://github.com/FarnazNK/finvision)
 
 FinVision is an open-source investment analytics platform for portfolio monitoring, performance measurement, risk assessment and AI-assisted financial analysis. It combines reproducible quantitative models with numerical verification and human oversight.
 
