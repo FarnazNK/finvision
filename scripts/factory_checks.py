@@ -1,7 +1,5 @@
 """Fixed validation commands; never execute commands supplied by an agent."""
 import json
-import os
-import shutil
 import subprocess
 from pathlib import Path
 from factory_diagnostics import summarize
@@ -29,19 +27,6 @@ def run_checks():
         except (OSError, subprocess.TimeoutExpired) as exc:
             failed.append(name)
             diagnostics.append(summarize(name, type(exc).__name__, 1))
-    if os.getenv("ISSUE_NUMBER") == "88":
-        fixture = Path("src/utils/factory-88.test.ts")
-        try:
-            shutil.copyfile("scripts/factory-acceptance-88.ts", fixture)
-            result = subprocess.run(["npm", "test", "--", "--runInBand", "--runTestsByPath", str(fixture)], timeout=180, check=False)
-            if result.returncode:
-                failed.append("issue 88 acceptance")
-                diagnostics.append(summarize("issue 88 acceptance", (result.stdout or "") + (result.stderr or ""), result.returncode))
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            failed.append("issue 88 acceptance")
-            diagnostics.append(summarize("issue 88 acceptance", type(exc).__name__, 1))
-        finally:
-            fixture.unlink(missing_ok=True)
     return {"passed": not failed, "failed_checks": failed, "diagnostics": diagnostics}
 
 

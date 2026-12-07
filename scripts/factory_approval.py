@@ -24,6 +24,8 @@ def load_spec(root, issue, revision, paths=None):
     path = Path(root).resolve() / "factory-specs" / f"{issue}.json"
     if not path.is_file() or path.resolve() != path:
         raise ValueError("Missing trusted approval spec")
+    subprocess.run(["git", "ls-files", "--error-unmatch", "--", str(path.relative_to(Path(root).resolve()))],
+                   cwd=root, check=True, stdout=subprocess.DEVNULL)
     spec = json.loads(path.read_text(encoding="utf-8"))
     if spec["issue"] != int(issue) or spec["revision"] != revision:
         raise ValueError("Approval is stale or belongs to another issue")

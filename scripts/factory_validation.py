@@ -1,5 +1,5 @@
 """Host-side verification: candidate code only executes in the restricted container."""
-import json
+import hashlib
 import os
 import shutil
 import subprocess
@@ -16,7 +16,7 @@ from factory_sandbox import run as sandbox_run
 
 def spec_for_bundle(root, bundle):
     from factory_orchestrator import validate
-    validate(bundle)
+    validate(bundle, root=root)
     spec = load_spec(root, os.environ["ISSUE_NUMBER"], base_fingerprint(root))
     if any(item["path"] not in spec["paths"] for item in bundle["files"]):
         raise ValueError("Candidate exceeds approved specification")
@@ -67,8 +67,12 @@ def validate_candidate(root, candidate, bundle, spec):
         for criterion, command in verify_test_paths(root, spec["acceptance"]).items():
             criterion_results[criterion] = check("acceptance:" + criterion, command)
     evidence = report(bundle, spec, criterion_results)
+    runtime = {"image_id": image,
+               "backend_lock_sha256": hashlib.sha256((root / "ai-service/requirements-factory-validation.lock").read_bytes()).hexdigest(),
+               "frontend_lock_sha256": hashlib.sha256((root / "package-lock.json").read_bytes()).hexdigest(),
+               "node_image": os.environ["FACTORY_NODE_IMAGE"], "python_image": os.environ["FACTORY_PYTHON_IMAGE"]}
     return {"passed": not failed and evidence["passed"], "failed_checks": failed,
-            "diagnostics": diagnostics, "evidence": evidence}
+            "diagnostics": diagnostics, "evidence": evidence, "runtime": runtime}
 
 
 def verify_publication(root, bundle, checks):

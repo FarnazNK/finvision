@@ -26,14 +26,16 @@ def model_config():
     return models, manifest
 
 
-def verify_models():
+def verify_models(planner=False):
     models, manifest = model_config()
+    if planner:
+        manifest = {models['developer']: manifest[models['developer']]}
     with urlopen("http://127.0.0.1:11434/api/tags", timeout=30) as response:
         verify_model_manifest(manifest, json.load(response))
     return models
 
 
-def start_models():
+def start_models(planner=False):
     models, _ = model_config()
     image = pinned_image(os.environ.get("FACTORY_OLLAMA_IMAGE", ""))
     subprocess.run(["docker", "run", "-d", "--name", "factory-ollama",
@@ -47,9 +49,9 @@ def start_models():
             time.sleep(2)
     else:
         raise RuntimeError("Ollama did not become ready")
-    for name in models.values():
+    for name in ([models['developer']] if planner else models.values()):
         subprocess.run(["docker", "exec", "factory-ollama", "ollama", "pull", name], check=True)
-    verify_models()
+    verify_models(planner=planner)
 
 
 def build_validation_image(root):
@@ -72,7 +74,9 @@ def build_validation_image(root):
 if __name__ == "__main__":
     if sys.argv[1:] == ["models"]:
         start_models()
+    elif sys.argv[1:] == ["planner"]:
+        start_models(planner=True)
     elif sys.argv[1:] == ["lock"]:
         require_hash_lock("scripts/requirements-factory.lock")
     else:
-        raise SystemExit("Expected models or lock")
+        raise SystemExit("Expected models, planner or lock")

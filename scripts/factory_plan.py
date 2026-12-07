@@ -46,9 +46,11 @@ def main():
         "Do not claim tests have run. Project instructions follow:\n"
         + Path("CLAUDE.md").read_text(encoding="utf-8")[:12000]
     )
+    from factory_runtime import verify_models
+    models = verify_models(planner=True)
     plan, _ = chat(system, {"title": issue["title"][:500],
                             "body": (issue.get("body") or "")[:6000], "paths": paths},
-                   2000, structured=False)
+                   2000, structured=False, model=models['developer'])
     draft = {"issue": int(number), "revision": base_fingerprint(Path.cwd()),
              "issue_digest": digest({"title": issue["title"], "body": issue.get("body") or ""}),
              "paths": paths, "plan": plan, "acceptance": []}

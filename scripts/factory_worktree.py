@@ -43,37 +43,21 @@ def apply(root, candidate):
 
 
 def validate(root):
-    if os.getenv("FACTORY_STRICT") == "1":
-        from factory_validation import spec_for_bundle, validate_candidate
-        bundle = json.loads((root / "factory-bundle.json").read_text())
-        spec = spec_for_bundle(root, bundle)
-        with candidate_worktree(root) as candidate:
-            apply(root, candidate)
-            data = validate_candidate(root, candidate, bundle, spec)
-        (root / "factory-checks.json").write_text(json.dumps(data))
-        return 0 if data["passed"] else 1
+    from factory_validation import spec_for_bundle, validate_candidate
+    bundle = json.loads((root / "factory-bundle.json").read_text())
+    spec = spec_for_bundle(root, bundle)
     with candidate_worktree(root) as candidate:
         apply(root, candidate)
-        run(candidate, "npm", "ci", timeout=600)
-        result = subprocess.run([sys.executable, "scripts/factory_checks.py"], cwd=candidate, check=False)
-        report = candidate / "factory-checks.json"
-        if not report.is_file():
-            raise RuntimeError("Validation did not produce a report")
-        shutil.copyfile(report, root / report.name)
-        data = json.loads(report.read_text())
-        if result.returncode == 0 and data.get("passed") is True:
-            return 0
-        if result.returncode != 0 and data.get("passed") is False:
-            return 1
-        raise RuntimeError("Inconsistent validation result")
+        data = validate_candidate(root, candidate, bundle, spec)
+    (root / "factory-checks.json").write_text(json.dumps(data))
+    return 0 if data["passed"] else 1
 
 
 def publish(root):
-    if os.getenv("FACTORY_STRICT") == "1":
-        from factory_validation import verify_publication
-        bundle = json.loads((root / "factory-bundle.json").read_text())
-        checks = json.loads((root / "factory-checks.json").read_text())
-        verify_publication(root, bundle, checks)
+    from factory_validation import verify_publication
+    bundle = json.loads((root / "factory-bundle.json").read_text())
+    checks = json.loads((root / "factory-checks.json").read_text())
+    verify_publication(root, bundle, checks)
     issue = os.environ["ISSUE_NUMBER"]
     run_id = os.environ["GITHUB_RUN_ID"]
     attempt = os.environ["GITHUB_RUN_ATTEMPT"]

@@ -107,12 +107,12 @@ class FactoryBoundaryTests(unittest.TestCase):
             return {"approved": True, "findings": []}
         with patch.dict(os.environ, env), patch.object(factory, "request_json", return_value=issue), patch.object(factory, "model_call", side_effect=fake_model):
             with patch.object(factory.sys, "argv", ["factory"]):
-                factory.generate()
+                factory.generate(strict=False)
             original = json.loads(Path("factory-bundle.json").read_text())
             self.assertEqual(original["files"][0]["content"], "export const x = 2;")
             Path("factory-checks.json").write_text(json.dumps({"passed": False, "failed_checks": ["frontend tests"]}))
             with patch.object(factory.sys, "argv", ["factory", "repair"]):
-                factory.generate()
+                factory.generate(strict=False)
             repaired = json.loads(Path("factory-bundle.json").read_text())
             factory.apply_bundle(repaired)
             self.assertEqual((self.root / self.path).read_text(), "export const x = 3;")

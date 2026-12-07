@@ -1,4 +1,5 @@
 import tempfile
+import subprocess
 import unittest
 from pathlib import Path
 from factory_patch import apply_edits
@@ -41,10 +42,12 @@ class HardeningTests(unittest.TestCase):
     def test_approval(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
             (root/"factory-specs").mkdir()
             issue = {"title":"example","body":"synthetic"}
             spec = {"issue":1,"revision":"base","paths":["a"],"issue_digest":digest(issue),"plan":"edit","acceptance":[{"id":"A","description":"works"}]}
             (root/"factory-specs/1.json").write_text(json.dumps(spec))
+            subprocess.run(["git", "add", "factory-specs/1.json"], cwd=root, check=True)
             self.assertEqual(approved_plan(root,1,"base",["a"],issue),spec)
             with self.assertRaises(ValueError):
                 approved_plan(root,1,"changed",["a"],issue)
