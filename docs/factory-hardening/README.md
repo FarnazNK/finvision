@@ -21,7 +21,7 @@ python -m unittest discover -s scripts -p test_factory_hardening.py
 
 ## Integration status
 
-These components are a preview, not a hardened production factory. The existing pilot workflow is unchanged. Integrators must wire the approval gate into orchestration, use trusted acceptance fixtures, validate inside the sandbox, attest evidence outside the candidate process, and require matching candidate evidence before publication. Docker is defense in depth, not an absolute isolation boundary. Use a dedicated disposable runner and a trusted image with installed dependencies; run network-dependent dependency audits separately against the trusted lockfile.
+These components are a preview, not a hardened production factory. The existing pilot now uses exact source edits and sanitized error categories. The other six adapters are not yet enforced by that workflow. Integrators must wire the approval gate into orchestration, use trusted acceptance fixtures, validate inside the sandbox, attest evidence outside the candidate process, and require matching candidate evidence before publication. Docker is defense in depth, not an absolute isolation boundary. Use a dedicated disposable runner and a trusted image with installed dependencies; run network-dependent dependency audits separately against the trusted lockfile.
 
 Model digests and a fully resolved hash lock must be generated and verified for the target platform rather than fabricated. No automatic merge or deployment should be enabled.
 

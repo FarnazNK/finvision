@@ -208,6 +208,8 @@ flowchart TD
 
 ## Agentic software factory
 
+**Reusable factory hardening adapters (preview):** [Eight modular Python components and integration guide](docs/factory-hardening/README.md). Exact source edits and sanitized failure diagnostics are integrated into the pilot; the remaining adapters require deployment-specific integration. If you find the project useful, consider giving it a star.
+
 A separate engineering subsystem proposes repository changes from scoped maintainer issues. LangGraph orchestrates architect, developer, security and QA roles using runner-local Qwen2.5-Coder 3B through Ollama.
 
 ```mermaid

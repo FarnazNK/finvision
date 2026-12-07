@@ -12,7 +12,7 @@ The factory uses Qwen2.5-Coder 3B in a loopback-only Ollama container on a stand
 ## Execution
 The open-source LangGraph StateGraph SDK manages architect, developer, parallel reviewer nodes and a bounded conditional repair edge. LangSmith tracing is explicitly disabled; no hosted orchestration service is required. GitHub Actions manages independent validation and publishing.
 
-The architect generates a plan, developer proposes complete replacement files, and separate security/privacy and correctness/QA role calls review in parallel. A rejected proposal gets one review-driven repair attempt and a fresh review. A separate runner executes fixed frontend and backend checks, offline assistant evals, build and dependency audit. On failure, a clean runner with its own local Ollama instance receives only the names of failed checks and original proposal, attempts repair, then independently reviews it again. A separate clean validation runner repeats the checks. Only a validated proposal proceeds to the publishing job, which does not execute the proposed code and pushes a candidate branch from the original approved bundle and prints a manual PR creation link. The publishing job does not run a model.
+The architect generates a plan, developer proposes bounded exact text edits, materialized into validated replacement files, and separate security/privacy and correctness/QA role calls review in parallel. A rejected proposal gets one review-driven repair attempt and a fresh review. A separate runner executes fixed frontend and backend checks, offline assistant evals, build and dependency audit. On failure, a clean runner with its own local Ollama instance receives failed check names, sanitized error categories and the original proposal, attempts repair, then independently reviews it again. A separate clean validation runner repeats the checks. Only a validated proposal proceeds to the publishing job, which does not execute the proposed code and pushes a candidate branch from the original approved bundle and prints a manual PR creation link. The publishing job does not run a model.
 
 ## Git worktree isolation
 
@@ -28,3 +28,6 @@ Use trusted refs only. Protect main with required tests and human approval. Do n
 
 ## Verification
 CI runs offline tests for allowed and forbidden paths, stale hashes, duplicates, size limits, symlinks, fixed validation commands and a mocked issue-to-proposal-to-repair flow. Offline tests do not establish live model quality, CPU inference performance or live branch publication. Run the live workflow on a harmless synthetic issue before expanding scope.
+
+## Reusable adapters
+See [factory hardening preview](factory-hardening/README.md) for integration status and reusable components.

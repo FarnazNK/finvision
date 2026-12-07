@@ -120,7 +120,7 @@ def generate():
         failed = json.loads(Path("factory-checks.json").read_text())
         if failed.get("passed") is not False:
             raise ValueError("Repair requires a failed validation")
-        initial.update(previous=previous, failed_checks=failed.get("failed_checks", []))
+        initial.update(previous=previous, failed_checks=failed.get("failed_checks", []), diagnostics=failed.get("diagnostics", []))
     state = run_graph(initial, model_call, validate)
     bundle = state["bundle"]
     report = {"issue": number, "plan": state["plan"],

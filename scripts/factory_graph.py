@@ -2,6 +2,7 @@
 import hashlib
 import os
 from typing import TypedDict
+from factory_patch import apply_edits
 
 # Disable optional LangSmith tracing before importing the SDK.
 os.environ["LANGSMITH_TRACING"] = "false"
@@ -16,6 +17,7 @@ class FactoryState(TypedDict, total=False):
     bundle: dict
     previous: dict
     failed_checks: list
+    diagnostics: list
     security: dict
     qa: dict
     approved: bool
@@ -37,18 +39,22 @@ def run_graph(initial, model_call, validate):
         for item in files:
             if item["path"] not in sources:
                 raise ValueError("Unapproved path")
-            item["before"] = hashlib.sha256(sources[item["path"]].encode()).hexdigest()
+            source = sources[item["path"]]
+            if "edits" not in item or "content" in item:
+                raise ValueError("Only exact text edits are accepted")
+            item["content"] = apply_edits(source, item.pop("edits"))
+            item["before"] = hashlib.sha256(source.encode()).hexdigest()
         bundle = {"files": files}
         validate(bundle)
         return bundle
 
     def developer(state):
         payload = {**state["context"], "plan": state["plan"],
-                   "request": "Return {files: [{path: string, content: complete replacement string}]}. Only modify supplied files."}
+                   "request": "Return {files: [{path: string, edits: [{old: exact unique text, new: replacement text}]}]}. Only modify supplied files."}
         role = "developer"
         if "previous" in state:
             role = "test failure repair developer"
-            payload.update(candidate=state["previous"], failed_checks=state["failed_checks"])
+            payload.update(candidate=state["previous"], failed_checks=state["failed_checks"], diagnostics=state.get("diagnostics", []))
             payload["request"] += " Correct failures. Do not disable tests or checks."
         return {"bundle": bundle_for(state, model_call(role, payload, 8000))}
 
@@ -70,7 +76,7 @@ def run_graph(initial, model_call, validate):
         candidate = model_call("repair developer", {**state["context"], "plan": state["plan"],
                                "candidate": state["bundle"],
                                "reviews": [state["security"], state["qa"]],
-                               "request": "Return {files: [{path: string, content: complete replacement string}]} addressing findings."}, 8000)
+                               "request": "Return {files: [{path: string, edits: [{old: exact unique text, new: replacement text}]}]} addressing findings."}, 8000)
         return {"bundle": bundle_for(state, candidate), "repair_count": state["repair_count"] + 1}
 
     graph = StateGraph(FactoryState)
