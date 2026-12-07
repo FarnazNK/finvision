@@ -39,24 +39,25 @@ def export_tracked(candidate, destination):
 
 def validate_candidate(root, candidate, bundle, spec):
     image = build_validation_image(root)
-    failed, diagnostics, criterion_results = [], [], {}
+    failed, diagnostics, criterion_results, check_results = [], [], {}, {}
     with tempfile.TemporaryDirectory(prefix="finvision-export-") as tmp:
         export = Path(tmp) / "source"
         export.mkdir(mode=0o755)
         export_tracked(candidate, export)
-        # TemporaryDirectory is mode 0700; allow the unprivileged container UID to
-        # traverse the bind source without exposing any other host directory.
         def check(name, command, cwd=".", trusted_host=False):
             try:
                 if trusted_host:
+                    # The host executes only npm audit against the trusted checkout.
                     result = subprocess.run(command, cwd=root, timeout=180, check=False,
                                             capture_output=True, text=True, errors="replace")
                 else:
                     result = sandbox_run(image, export, command, cwd=cwd)
+                check_results[name] = {"exit_code": result.returncode, "passed": result.returncode == 0}
                 if result.returncode == 0:
                     return True
                 diagnostic = summarize(name, (result.stdout or "") + (result.stderr or ""), result.returncode)
             except (OSError, subprocess.TimeoutExpired) as exc:
+                check_results[name] = {"exit_code": 1, "passed": False}
                 diagnostic = summarize(name, type(exc).__name__, 1)
             failed.append(name)
             diagnostics.append(diagnostic)
@@ -72,6 +73,7 @@ def validate_candidate(root, candidate, bundle, spec):
                "frontend_lock_sha256": hashlib.sha256((root / "package-lock.json").read_bytes()).hexdigest(),
                "node_image": os.environ["FACTORY_NODE_IMAGE"], "python_image": os.environ["FACTORY_PYTHON_IMAGE"]}
     return {"passed": not failed and evidence["passed"], "failed_checks": failed,
+            "checks": check_results,
             "diagnostics": diagnostics, "evidence": evidence, "runtime": runtime}
 
 
@@ -79,4 +81,8 @@ def verify_publication(root, bundle, checks):
     spec = spec_for_bundle(root, bundle)
     if checks.get("passed") is not True or checks.get("failed_checks") != []:
         raise ValueError("Candidate did not pass all required checks")
+    expected_checks = {name for name, _, _ in CHECKS} | {"acceptance:" + c["id"] for c in spec["acceptance"]}
+    recorded = checks.get("checks", {})
+    if set(recorded) != expected_checks or any(v != {"exit_code": 0, "passed": True} for v in recorded.values()):
+        raise ValueError("Incomplete required check evidence")
     verify(bundle, spec, checks["evidence"])

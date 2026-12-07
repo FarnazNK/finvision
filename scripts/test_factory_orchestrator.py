@@ -58,6 +58,23 @@ class FactoryBoundaryTests(unittest.TestCase):
         self.assertEqual(calls.count("privacy and security reviewer"), 2)
         self.assertEqual(calls.count("financial correctness and QA reviewer"), 2)
 
+    def test_approved_plan_is_not_regenerated(self):
+        from factory_graph import run_graph
+        calls = []
+        spec = {"plan":"approved", "acceptance":[{"id":"A","description":"x changes","test":"src/utils/format.test.ts"}]}
+        def fake(role, payload, budget):
+            calls.append(role)
+            if role == "architect":
+                self.fail("An approved plan must not be regenerated")
+            if role == "developer":
+                self.assertEqual(payload["plan"], spec)
+                return {"files":[{"path":self.path,"edits":[{"old":"x = 1","new":"x = 2"}]}]}
+            return {"approved":True,"findings":[],"criteria":[{"id":"A","assessment":"pass","rationale":"candidate matches approved intent"}]}
+        result = run_graph({"context":{"sources":{self.path:"export const x = 1;"}},
+                            "approved_plan":spec,"repair_count":0}, fake, factory.validate)
+        self.assertTrue(result["approved"])
+        self.assertNotIn("architect", calls)
+
     def test_valid_bundle(self):
         factory.apply_bundle({"files": [self.item]})
         self.assertEqual((self.root / self.path).read_text(), self.item["content"])

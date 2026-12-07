@@ -8,6 +8,7 @@ RULES = {
     "import": r"ModuleNotFoundError|Cannot find module|ImportError",
     "timeout": r"TimeoutExpired|timed out",
     "lint": r"ESLint|lint error",
+    "output_limit": r"OutputLimitExceeded",
 }
 
 

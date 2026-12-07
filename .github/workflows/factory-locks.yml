@@ -1,0 +1,33 @@
+name: Generate factory dependency locks (review only)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/factory_lock.py'
+      - 'scripts/requirements-factory.txt'
+      - 'ai-service/requirements*.txt'
+      - '.github/workflows/factory-locks.yml'
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install lock resolver (record its version in logs)
+        run: python -m pip install uv
+      - run: python scripts/factory_lock.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: proposed-factory-locks
+          path: |
+            scripts/requirements-factory.lock
+            ai-service/requirements-factory-validation.lock
+          if-no-files-found: error
+          retention-days: 7

@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from urllib.request import urlopen
 from factory_reproducibility import pinned_image, require_hash_lock, verify_model_manifest
-from factory_reviewers import require_diversity
+from factory_reviewers import require_diversity, require_family_diversity
 
 ROLES = {"developer": "FACTORY_DEVELOPER_MODEL", "security": "FACTORY_SECURITY_MODEL",
          "qa": "FACTORY_QA_MODEL"}
@@ -31,7 +31,10 @@ def verify_models(planner=False):
     if planner:
         manifest = {models['developer']: manifest[models['developer']]}
     with urlopen("http://127.0.0.1:11434/api/tags", timeout=30) as response:
-        verify_model_manifest(manifest, json.load(response))
+        tags = json.load(response)
+    verify_model_manifest(manifest, tags)
+    if not planner:
+        require_family_diversity(tags, models.values())
     return models
 
 
@@ -40,7 +43,7 @@ def start_models(planner=False):
     image = pinned_image(os.environ.get("FACTORY_OLLAMA_IMAGE", ""))
     subprocess.run(["docker", "run", "-d", "--name", "factory-ollama",
                     "-p", "127.0.0.1:11434:11434", "-e", "OLLAMA_NO_CLOUD=1",
-                    "-e", "OLLAMA_NUM_PARALLEL=1", image], check=True)
+                    "-e", "OLLAMA_NUM_PARALLEL=1", "-e", "OLLAMA_MAX_LOADED_MODELS=1", image], check=True)
     for _ in range(60):
         try:
             with urlopen("http://127.0.0.1:11434/api/tags", timeout=2):
