@@ -6,6 +6,7 @@
 [![Security](https://github.com/FarnazNK/finvision/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/security.yml)
 [![Deploy](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml)
 [![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/FarnazNK/finvision?style=social)](https://github.com/FarnazNK/finvision)
 
 FinVision is an open-source investment analytics platform for portfolio monitoring, performance measurement, risk assessment and AI-assisted financial analysis. It combines reproducible quantitative models with numerical verification and human oversight.
 
@@ -208,7 +209,7 @@ flowchart TD
 
 ## Agentic software factory
 
-**Reusable factory hardening adapters (preview):** [Eight modular Python components and integration guide](docs/factory-hardening/README.md). Exact source edits and sanitized failure diagnostics are integrated into the pilot; the remaining adapters require deployment-specific integration. If you find the project useful, consider giving it a star.
+**Reusable Agentic Software Factory:** [Eight MIT-licensed hardening modules, offline demo and strict integration guide](docs/factory-hardening/README.md). The workflow enforces approved specs, model diversity, scoped edits, restricted validation and candidate-bound acceptance evidence. Runtime configuration, generated dependency locks and live pilot verification are required before use. If these components help your project, [star FinVision](https://github.com/FarnazNK/finvision).
 
 A separate engineering subsystem proposes repository changes from scoped maintainer issues. LangGraph orchestrates architect, developer, security and QA roles using runner-local Qwen2.5-Coder 3B through Ollama.
 
