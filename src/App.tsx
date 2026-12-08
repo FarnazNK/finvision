@@ -15,10 +15,8 @@ export function App() {
   useMarketFeed();
   const location = useLocation();
   // The marketing page is the front door; the dashboard lives at /app.
-  const isPublicRoute =
-    location.pathname === '/' ||
-    location.pathname === '/welcome' ||
-    location.pathname === '/auth';
+  const pathname = location.pathname.replace(/\/+$/, '') || '/';
+  const isPublicRoute = pathname === '/' || pathname === '/welcome' || pathname === '/auth';
 
   const routes = (
       <Routes>
