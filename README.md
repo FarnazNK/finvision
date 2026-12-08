@@ -43,7 +43,8 @@ FinVision is an open-source investment analytics platform for portfolio monitori
 | How does currency exposure affect value? | Base-currency valuation, consistent FX quotes and historical price conversion | Quantitative API |
 | Are investment limits breached? | Data-quality gates, position and risk limits, exception reporting | Synthetic dashboard / API |
 | What happens under adverse market conditions? | Equity, bond and combined shocks; batch asset-level scenarios | Synthetic dashboard / API |
-| How did investments perform after external cash flows? | Time-weighted return (TWR), annualized money-weighted return (XIRR), benchmark-relative return | Synthetic dashboard / API |
+| How did investments perform after external cash flows? | Time-weighted return (TWR), annualized money-weighted return (XIRR) | Synthetic dashboard / API |
+| How did performance compare with a benchmark? | Benchmark-relative return | API |
 | Can AI explain the figures reliably? | Deterministic analytics, figure citations, privacy masking and fallback | Dashboard / API |
 
 FinVision focuses on investment portfolios, not corporate budgeting, general ledger accounting or FP&A.

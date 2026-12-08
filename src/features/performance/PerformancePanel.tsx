@@ -42,12 +42,12 @@ export function PerformancePanel() {
       {error && <p role="alert">{error}</p>}
       {report && input && <>
         <Metrics>
-          <div><dt>Time-weighted return</dt><dd>{pct(report.timeWeightedReturn)}</dd></div>
+          <div><dt>Time-weighted return (over the displayed period)</dt><dd>{pct(report.timeWeightedReturn)}</dd></div>
           <div><dt>Money-weighted return (XIRR, annualized)</dt><dd>{report.moneyWeightedAnnualReturn === null ? 'Unavailable' : pct(report.moneyWeightedAnnualReturn)}</dd></div>
           <div><dt>Valuation periods</dt><dd>{report.periodReturns.length}</dd></div>
         </Metrics>
         {report.xirrUnavailableReason && <p>XIRR unavailable: {report.xirrUnavailableReason}.</p>}
-        <p>Time-weighted return removes the effect of deposits and withdrawals and measures the investments. Money-weighted return includes their timing and measures the investor&apos;s experience.</p>
+        <p>Time-weighted return removes the effect of deposits and withdrawals and measures the investments. Money-weighted return (XIRR) includes their timing and expresses the investor&apos;s return as an annual rate.</p>
         <h3>External cash flows</h3>
         <table><thead><tr><th>Date</th><th>Flow</th><th>Account value after flow</th></tr></thead>
           <tbody>{flows.map((r) => <tr key={r.date}><td>{r.date}</td><td>{money(r.flow)}</td><td>{money(r.value)}</td></tr>)}</tbody></table>
