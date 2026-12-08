@@ -9,5 +9,7 @@ coverage
 
 # Python bytecode
 __pycache__/
+.venv/
+venv/
 *.py[cod]
 ai-service/evals/results-*.json

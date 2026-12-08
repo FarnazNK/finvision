@@ -46,6 +46,11 @@ jobs:
         run: |
           npm run build
           cp dist/index.html dist/404.html
+          # Serve client-side routes with HTTP 200 instead of the 404.html fallback.
+          for route in welcome app holdings markets transactions watchlist auth; do
+            mkdir -p "dist/$route"
+            cp dist/index.html "dist/$route/index.html"
+          done
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

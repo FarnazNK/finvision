@@ -22,6 +22,7 @@ import { AllocationDonut } from '@/components/charts/AllocationDonut';
 import { MiniTrend } from '@/components/charts/MiniTrend';
 import { InvestmentReviewPanel } from '@/features/risk/InvestmentReviewPanel';
 import { RiskDecisionPanel } from '@/features/risk/RiskDecisionPanel';
+import { PerformancePanel } from '@/features/performance/PerformancePanel';
 import { InsightsPanel } from '@/features/insights/InsightsPanel';
 import { ASSET_CLASS_LABEL, formatDate, formatMoney, formatPercent } from '@/utils/format';
 import { media } from '@/utils/responsive';
@@ -218,6 +219,7 @@ export function OverviewPage() {
       <SectionLabel>Investment risk</SectionLabel>
       <RiskDecisionPanel />
       <InvestmentReviewPanel />
+      <PerformancePanel />
       <SectionLabel>Intelligence</SectionLabel>
       <FullWidth>
         <InsightsPanel />
