@@ -1,0 +1,2 @@
+# Optional licensed community runtime; install separately from deployed application.
+pykx>=4,<5

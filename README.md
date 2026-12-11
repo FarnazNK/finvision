@@ -19,6 +19,7 @@ FinVision is an open-source investment analytics platform for portfolio monitori
 
 - [Financial decision support](#financial-decision-support)
 - [Quantitative finance](#quantitative-finance)
+- [Market data and q analytics](#market-data-and-q-analytics)
 - [Financial AI and governance](#financial-ai-and-governance)
 - [Application experience](#application-experience)
 - [Architecture](#architecture)
@@ -78,6 +79,17 @@ The optimizer supports per-asset and group constraints. Backtests use trailing o
 | `POST /api/investment/performance` | TWR, XIRR and benchmark-relative return |
 
 [Quantitative methodology, assumptions and numerical validation](docs/quantitative-finance.md)
+
+## Market data and q analytics
+
+An optional [local market-data lab](docs/market-data-lab.md) computes one-minute OHLCV, VWAP and trade counts using synthetic trades or a bounded, read-only Alpaca Basic IEX request. The default Python engine needs no additional dependencies. An optional KDB-X Community Edition / PyKX adapter runs a fixed q query and checks the result against independent Python calculations.
+
+```bash
+python -m market_lab
+python -m unittest market_lab.test_market_lab -v
+```
+
+KDB-X is proprietary and requires a free community license; no licensed runtime is bundled or required by the public application. Actual market data requires locally configured provider credentials and is not redistributed through the public demo. The adapter is historical single-page ingestion, not a live streaming or persistent tick database. Licensed q execution and live provider access remain unverified.
 
 ## Financial AI and governance
 
@@ -284,6 +296,7 @@ No paid model key is required for deterministic assistant responses. Optional in
 | [Financial AI](docs/financial-ai.md) | Assistant internals, privacy, MCP and evaluation design |
 | [Engineering](docs/engineering.md) | Architecture, agent harness, factory controls, billing and evidence |
 | [Factory operating procedure](docs/agentic-factory.md) | Workflow, scope and trust boundaries |
+| [Market data lab](docs/market-data-lab.md) | Local q analytics, free IEX feed and licensing boundaries |
 | [Setup](docs/setup.md) | Installation, integrations and test-mode billing |
 | [Limitations](docs/limitations.md) | Detailed constraints, local infrastructure and roadmap |
 | [Security policy](SECURITY.md) | Security reporting |

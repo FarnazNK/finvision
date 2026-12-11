@@ -13,3 +13,9 @@ __pycache__/
 venv/
 *.py[cod]
 ai-service/evals/results-*.json
+
+# Local market-data and proprietary license files
+market_lab/data/
+*.lic
+kc.lic
+k4.lic
