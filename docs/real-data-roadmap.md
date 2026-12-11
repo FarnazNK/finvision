@@ -36,3 +36,12 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - Commit b502abd passed frontend, backend, factory, container, dependency audit, CodeQL and Kubernetes checks. Chromium passed Markets at 768px, then failed Transactions at that width. Follow-up stacks transaction controls at tablet widths and bounds scroll containers; also hardens Watchlist and Quant Lab grid sizing. Revalidation pending.
 
 - Commit e6b4f86: all 11 executed checks passed, including Chromium across all configured widths and routes; optional AI review skipped. [CI run](https://github.com/FarnazNK/finvision/actions/runs/48844479761), [browser run](https://github.com/FarnazNK/finvision/actions/runs/48844479787). Main subsequently changed Markets layout. Reconciled its container queries with the tested branch's conservative breakpoints; merged main into the feature branch only. New CI required.
+
+- Commit 522ae60 passed all 11 executed checks, including browser and container checks; optional review skipped. [CI](https://github.com/FarnazNK/finvision/actions/runs/48845915552). GitHub confirmed mergeable.
+
+## Second increment (source-level, CI pending)
+- [x] Add risk metrics and contribution chart/table for user-selected data.
+- [x] Add efficient frontier chart and optimized allocation comparison.
+- [x] Add out-of-sample strategy chart and performance comparison.
+- [x] Render TWR/XIRR metrics and cited deterministic risk answers.
+- [ ] Validate chart rendering with API fixtures and CI.

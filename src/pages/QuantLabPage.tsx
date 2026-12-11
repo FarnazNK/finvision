@@ -3,21 +3,17 @@ import styled from 'styled-components';
 import { z } from 'zod';
 import { Card } from '@/components/primitives';
 import { API_BASE_URL } from '@/services/apiConfig';
+import { QuantResults, riskResult, optimizationResult, backtestResult, performanceResult } from '@/features/quant/QuantResults';
+import { insightsResponseSchema } from '@/services/schemas';
 import { parsePriceCsv, parseWeights, parsePerformanceCsv } from '@/features/quant/workbenchInput';
 
-const risk = z.object({ portfolio: z.object({ annualizedReturn:z.number(), annualizedVolatility:z.number(), valueAtRisk:z.number(), conditionalValueAtRisk:z.number(), sharpeRatio:z.number().nullable() }).passthrough() }).passthrough();
-const point = z.object({ expectedReturn:z.number(), volatility:z.number(), weights:z.record(z.string(),z.number()) }).passthrough();
-const optimize = z.object({ minVariance:point, maxSharpe:point, frontier:z.array(point) }).passthrough();
-const backtest = z.object({ walkForward:z.record(z.string(),z.unknown()), varBacktest:z.record(z.string(),z.unknown()).nullable() }).passthrough();
-const performance = z.object({ timeWeightedReturn:z.number(), moneyWeightedAnnualReturn:z.number().nullable(), xirrUnavailableReason:z.string().nullable() }).passthrough();
-const explanation = z.object({ answer:z.string(), citations:z.array(z.unknown()), model:z.string() }).passthrough();
 const fx = z.object({ source:z.literal('Bank of Canada Valet'), observations:z.array(z.object({date:z.string(),USD:z.number().positive(),EUR:z.number().positive()})).min(30) });
 const models = {
-  risk: {path:'/api/analytics/risk', schema:risk, formula:'Portfolio variance = wᵀΣw; volatility = square root of variance. Historical VaR and expected shortfall use the selected confidence.'},
-  optimize: {path:'/api/analytics/optimize', schema:optimize, formula:'Minimize wᵀΣw subject to sum(w)=1 and weight bounds; maximum Sharpe uses estimated excess return divided by volatility.'},
-  backtest: {path:'/api/analytics/backtest', schema:backtest, formula:'Fit allocations only on trailing observations, rebalance forward, and subtract transaction costs.'},
-  explain: {path:'/api/insights/risk', schema:explanation, formula:'The deterministic explanation cites results from the same risk engine. No language model is called.'},
-  performance: {path:'/api/investment/performance', schema:performance, formula:'TWR = product of (1 + period return) − 1; period return = (post-flow value − flow) / previous value − 1. XIRR solves discounted cash flows for a zero NPV.'},
+  risk: {path:'/api/analytics/risk', schema:riskResult, formula:'Portfolio variance = wᵀΣw; volatility = square root of variance. Historical VaR and expected shortfall use the selected confidence.'},
+  optimize: {path:'/api/analytics/optimize', schema:optimizationResult, formula:'Minimize wᵀΣw subject to sum(w)=1 and weight bounds; maximum Sharpe uses estimated excess return divided by volatility.'},
+  backtest: {path:'/api/analytics/backtest', schema:backtestResult, formula:'Fit allocations only on trailing observations, rebalance forward, and subtract transaction costs.'},
+  explain: {path:'/api/insights/risk', schema:insightsResponseSchema, formula:'The deterministic explanation cites results from the same risk engine. No language model is called.'},
+  performance: {path:'/api/investment/performance', schema:performanceResult, formula:'TWR = product of (1 + period return) − 1; period return = (post-flow value − flow) / previous value − 1. XIRR solves discounted cash flows for a zero NPV.'},
 };
 type Model = keyof typeof models;
 export function QuantLabPage() {
@@ -121,7 +117,8 @@ export function QuantLabPage() {
     {error && <p role="alert">{error}</p>}
     {result && <Card title={result.model+' results'} description={result.evidence}>
       <Controls><p>{models[result.model].formula}</p><p>Returns, volatility and weights in the raw report are decimal fractions, not percentages. Analytics use 252 observations per year; backtesting uses the API's default 21-observation rebalance schedule.</p>
-      <pre>{JSON.stringify(result.report,null,2)}</pre>
+      <QuantResults model={result.model} report={result.report}/>
+      <details><summary>Raw analytical report</summary><pre>{JSON.stringify(result.report,null,2)}</pre></details>
       <details><summary>Calculation input snapshot</summary><pre>{JSON.stringify(result.inputs,null,2)}</pre></details></Controls>
     </Card>}
   </Page>;
