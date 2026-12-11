@@ -106,7 +106,7 @@ export function MarketsPage() {
         {Object.values(quotes).filter(q => q.current > 0 && q.timestamp > 0).length === 0
           ? <p>No verified provider quotes available.</p>
           : <List>{Object.values(quotes).filter(q => q.current > 0 && q.timestamp > 0).map(q =>
-            <li key={q.symbol}>{q.symbol}: {q.current.toFixed(2)} (provider quote; currency not verified) · {new Date(q.timestamp*1000).toISOString()}</li>)}</List>}
+            <QuoteRow key={q.symbol}>{q.symbol}: {q.current.toFixed(2)} (provider quote; currency not verified) · {new Date(q.timestamp*1000).toISOString()}</QuoteRow>)}</List>}
       </Card>
       <Breadth aria-label="Simulated market breadth">
         <BreadthItem>
@@ -172,6 +172,7 @@ function MoverList({ movers, history, tone, empty }: MoverListProps) {
 const Page = styled.div`
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: ${({ theme }) => theme.space[6]};
 `;
 
@@ -207,14 +208,20 @@ const Subtitle = styled.p`
 const Grid = styled.div`
   display: grid;
   gap: ${({ theme }) => theme.space[4]};
-  grid-template-columns: 1fr;
-  ${media.md`grid-template-columns: 1fr 1fr;`}
+  grid-template-columns: minmax(0, 1fr);
+  ${media.md`grid-template-columns: repeat(2, minmax(0, 1fr));`}
 `;
 
 const List = styled.ul`
   list-style: none;
   margin: 0;
   padding: 0;
+`;
+
+const QuoteRow = styled.li`
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 6px 0;
 `;
 
 const Row = styled.li`

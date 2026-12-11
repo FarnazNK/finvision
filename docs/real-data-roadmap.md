@@ -27,3 +27,6 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [ ] Engineering lab with actual execution evidence; end-to-end agentic factory validation.
 - [ ] Review free-tier quotas and market-data licensing; no paid services or billing/auth changes without explicit approval.
 - [ ] Update README, reproducible demo and résumé evidence only after verification.
+
+## CI evidence
+- Initial commit: backend (including offline AI evaluations), factory boundary, CodeQL, dependency audit and Kubernetes checks passed. Frontend lint failed on an unnecessary regex escape; Chromium failed on Markets overflow at 768px. Follow-up removes the escape and makes Markets grid tracks and quote text shrink/wrap. Revalidation pending.

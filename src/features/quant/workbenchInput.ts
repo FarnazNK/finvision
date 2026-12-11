@@ -30,7 +30,7 @@ export function parsePriceCsv(text: string): HistoryInput {
   const [header, ...data] = rows(text);
   const symbols = header.slice(1).map(s => s.toUpperCase());
   if (header[0].toLowerCase() !== 'date' || symbols.length < 1 || symbols.length > 20 ||
-      symbols.some(s => !/^[A-Z0-9][A-Z0-9.\-]{0,19}$/.test(s)) || new Set(symbols).size !== symbols.length)
+      symbols.some(s => !/^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(s)) || new Set(symbols).size !== symbols.length)
     throw new Error('Header must be date followed by 1–20 distinct ticker symbols.');
   if (data.length < 30 || data.length > 2520) throw new Error('Use 30–2520 aligned observations.');
   const dates = datesFor(data, header.length);
