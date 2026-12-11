@@ -276,6 +276,12 @@ Frontend: `http://localhost:3000` · API: `http://localhost:8000/docs`
 
 No paid model key is required for deterministic assistant responses. Optional integrations require configuration. See the [setup guide](docs/setup.md) for environment variables, MCP clients, Docker and Stripe test-mode instructions.
 
+## Quantitative finance lab (candidate integration)
+
+The /quant-lab route accepts aligned user CSV histories and requests published Bank of Canada CAD exchange rates without an API key. It sends user-selected data to the existing stateless quantitative endpoints for risk, constrained optimization, walk-forward backtesting, deterministic risk explanation, and TWR/XIRR from user-entered post-flow valuations. Inputs and raw reports are visible; the original overview remains synthetic. No brokerage credentials are collected. Availability and deployment must be verified before describing this as a live public feature.
+
+[Integration checklist](docs/real-data-roadmap.md)
+
 ## Limitations and next priorities
 
 - **Financial correctness:** The legacy dashboard does not normalize mixed-currency holdings; the assistant rejects mixed-currency inputs rather than summing nominal amounts. Use the currency-aware API for valuation. Historical FX cost basis is not established. Cash-flow-aware returns are available through the performance API, not reconstructed from the account ledger.

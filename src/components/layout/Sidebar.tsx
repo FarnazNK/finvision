@@ -17,6 +17,7 @@ const NAV: NavItem[] = [
   { to: '/app', label: 'Overview', icon: iconHome() },
   { to: '/holdings', label: 'Holdings', icon: iconBriefcase() },
   { to: '/markets', label: 'Markets', icon: iconChart() },
+  { to: '/quant-lab', label: 'Quant Lab', icon: iconChart() },
   { to: '/transactions', label: 'Transactions', icon: iconReceipt() },
   { to: '/watchlist', label: 'Watchlist', icon: iconStar() },
 ];

@@ -1,0 +1,29 @@
+# FinVision real-data integration checklist
+
+Checked items indicate source-level implementation in this branch, **not** successful CI or deployment. Full completion requires test and live evidence.
+
+## First increment
+- [x] Separate Finnhub provider quotes from simulated market movers.
+- [x] Add standalone quantitative workbench, desktop/mobile navigation.
+- [x] Validate aligned, dated single-currency price CSV and custom weights.
+- [x] Implement bounded Bank of Canada Valet daily USD/CAD and EUR/CAD observations without credentials.
+- [x] Connect workbench controls to existing risk, optimization, walk-forward backtest, deterministic risk explanation, TWR/XIRR APIs.
+- [x] Show input snapshot, source/date labels, calculation methodology and raw results.
+- [x] Add parser and FX normalization regression tests.
+- [ ] Verify frontend typecheck, lint, tests, build, backend tests and AI evaluations in CI.
+- [ ] Verify provider integration with real observations and public deployment; no simulated fallback.
+- [ ] Add browser end-to-end tests and visual charts.
+
+## Remaining roadmap
+- [ ] Stock history provider integration using authorized personal credentials; validate provider terms and adjusted close semantics.
+- [ ] Portfolio creation, persistent transactions, historical ledger valuation and corporate actions.
+- [ ] Full real-data dashboard wiring, benchmark comparison, FX conversion and valuation UI.
+- [ ] Interactive stress scenarios, Monte Carlo, covariance and risk contribution charts, efficient frontier and backtesting charts.
+- [ ] Factor regression, company statements, DCF and ratios.
+- [ ] Browser-based model inference; optional local Ollama and free cloud adapters with verified quotas.
+- [ ] Expand financial AI/MCP tools, preserve privacy masking, citations, numerical verification and read-only scope.
+- [ ] SEC EDGAR retrieval and isolated RAG with citations.
+- [ ] Market data and q lab UI, bounded provider and licensed runtime verification.
+- [ ] Engineering lab with actual execution evidence; end-to-end agentic factory validation.
+- [ ] Review free-tier quotas and market-data licensing; no paid services or billing/auth changes without explicit approval.
+- [ ] Update README, reproducible demo and résumé evidence only after verification.

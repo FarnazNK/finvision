@@ -73,12 +73,10 @@ export function MarketsPage() {
         .map((h) => ({
           symbol: h.symbol,
           name: h.name,
-          price: quotes[h.symbol]?.current ?? h.price,
-          changePct: quotes[h.symbol]?.changePercent
-            ? quotes[h.symbol].changePercent / 100
-            : h.dayChangePct,
+          price: h.price,
+          changePct: h.dayChangePct,
         })),
-    [holdings, quotes],
+    [holdings],
   );
 
   // Only symbols that actually moved in that direction belong in each list.
@@ -100,11 +98,17 @@ export function MarketsPage() {
         <div>
           <Eyebrow>Markets</Eyebrow>
           <Title>Market pulse</Title>
-          <Subtitle>How the symbols you hold are moving today.</Subtitle>
+          <Subtitle>Simulated market movements. Published provider quotes are shown separately below.</Subtitle>
         </div>
       </PageHeader>
 
-      <Breadth aria-label="Today's market breadth">
+      <Card title="Provider quotes" description="Finnhub quotes, where configured. Missing quotes are not replaced with simulated values.">
+        {Object.values(quotes).filter(q => q.current > 0 && q.timestamp > 0).length === 0
+          ? <p>No verified provider quotes available.</p>
+          : <List>{Object.values(quotes).filter(q => q.current > 0 && q.timestamp > 0).map(q =>
+            <li key={q.symbol}>{q.symbol}: {q.current.toFixed(2)} (provider quote; currency not verified) · {new Date(q.timestamp*1000).toISOString()}</li>)}</List>}
+      </Card>
+      <Breadth aria-label="Simulated market breadth">
         <BreadthItem>
           <BreadthLabel>Up today</BreadthLabel>
           <BreadthValue $tone="positive">{upCount}</BreadthValue>

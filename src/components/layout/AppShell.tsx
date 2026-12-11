@@ -26,6 +26,7 @@ export function AppShell({ children }: Props) {
           <MobileNavLink to="/markets">Markets</MobileNavLink>
           <MobileNavLink to="/transactions">Activity</MobileNavLink>
           <MobileNavLink to="/watchlist">Watchlist</MobileNavLink>
+          <MobileNavLink to="/quant-lab">Quant Lab</MobileNavLink>
         </MobileNav>
       </Stack>
     </Root>
@@ -61,7 +62,7 @@ const Main = styled.main`
 
 const MobileNav = styled.nav`
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: ${({ theme }) => theme.space[1]};
   ${glass}
   position: sticky;

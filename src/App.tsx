@@ -8,6 +8,7 @@ import { WatchlistPage } from '@/pages/WatchlistPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { AuthPage } from '@/pages/AuthPage';
 import { LandingPage } from '@/pages/LandingPage';
+import { QuantLabPage } from '@/pages/QuantLabPage';
 import { useMarketFeed } from '@/hooks/useMarketFeed';
 
 export function App() {
@@ -25,6 +26,7 @@ export function App() {
         <Route path="/app" element={<OverviewPage />} />
         <Route path="/holdings" element={<HoldingsPage />} />
         <Route path="/markets" element={<MarketsPage />} />
+        <Route path="/quant-lab" element={<QuantLabPage />} />
         <Route path="/transactions" element={<TransactionsPage />} />
         <Route path="/watchlist" element={<WatchlistPage />} />
         <Route path="/auth" element={<AuthPage />} />

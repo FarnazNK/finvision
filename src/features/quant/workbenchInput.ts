@@ -1,0 +1,55 @@
+/** Deliberately narrow CSV format: unquoted ISO dates and decimal numbers. */
+export interface HistoryInput {
+  dates: string[];
+  prices: Record<string, number[]>;
+}
+function rows(text: string): string[][] {
+  if (text.length > 1_000_000) throw new Error('CSV must be at most 1 MB.');
+  return text.replace(/^\uFEFF/, '').trim().split(/\r?\n/).map(line => line.split(',').map(cell => cell.trim()));
+}
+function number(cell: string, positive = false): number {
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(cell)) throw new Error('Every numeric cell must contain a decimal number.');
+  const value = Number(cell);
+  if (!Number.isFinite(value) || (positive && value <= 0)) throw new Error('Expected finite numbers and strictly positive prices or values.');
+  return value;
+}
+function datesFor(data: string[][], width: number): string[] {
+  let previous = '';
+  return data.map(row => {
+    if (row.length !== width) throw new Error('Every row must match the header; missing values are not filled.');
+    const date = row[0];
+    const stamp = Date.parse(date);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(stamp) ||
+        new Date(stamp).toISOString().slice(0, 10) !== date || date <= previous)
+      throw new Error('Use valid, unique YYYY-MM-DD dates in ascending order.');
+    previous = date;
+    return date;
+  });
+}
+export function parsePriceCsv(text: string): HistoryInput {
+  const [header, ...data] = rows(text);
+  const symbols = header.slice(1).map(s => s.toUpperCase());
+  if (header[0].toLowerCase() !== 'date' || symbols.length < 1 || symbols.length > 20 ||
+      symbols.some(s => !/^[A-Z0-9][A-Z0-9.\-]{0,19}$/.test(s)) || new Set(symbols).size !== symbols.length)
+    throw new Error('Header must be date followed by 1–20 distinct ticker symbols.');
+  if (data.length < 30 || data.length > 2520) throw new Error('Use 30–2520 aligned observations.');
+  const dates = datesFor(data, header.length);
+  return { dates, prices: Object.fromEntries(symbols.map((s, i) => [s, data.map(row => number(row[i+1], true))])) };
+}
+export function parseWeights(text: string, symbols: string[]): Record<string, number> {
+  const values = text.trim() ? text.split(',').map(cell => number(cell.trim())) : symbols.map(() => 100 / symbols.length);
+  if (values.length !== symbols.length || values.some(v => v < 0) ||
+      Math.abs(values.reduce((a,b) => a+b, 0)-100) > 1e-6) throw new Error('Provide one nonnegative percentage per symbol, summing to 100.');
+  return Object.fromEntries(symbols.map((s,i) => [s, values[i]/100]));
+}
+export function parsePerformanceCsv(text: string) {
+  const [header, ...data] = rows(text);
+  if (header.join(',').toLowerCase() !== 'date,value,flow' || data.length < 2 || data.length > 2520)
+    throw new Error('Use date,value,flow and 2–2520 observations.');
+  const dates = datesFor(data, 3);
+  const values = data.map(row => number(row[1], true));
+  const flows = data.map(row => number(row[2]));
+  if (flows[0] !== 0) throw new Error('First flow must be zero.');
+  if (values.some((v,i) => i > 0 && v - flows[i] < 0)) throw new Error('Pre-flow valuation cannot be negative.');
+  return { dates, values, flows };
+}

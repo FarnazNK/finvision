@@ -310,6 +310,18 @@ def market_history(
     )
 
 
+@app.get("/api/markets/public-fx")
+def public_fx(_: None = Depends(enforce_rate_limit)) -> dict:
+    from datetime import date
+    import httpx
+    from .public_fx import fetch_public_fx
+
+    try:
+        return fetch_public_fx(date.today())
+    except (httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        raise HTTPException(status_code=503, detail="Published FX data unavailable") from exc
+
+
 @app.get("/api/markets/search", response_model=MarketSearchResponse)
 def market_search(
     q: str,
