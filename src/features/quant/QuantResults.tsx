@@ -6,7 +6,7 @@ import { CitedAnswer } from '@/features/insights/CitedAnswer';
 
 const percent=(v:number)=>(v*100).toFixed(2)+'%';
 const point=z.object({expectedReturn:z.number(),volatility:z.number(),weights:z.record(z.string(),z.number())});
-export const riskResult=z.object({portfolio:z.object({annualizedReturn:z.number(),annualizedVolatility:z.number(),valueAtRisk:z.number(),conditionalValueAtRisk:z.number(),sharpeRatio:z.number().nullable()}),riskContributions:z.object({percent:z.record(z.string(),z.number())})}).passthrough();
+export const riskResult=z.object({portfolio:z.object({annualizedReturn:z.number(),annualizedVolatility:z.number(),valueAtRisk:z.number(),conditionalValueAtRisk:z.number(),sharpeRatio:z.number().nullable()}),symbols:z.array(z.string()).min(1),covariance:z.object({method:z.string(),matrix:z.array(z.array(z.number())),correlation:z.array(z.array(z.number()))}),riskContributions:z.object({percent:z.record(z.string(),z.number())})}).passthrough();
 export const optimizationResult=z.object({minVariance:point,maxSharpe:point,frontier:z.array(point)}).passthrough();
 export const backtestResult=z.object({walkForward:z.object({outOfSampleStartIndex:z.number().int().nonnegative(),strategies:z.record(z.string(),z.object({values:z.array(z.number()),metrics:z.object({totalReturn:z.number(),maxDrawdown:z.number(),sharpeRatio:z.number().nullable()})}))}),varBacktest:z.record(z.string(),z.unknown()).nullable()}).passthrough();
 export const performanceResult=z.object({timeWeightedReturn:z.number(),moneyWeightedAnnualReturn:z.number().nullable(),xirrUnavailableReason:z.string().nullable()}).passthrough();
@@ -14,11 +14,14 @@ const palette=['#3479f6','#169b76','#d18b20','#a36ce0'];
 function Metric({label,value}:{label:string;value:string}){return <div><dt>{label}</dt><dd>{value}</dd></div>;}
 export function QuantResults({model,report}:{model:string;report:unknown}){
   if(model==='risk'){
-    const {portfolio:p,riskContributions:c}=riskResult.parse(report);
+    const {portfolio:p,riskContributions:c,symbols,covariance}=riskResult.parse(report);
     const data=Object.entries(c.percent).map(([symbol,value])=>({symbol,value}));
     return <Panel><Metrics><Metric label="Annualized return" value={percent(p.annualizedReturn)}/><Metric label="Annualized volatility" value={percent(p.annualizedVolatility)}/><Metric label="Historical VaR" value={percent(p.valueAtRisk)}/><Metric label="Expected shortfall" value={percent(p.conditionalValueAtRisk)}/><Metric label="Sharpe ratio" value={p.sharpeRatio===null?'Unavailable':p.sharpeRatio.toFixed(2)}/></Metrics>
       <h3>Share of modeled risk</h3><Chart><ResponsiveContainer width="100%" height={260}><BarChart data={data}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="symbol"/><YAxis tickFormatter={percent}/><Tooltip formatter={(v:number)=>percent(v)}/><Bar dataKey="value" fill={palette[0]}/></BarChart></ResponsiveContainer></Chart>
-      <TableWrap><table><thead><tr><th>Asset</th><th>Risk contribution</th></tr></thead><tbody>{data.map(r=><tr key={r.symbol}><td>{r.symbol}</td><td>{percent(r.value)}</td></tr>)}</tbody></table></TableWrap></Panel>;
+      <TableWrap><table><thead><tr><th>Asset</th><th>Risk contribution</th></tr></thead><tbody>{data.map(r=><tr key={r.symbol}><td>{r.symbol}</td><td>{percent(r.value)}</td></tr>)}</tbody></table></TableWrap>
+      <h3>Modeled correlation matrix</h3><p>Estimator: {covariance.method}. Correlations range from −1 to +1; annualized covariance is expressed in squared return units.</p>
+      <Matrix symbols={symbols} values={covariance.correlation} correlation/>
+      <details><summary>Annualized covariance matrix</summary><Matrix symbols={symbols} values={covariance.matrix}/></details></Panel>;
   }
   if(model==='optimize'){
     const r=optimizationResult.parse(report);
@@ -42,6 +45,10 @@ export function QuantResults({model,report}:{model:string;report:unknown}){
   }
   if(model==='explain')return <CitedAnswer result={insightsResponseSchema.parse(report)}/>;
   return null;
+}
+function Matrix({symbols,values,correlation=false}:{symbols:string[];values:number[][];correlation?:boolean}){
+  if(values.length!==symbols.length||values.some(row=>row.length!==symbols.length))return <p role="alert">Matrix dimensions do not match asset labels.</p>;
+  return <TableWrap><table aria-label={correlation?'Correlation matrix':'Annualized covariance matrix'}><thead><tr><th scope="col">Asset</th>{symbols.map(s=><th scope="col" key={s}>{s}</th>)}</tr></thead><tbody>{values.map((row,i)=><tr key={symbols[i]}><th scope="row">{symbols[i]}</th>{row.map((v,j)=><td key={symbols[j]} style={correlation?{backgroundColor:v<0?'rgba(220,90,80,'+Math.min(0.25,Math.abs(v)*0.25)+')':'rgba(40,160,120,'+Math.min(0.25,Math.abs(v)*0.25)+')'}:undefined}>{correlation?v.toFixed(3):v.toExponential(3)}</td>)}</tr>)}</tbody></table></TableWrap>;
 }
 const Panel=styled.div`display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;`;
 const Chart=styled.div`min-width:0;width:100%;`;

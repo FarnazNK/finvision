@@ -2,6 +2,7 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 import os
+from datetime import date, timedelta
 
 base = os.environ.get("UI_BASE_URL", "http://127.0.0.1:4173")
 out = Path("ui-artifacts")
@@ -40,6 +41,40 @@ with sync_playwright() as playwright:
             expect(page.locator("main h1").first).to_be_visible()
             overflow = page.evaluate("""() => Array.from(document.querySelectorAll("main *")).filter(e => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 8).map(e => ({tag:e.tagName, className:String(e.className), right:e.getBoundingClientRect().right}))""")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Horizontal overflow: {width}/{path}: {overflow}"
+        # Synthetic API contract fixtures, never live market or customer data.
+        if width in (390, 1440):
+            risk = {"portfolio": {"annualizedReturn": .12, "annualizedVolatility": .2,
+                    "valueAtRisk": .03, "conditionalValueAtRisk": .04, "sharpeRatio": .6},
+                    "symbols": ["AAA", "BBB"], "covariance": {"method": "sample",
+                    "matrix": [[.04, -.01], [-.01, .09]], "correlation": [[1, -1/6], [-1/6, 1]]},
+                    "riskContributions": {"percent": {"AAA": .4, "BBB": .6}}}
+            p1 = {"expectedReturn": .08, "volatility": .1, "weights": {"AAA": .7, "BBB": .3}}
+            p2 = {"expectedReturn": .12, "volatility": .15, "weights": {"AAA": .4, "BBB": .6}}
+            fixtures = {"risk": risk, "optimize": {"minVariance": p1, "maxSharpe": p2, "frontier": [p1, p2]},
+                        "backtest": {"walkForward": {"outOfSampleStartIndex": 20, "strategies": {
+                            "fixed": {"values": [1, .98, 1.04], "metrics": {"totalReturn": .04, "maxDrawdown": -.02, "sharpeRatio": None}}}},
+                            "varBacktest": None}}
+            def mock_analytics(route):
+                assert route.request.method == "POST"
+                payload = route.request.post_data_json
+                assert len(payload["prices"]["AAA"]) == 35
+                assert payload["weights"] == {"AAA": .5, "BBB": .5}
+                route.fulfill(json=fixtures[route.request.url.rsplit("/", 1)[-1]])
+            page.route("**/api/analytics/*", mock_analytics)
+            csv = "date,AAA,BBB\n" + "\n".join(f"{date(2020, 1, 1)+timedelta(days=i)},{100+i},{80+i%5}" for i in range(35))
+            page.get_by_label("Historical CSV", exact=False).fill(csv)
+            page.get_by_label("Backtest lookback (observations)").fill("20")
+            for button, heading in (("Calculate risk", "Share of modeled risk"),
+                                    ("Optimize portfolio", "Efficient frontier — in-sample estimates"),
+                                    ("Run backtest", "Out-of-sample strategy values")):
+                page.get_by_role("button", name=button).click()
+                expect(page.get_by_role("heading", name=heading)).to_be_visible()
+                expect(page.locator(".recharts-surface").first).to_be_visible()
+                if button == "Calculate risk":
+                    expect(page.get_by_role("table", name="Correlation matrix")).to_be_visible()
+                    expect(page.get_by_text("12.00%", exact=True)).to_be_visible()
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Quant result overflow: {width}/{button}"
+                page.screenshot(path=str(out / f"quant-{width}-{button.split()[0]}.png"), full_page=True, animations="disabled")
         assert not errors, errors
         page.close()
     browser.close()

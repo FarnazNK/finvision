@@ -45,3 +45,10 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [x] Add out-of-sample strategy chart and performance comparison.
 - [x] Render TWR/XIRR metrics and cited deterministic risk answers.
 - [ ] Validate chart rendering with API fixtures and CI.
+
+- Commit 0041958: all 11 executed checks passed on December 11, 2026; review skipped. [Checks](https://github.com/FarnazNK/finvision/commit/00419585f5ee0afc3579ecdd99689566e0704d18/checks). Browser checks previously covered the empty workbench only, not populated charts.
+
+## Third increment (CI pending)
+- [x] Show labeled correlation and annualized covariance matrices from the existing deterministic API.
+- [x] Add synthetic API fixture browser journeys for risk, optimization and backtest charts at mobile and desktop widths; assert request shape and no page overflow.
+- [ ] Verify new browser journeys in CI; live provider validation remains outstanding.
