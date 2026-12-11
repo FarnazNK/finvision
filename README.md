@@ -308,3 +308,5 @@ The /quant-lab route accepts aligned user CSV histories and requests published B
 | [Security policy](SECURITY.md) | Security reporting |
 
 MIT licensed. Built by **Farnaz Nasehi** · [LinkedIn](https://www.linkedin.com/in/farnaz-nasehi/) · [GitHub](https://github.com/FarnazNK)
+
+The Quant Lab risk calculation also accepts an optional `date,INDEX` benchmark CSV in the same currency and with exactly the same dates as the portfolio. The deterministic risk API reports beta, Jensen alpha, tracking error, information ratio and historical return comparisons; no benchmark prices are inferred.

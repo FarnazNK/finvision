@@ -53,3 +53,12 @@ export function parsePerformanceCsv(text: string) {
   if (values.some((v,i) => i > 0 && v - flows[i] < 0)) throw new Error('Pre-flow valuation cannot be negative.');
   return { dates, values, flows };
 }
+
+/** A benchmark is already in the portfolio base currency; no date interpolation. */
+export function parseBenchmarkCsv(text:string,dates:string[]) {
+  const history=parsePriceCsv(text);
+  const symbols=Object.keys(history.prices);
+  if(symbols.length!==1||history.dates.length!==dates.length||history.dates.some((d,i)=>d!==dates[i]))
+    throw new Error('Benchmark must contain one price column and exactly the same dates as the portfolio.');
+  return {symbol:symbols[0],prices:history.prices[symbols[0]]};
+}

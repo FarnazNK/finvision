@@ -6,7 +6,7 @@ import { API_BASE_URL } from '@/services/apiConfig';
 import { ScenarioLab } from '@/features/quant/ScenarioLab';
 import { QuantResults, riskResult, optimizationResult, backtestResult, performanceResult } from '@/features/quant/QuantResults';
 import { insightsResponseSchema } from '@/services/schemas';
-import { parsePriceCsv, parseWeights, parsePerformanceCsv } from '@/features/quant/workbenchInput';
+import { parsePriceCsv, parseWeights, parsePerformanceCsv, parseBenchmarkCsv } from '@/features/quant/workbenchInput';
 
 const fx = z.object({ source:z.literal('Bank of Canada Valet'), observations:z.array(z.object({date:z.string(),USD:z.number().positive(),EUR:z.number().positive()})).min(30) });
 const models = {
@@ -19,6 +19,7 @@ const models = {
 type Model = keyof typeof models;
 export function QuantLabPage() {
   const [csv,setCsv] = useState('');
+  const [benchmarkCsv,setBenchmarkCsv] = useState('');
   const [flowCsv,setFlowCsv] = useState('');
   const [weights,setWeights] = useState('');
   const [currency,setCurrency] = useState('USD');
@@ -40,7 +41,7 @@ export function QuantLabPage() {
       const data = fx.parse(await res.json());
       const input = ['date,USD,EUR',...data.observations.map(row => [row.date,row.USD,row.EUR].join(','))].join('\n');
       parsePriceCsv(input);
-      setCsv(input); setCurrency('CAD'); setWeights(''); setSource(data.source+' — daily CAD per USD/EUR; aligned published dates');
+      setCsv(input); setBenchmarkCsv(''); setCurrency('CAD'); setWeights(''); setSource(data.source+' — daily CAD per USD/EUR; aligned published dates');
     } catch (e) { setError(e instanceof Error ? e.message : 'FX data unavailable.'); }
     finally { setBusy(false); }
   }
@@ -69,11 +70,12 @@ export function QuantLabPage() {
         if (model === 'optimize' && (symbols.length < 2 || max*symbols.length < 1-1e-9)) throw new Error('Optimization needs at least two assets and feasible weight bounds.');
         if (model === 'backtest' && (window >= history.dates.length-1 || max*symbols.length < 1-1e-9)) throw new Error('Backtesting requires observations after the lookback window and feasible weight bounds.');
         const base = {prices:history.prices,weights:allocation,baseCurrency:currency,periodsPerYear:252,riskFreeRate,covarianceMethod:covariance};
-        payload = model === 'risk' || model === 'explain' ? {...base,confidence:conf} :
+        const benchmark = model === 'risk' && benchmarkCsv.trim() ? parseBenchmarkCsv(benchmarkCsv,history.dates) : undefined;
+        payload = model === 'risk' || model === 'explain' ? {...base,confidence:conf,...(benchmark ? {benchmark:benchmark.prices} : {})} :
           model === 'optimize' ? {...base,constraints:{maxWeight:max}} :
           {...base,constraints:{maxWeight:max},lookback:window,costBps};
-        inputs = {dates:history.dates, ...base, parameters:payload};
-        evidence = source+' | '+history.dates[0]+' to '+history.dates[history.dates.length-1]+' | '+history.dates.length+' observations | '+currency;
+        inputs = {dates:history.dates, ...base, parameters:payload, ...(benchmark ? {benchmarkSymbol:benchmark.symbol} : {})};
+        evidence = source+' | '+history.dates[0]+' to '+history.dates[history.dates.length-1]+' | '+history.dates.length+' observations | '+currency+(benchmark ? ' | Benchmark: '+benchmark.symbol+' (user-provided, same currency and dates)' : '');
       }
       const response = await fetch(API_BASE_URL+models[model].path,{
         method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000),
@@ -99,6 +101,8 @@ export function QuantLabPage() {
         <p>Source: {source}. Use consistently adjusted closes for return calculations; all columns must already be expressed in the selected common currency. Missing dates are never forward-filled.</p>
         <label>Common quote currency<select value={currency} disabled={busy||source.startsWith('Bank of Canada')} onChange={e=>setCurrency(e.target.value)}><option>USD</option><option>CAD</option><option>EUR</option><option>GBP</option></select></label>
         <label>Portfolio weights, percentages in column order (blank = equal weights)<input value={weights} disabled={busy} onChange={e=>setWeights(e.target.value)} placeholder="60,40"/></label>
+        <label>Optional benchmark CSV (risk calculation only)<textarea rows={4} value={benchmarkCsv} disabled={busy} placeholder={'date,INDEX\nYYYY-MM-DD,price'} onChange={e=>{setBenchmarkCsv(e.target.value);setResult(undefined);}}/></label>
+        <p>Benchmark prices must already be in the selected common currency and match every portfolio date exactly. No interpolation or automatic FX conversion.</p>
         <Grid>
           <label>Annual risk-free rate (%)<input type="number" min="-5" max="25" step=".1" value={rate} disabled={busy} onChange={e=>setRate(e.target.value)}/></label>
           <label>VaR confidence (%)<input type="number" min="80" max="99.5" step=".5" value={confidence} disabled={busy} onChange={e=>setConfidence(e.target.value)}/></label>

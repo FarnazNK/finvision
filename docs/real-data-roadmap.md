@@ -59,6 +59,14 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [x] Local fixed-weight stress scenario with per-asset shocks and position reconciliation.
 - [x] Seeded terminal-value Monte Carlo GBM with explicit assumptions, quantiles, probability of loss and distribution counts.
 - [x] Numerical regression and input-bound tests for both models.
-- [ ] Verify CI and browser rendering; simulations are hypothetical, not calibrated forecasts.
+- [x] Verify CI and browser rendering (130853e); simulations are hypothetical, not calibrated forecasts.
 
-- [x] Add browser assertions for actual on-device scenario results at 390px and 1440px; verify weighted shock, zero-volatility simulation, and bounded layout. Added capital limit to prevent overflow. CI pending.
+- [x] Add browser assertions for actual on-device scenario results at 390px and 1440px; verify weighted shock, zero-volatility simulation, and bounded layout. Added capital limit to prevent overflow. CI passed (130853e).
+
+- Commit 130853e: 11 checks passed; optional review skipped. [CI](https://github.com/FarnazNK/finvision/actions/runs/48856011718), [browser](https://github.com/FarnazNK/finvision/actions/runs/48856011999). Draft remains mergeable.
+
+## Fifth increment (CI pending)
+- [x] Optional aligned single-series benchmark CSV for risk calculations, with exact-date and same-currency contract.
+- [x] Render existing Python CAPM beta, Jensen alpha, tracking error, information ratio and historical total returns; no duplicate calculation implementation.
+- [x] Parser regression and synthetic browser API contract tests.
+- [ ] Verify CI; no live benchmark provider or automatic currency conversion.
