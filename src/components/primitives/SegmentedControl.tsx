@@ -31,9 +31,9 @@ export function SegmentedControl<T extends string>({
   const groupId = useId();
 
   const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
     e.preventDefault();
-    const dir = e.key === 'ArrowRight' ? 1 : -1;
+    const dir = ['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : -1;
     const next = (idx + dir + options.length) % options.length;
     onChange(options[next].value);
     const root = (e.currentTarget as HTMLElement).parentElement;
@@ -47,6 +47,7 @@ export function SegmentedControl<T extends string>({
         const selected = opt.value === value;
         return (
           <Segment
+            type="button"
             key={opt.value}
             role="radio"
             aria-checked={selected}
@@ -70,7 +71,8 @@ const Group = styled.div<{ $size: 'sm' | 'md' }>`
   background: ${({ theme }) => theme.color.surfaceMuted};
   border: 1px solid ${({ theme }) => theme.color.border};
   border-radius: ${({ theme }) => theme.radius.md};
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+  flex-wrap: wrap;
+  max-width: 100%;
   padding: 3px;
   gap: 2px;
 `;
@@ -80,11 +82,12 @@ const Segment = styled.button<{ $selected: boolean; $size: 'sm' | 'md' }>`
   border: none;
   background: ${({ $selected, theme }) =>
     $selected
-      ? `linear-gradient(135deg, color-mix(in srgb, ${theme.color.primary} 30%, transparent), color-mix(in srgb, ${theme.color.accent} 18%, transparent))`
+      ? theme.color.primary
       : 'transparent'};
-  color: ${({ $selected, theme }) => ($selected ? theme.color.text : theme.color.textMuted)};
-  padding: ${({ $size, theme }) =>
-    $size === 'sm' ? `4px ${theme.space[3]}` : `6px ${theme.space[4]}`};
+  color: ${({ $selected, theme }) => ($selected ? theme.color.primaryText : theme.color.textMuted)};
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 8px;
   font-size: ${({ theme, $size }) =>
     $size === 'sm' ? theme.fontSize.xs : theme.fontSize.sm};
   font-weight: ${({ theme, $selected }) =>
@@ -94,10 +97,6 @@ const Segment = styled.button<{ $selected: boolean; $size: 'sm' | 'md' }>`
   transition:
     background ${({ theme }) => theme.motion.fast},
     color ${({ theme }) => theme.motion.fast};
-  box-shadow: ${({ $selected, theme }) =>
-    $selected
-      ? `inset 0 0 0 1px color-mix(in srgb, ${theme.color.primary} 40%, transparent), ${theme.glass.highlight}`
-      : 'none'};
   font-variant-numeric: tabular-nums;
 
   &:hover:not([aria-checked='true']) {

@@ -1,0 +1,45 @@
+"""Local Chromium user journeys. No account, market API keys or paid services."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+import os
+
+base = os.environ.get("UI_BASE_URL", "http://127.0.0.1:4173")
+out = Path("ui-artifacts")
+out.mkdir(exist_ok=True)
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch()
+    for width in (320, 390, 768, 1024, 1440, 1920):
+        page = browser.new_page(viewport={"width": width, "height": 900}, reduced_motion="reduce")
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        # Do not send demo requests to an external backend in the browser test.
+        page.route("https://**/*", lambda route: route.abort())
+        page.goto(base + "/app")
+        expect(page.get_by_role("heading", name="Portfolio overview")).to_be_visible()
+        expect(page.get_by_text("Simulated market data", exact=False).first).to_be_visible()
+        pause = page.get_by_role("button", name="Pause simulated price updates")
+        if pause.count():
+            pause.click()
+        for mode in ("light", "dark"):
+            toggle = page.get_by_role("button", name=f"Switch to {mode} mode")
+            if toggle.count():
+                toggle.click()
+            group = page.get_by_role("radiogroup", name="Time range")
+            expect(group).to_be_visible()
+            week = group.get_by_role("radio", name="1 week")
+            week.click()
+            expect(week).to_have_attribute("aria-checked", "true")
+            week.press("ArrowRight")
+            expect(group.get_by_role("radio", name="1 month")).to_have_attribute("aria-checked", "true")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Horizontal overflow: {width}/{mode}"
+            assert page.locator("svg filter[id*=Glow]").count() == 0
+            page.screenshot(path=str(out / f"overview-{width}-{mode}.png"), full_page=True, animations="disabled")
+        for path in ("/holdings", "/markets", "/transactions", "/watchlist"):
+            page.goto(base + path)
+            expect(page.locator("main h1").first).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Horizontal overflow: {width}/{path}"
+        assert not errors, errors
+        page.close()
+    browser.close()
+print("Browser journeys passed")

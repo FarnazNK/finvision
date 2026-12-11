@@ -1,6 +1,6 @@
-import type { HTMLAttributes, ReactNode } from 'react';
+import { useId, type HTMLAttributes, type ReactNode } from 'react';
 import styled from 'styled-components';
-import { glassInteractive } from '@/theme/glass';
+import { glass } from '@/theme/glass';
 
 interface CardProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   /** Renders a header bar above children. Title alone is sufficient; actions optional. */
@@ -12,8 +12,6 @@ interface CardProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   padded?: boolean;
 }
 
-let cardSeq = 0;
-
 export function Card({
   title,
   description,
@@ -23,7 +21,8 @@ export function Card({
   padded = true,
   ...rest
 }: CardProps) {
-  const headingId = title ? `card-h-${++cardSeq}` : undefined;
+  const id = useId();
+  const headingId = title ? id : undefined;
   return (
     <Root as={as} aria-labelledby={headingId} {...rest}>
       {(title || actions) && (
@@ -56,7 +55,6 @@ const Header = styled.header`
   gap: ${({ theme }) => theme.space[4]};
   padding: ${({ theme }) => `${theme.space[5]} ${theme.space[6]} ${theme.space[4]}`};
   border-bottom: 1px solid ${({ theme }) => theme.color.border};
-  border-image: linear-gradient(90deg, transparent, ${({ theme }) => theme.color.borderStrong} 20%, ${({ theme }) => theme.color.borderStrong} 80%, transparent) 1;
 
   @media (max-width: 520px) {
     padding: ${({ theme }) => `${theme.space[4]} ${theme.space[4]}`};

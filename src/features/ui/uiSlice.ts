@@ -59,4 +59,4 @@ export function createUIActions(mutate: Mutate): UIActions {
 export const selectThemeMode = (s: RootState) => s.ui.themeMode;
 export const selectSidebarCollapsed = (s: RootState) => s.ui.sidebarCollapsed;
 export const selectLiveFeed = (s: RootState) => s.ui.liveFeed;
-export const selectCurrency = (s: RootState) => s.ui.currency;
+export const selectCurrency = (_s: RootState) => 'USD';

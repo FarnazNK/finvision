@@ -17,9 +17,10 @@ interface Props {
   /** Number of trailing days to render. */
   range: number;
   height?: number;
+  currency?: string;
 }
 
-export function PortfolioCurveChart({ points, range, height = 320 }: Props) {
+export function PortfolioCurveChart({ points, range, height = 320, currency = 'USD' }: Props) {
   const theme = useTheme();
 
   const data = useMemo(() => {
@@ -41,41 +42,24 @@ export function PortfolioCurveChart({ points, range, height = 320 }: Props) {
     return [Math.floor(lo - pad), Math.ceil(hi + pad)];
   }, [data]);
 
+  if (data.length === 0) return <p>No portfolio history available.</p>;
+
   return (
     <ResponsiveContainer width="100%" height={height}>
       <AreaChart data={data} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
-        <defs>
-          <linearGradient id="finvisionPortfolioCurveFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={theme.color.primary} stopOpacity={0.38} />
-            <stop offset="55%" stopColor={theme.color.accent} stopOpacity={0.08} />
-            <stop offset="100%" stopColor={theme.color.accent} stopOpacity={0} />
-          </linearGradient>
-          <linearGradient id="finvisionPortfolioCurveStroke" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor={theme.color.info} />
-            <stop offset="50%" stopColor={theme.color.primary} />
-            <stop offset="100%" stopColor={theme.color.accent} />
-          </linearGradient>
-          <filter id="finvisionPortfolioCurveGlow" x="-5%" y="-30%" width="110%" height="160%">
-            <feGaussianBlur stdDeviation="5" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
         <CartesianGrid stroke={theme.color.chartGrid} strokeDasharray="3 6" vertical={false} />
         <XAxis
           dataKey="t"
           tickFormatter={(v) => formatDate(v, 'short')}
           stroke={theme.color.textSubtle}
-          tick={{ fontSize: 11 }}
+          tick={{ fontSize: 12 }}
           tickLine={false}
           axisLine={false}
           minTickGap={48}
         />
         <YAxis
           domain={[min, max]}
-          tickFormatter={(v) => formatMoney(v, { compact: true })}
+          tickFormatter={(v) => formatMoney(v, { compact: true, currency })}
           stroke={theme.color.textSubtle}
           tick={{ fontSize: 11 }}
           tickLine={false}
@@ -85,7 +69,7 @@ export function PortfolioCurveChart({ points, range, height = 320 }: Props) {
         <Tooltip
           cursor={{ stroke: theme.color.textMuted, strokeWidth: 1, strokeDasharray: '2 4' }}
           contentStyle={{
-            background: `color-mix(in srgb, ${theme.color.surfaceSolid} 82%, transparent)`,
+            background: theme.color.surfaceSolid,
             backdropFilter: theme.glass.blur,
             border: `1px solid ${theme.color.borderStrong}`,
             borderRadius: theme.radius.md,
@@ -94,16 +78,16 @@ export function PortfolioCurveChart({ points, range, height = 320 }: Props) {
             color: theme.color.text,
           }}
           labelFormatter={(v: number) => formatDate(v, 'medium')}
-          formatter={(v: number) => [formatMoney(v), 'Value']}
+          formatter={(v: number) => [formatMoney(v, { currency }), 'Value']}
         />
         <Area
-          type="monotone"
+          type="linear"
           dataKey="value"
-          stroke="url(#finvisionPortfolioCurveStroke)"
-          strokeWidth={2.5}
-          filter="url(#finvisionPortfolioCurveGlow)"
+          stroke={theme.color.primary}
+          strokeWidth={2}
           activeDot={{ r: 5, fill: theme.color.primary, stroke: theme.color.surfaceSolid, strokeWidth: 2 }}
-          fill="url(#finvisionPortfolioCurveFill)"
+          fill={theme.color.primary}
+          fillOpacity={0.06}
           isAnimationActive={false}
         />
       </AreaChart>

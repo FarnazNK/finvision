@@ -52,17 +52,6 @@ const Main = styled.main`
   max-width: ${({ theme }) => theme.layout.contentMaxWidth};
   width: 100%;
   margin: 0 auto;
-  animation: workspace-enter 480ms cubic-bezier(0.2, 0, 0, 1) both;
-
-  @keyframes workspace-enter {
-    from { opacity: 0; transform: translateY(10px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-
   &:focus {
     outline: none;
   }
@@ -81,7 +70,7 @@ const MobileNav = styled.nav`
   margin: 0 10px;
   padding: ${({ theme }) => theme.space[1]};
   border-radius: ${({ theme }) => theme.radius.xl};
-  background: color-mix(in srgb, ${({ theme }) => theme.color.surfaceSolid} 70%, transparent);
+  background: ${({ theme }) => theme.color.surfaceSolid};
 
   @media (max-width: 360px) { gap: 0; padding-left: 0; padding-right: 0; }
   ${media.md`display: none;`}

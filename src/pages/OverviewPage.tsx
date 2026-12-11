@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { useAppStore } from '@/app/hooks';
-import { selectCurrency } from '@/features/ui/uiSlice';
 import {
   makeSelectTopHoldings,
   selectAllocationByAssetClass,
@@ -19,7 +18,6 @@ import { Badge, Card, KpiTile, SegmentedControl, TickerBadge } from '@/component
 import { makeSelectRecentTransactions } from '@/features/transactions/transactionsSlice';
 import { PortfolioCurveChart } from '@/components/charts/PortfolioCurveChart';
 import { AllocationDonut } from '@/components/charts/AllocationDonut';
-import { MiniTrend } from '@/components/charts/MiniTrend';
 import { InvestmentReviewPanel } from '@/features/risk/InvestmentReviewPanel';
 import { RiskDecisionPanel } from '@/features/risk/RiskDecisionPanel';
 import { PerformancePanel } from '@/features/performance/PerformancePanel';
@@ -57,26 +55,21 @@ export function OverviewPage() {
   const holdingsCount = useAppStore(selectHoldingsCount);
   const topHoldingsSelector = useMemo(() => makeSelectTopHoldings(5), []);
   const topHoldings = useAppStore(topHoldingsSelector);
-  const currency = useAppStore(selectCurrency);
+  const currency = 'USD'; // Demo values are denominated in USD, not converted.
   const recentSelector = useMemo(() => makeSelectRecentTransactions(5), []);
   const recent = useAppStore(recentSelector);
-
-  // Last 30 days of the equity curve drive the KPI trend lines.
-  const trend30 = useMemo(() => curve.slice(-30).map((p) => p.value), [curve]);
-  const returnTrend = useMemo(() => trend30.map((v) => v - costBasis), [trend30, costBasis]);
-  const trend7 = useMemo(() => trend30.slice(-7), [trend30]);
 
   return (
     <Page>
       <PageHeader>
         <div>
           <Eyebrow>
-            <LiveDot aria-hidden="true" /> Overview · {formatDate(Date.now(), 'medium')}
+            Simulated market data · USD · {formatDate(Date.now(), 'medium')}
           </Eyebrow>
           <Title>
-            Your portfolio, <Gradient>at a glance</Gradient>
+            Portfolio overview
           </Title>
-          <Subtitle>Performance, exposure and AI insights in one place.</Subtitle>
+          <Subtitle>Portfolio value, allocation, risk and investment activity.</Subtitle>
         </div>
         <QuickNav aria-label="Quick links">
           <QuickLink to="/holdings">Holdings</QuickLink>
@@ -91,22 +84,15 @@ export function OverviewPage() {
           <KpiTile
             label="Total value"
             value={formatMoney(totalValue, { currency })}
-            changePct={dayChangePct}
-            secondary={`${formatMoney(dayChange, { currency, signed: true })} today`}
-            icon={<IconWallet />}
-            accent="primary"
-            chart={<MiniTrend values={trend30} tone="primary" label="Portfolio value, last 30 days" />}
+            secondary="USD · simulated"
           />
         </Card>
         <Card padded>
           <KpiTile
-            label="Total return"
+            label="Unrealized gain"
             value={formatMoney(totalGain, { currency, signed: true })}
             changePct={totalGainPct}
             secondary={`Cost basis ${formatMoney(costBasis, { currency, compact: true })}`}
-            icon={<IconTrend />}
-            accent="success"
-            chart={<MiniTrend values={returnTrend} label="Total return, last 30 days" />}
           />
         </Card>
         <Card padded>
@@ -115,9 +101,6 @@ export function OverviewPage() {
             value={formatMoney(dayChange, { currency, signed: true })}
             changePct={dayChangePct}
             secondary="Across all positions"
-            icon={<IconPulse />}
-            accent="info"
-            chart={<MiniTrend values={trend7} label="Portfolio value, last 7 days" />}
           />
         </Card>
         <Card padded>
@@ -126,9 +109,6 @@ export function OverviewPage() {
             value={String(holdingsCount)}
             secondary={`${allocation.length} asset classes`}
             tone="neutral"
-            icon={<IconLayers />}
-            accent="accent"
-            chart={<AllocationStrip allocation={allocation} />}
           />
         </Card>
       </KpiGrid>
@@ -136,7 +116,7 @@ export function OverviewPage() {
       <SectionLabel>Performance &amp; allocation</SectionLabel>
       <Grid>
         <Card
-          title="Portfolio value"
+          title="Portfolio value (USD)"
           description={`Performance over the last ${rangeLabel(range)}`}
           actions={
             <SegmentedControl
@@ -149,11 +129,11 @@ export function OverviewPage() {
           }
           className="wide-dashboard-card"
         >
-          <PortfolioCurveChart points={curve} range={RANGE_DAYS[range]} />
+          <PortfolioCurveChart points={curve} range={RANGE_DAYS[range]} currency={currency} />
         </Card>
 
         <Card title="Allocation" description="By asset class">
-          <AllocationDonut data={allocation} totalValue={totalValue} />
+          <AllocationDonut data={allocation} totalValue={totalValue} currency={currency} />
         </Card>
 
         <Card
@@ -228,39 +208,6 @@ export function OverviewPage() {
   );
 }
 
-/** Stacked bar of asset-class weights; the legend lives in the Allocation card. */
-function AllocationStrip({ allocation }: { allocation: { assetClass: string; weight: number }[] }) {
-  return (
-    <Strip
-      role="img"
-      aria-label={allocation
-        .map((a) => `${ASSET_CLASS_LABEL[a.assetClass] ?? a.assetClass} ${formatPercent(a.weight, { signed: false })}`)
-        .join(', ')}
-    >
-      {allocation.map((a, i) => (
-        <StripSeg key={a.assetClass} $i={i} style={{ flexGrow: a.weight }} />
-      ))}
-    </Strip>
-  );
-}
-
-const svgProps = {
-  width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
-  strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const,
-};
-const IconWallet = () => (
-  <svg {...svgProps}><path d="M19 7V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3v2a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6" /></svg>
-);
-const IconTrend = () => (
-  <svg {...svgProps}><path d="M3 17l6-6 4 4 8-8" /><path d="M14 7h7v7" /></svg>
-);
-const IconPulse = () => (
-  <svg {...svgProps}><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>
-);
-const IconLayers = () => (
-  <svg {...svgProps}><path d="m12 3 9 5-9 5-9-5 9-5z" /><path d="m3 13 9 5 9-5" /></svg>
-);
-
 function rangeLabel(r: Range): string {
   return { '1W': 'week', '1M': 'month', '3M': '3 months', '6M': '6 months', '1Y': 'year' }[r];
 }
@@ -287,45 +234,6 @@ const Eyebrow = styled.div`
   color: ${({ theme }) => theme.color.textMuted};
 `;
 
-const Gradient = styled.span`
-  background: linear-gradient(100deg, ${({ theme }) => theme.color.info}, ${({ theme }) => theme.color.primary} 45%, ${({ theme }) => theme.color.accent});
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-`;
-
-const LiveDot = styled.span`
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 6px;
-  vertical-align: middle;
-  border-radius: 50%;
-  background: ${({ theme }) => theme.color.success};
-  box-shadow: 0 0 0 3px color-mix(in srgb, ${({ theme }) => theme.color.success} 25%, transparent),
-    0 0 12px ${({ theme }) => theme.color.success};
-`;
-
-const Strip = styled.div`
-  display: flex;
-  gap: 3px;
-  height: 8px;
-  margin: 0 ${({ theme }) => theme.space[6]} ${({ theme }) => theme.space[6]};
-
-  @media (max-width: 520px) {
-    margin: 0 ${({ theme }) => theme.space[4]} ${({ theme }) => theme.space[4]};
-  }
-`;
-
-const STRIP_TOKENS = ['primary', 'accent', 'info', 'success', 'warn'] as const;
-const StripSeg = styled.span<{ $i: number }>`
-  flex-basis: 0;
-  min-width: 4px;
-  border-radius: 99px;
-  background: ${({ theme, $i }) => theme.color[STRIP_TOKENS[$i % STRIP_TOKENS.length]]};
-  box-shadow: 0 0 10px -2px ${({ theme, $i }) => theme.color[STRIP_TOKENS[$i % STRIP_TOKENS.length]]};
-`;
-
 const Title = styled.h1`
   font-size: ${({ theme }) => theme.fontSize['2xl']};
   margin-top: ${({ theme }) => theme.space[2]};
@@ -347,7 +255,8 @@ const FullWidth = styled.div`
 
 const KpiGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
+  @media (min-width: 520px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   gap: ${({ theme }) => theme.space[3]};
 
   @media (max-width: 520px) {
@@ -355,7 +264,7 @@ const KpiGrid = styled.div`
   }
 
   ${media.sm`gap: ${({ theme }) => theme.space[4]};`}
-  ${media.lg`grid-template-columns: repeat(4, 1fr);`}
+  ${media.lg`grid-template-columns: repeat(4, minmax(0, 1fr));`}
 `;
 
 const Grid = styled.div`

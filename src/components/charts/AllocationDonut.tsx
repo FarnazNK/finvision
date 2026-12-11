@@ -13,24 +13,19 @@ interface Props {
   data: Slice[];
   totalValue: number;
   height?: number;
+  currency?: string;
 }
 
-export function AllocationDonut({ data, totalValue, height = 240 }: Props) {
+export function AllocationDonut({ data, totalValue, height = 200, currency = 'USD' }: Props) {
   const theme = useTheme();
 
-  const palette = useMemo(
-    () => [
-      theme.color.primary,
-      theme.color.accent,
-      theme.color.info,
-      theme.color.success,
-      theme.color.warn,
-    ],
-    [theme],
-  );
+  const palette = useMemo(() => ({ equity: theme.color.primary, fixed_income: theme.color.accent, cash: theme.color.info, alternative: theme.color.warn, crypto: theme.color.textMuted } as Record<string, string>), [theme]);
+  const colorFor = (assetClass: string) => palette[assetClass] ?? theme.color.textMuted;
+  if (!data.length || totalValue <= 0) return <p>No allocation data available.</p>;
 
   return (
     <Wrap>
+      <Plot>
       <ResponsiveContainer width="100%" height={height}>
         <PieChart>
           <Pie
@@ -44,13 +39,13 @@ export function AllocationDonut({ data, totalValue, height = 240 }: Props) {
             strokeWidth={2}
             isAnimationActive={false}
           >
-            {data.map((_, i) => (
-              <Cell key={i} fill={palette[i % palette.length]} />
+            {data.map((s) => (
+              <Cell key={s.assetClass} fill={colorFor(s.assetClass)} />
             ))}
           </Pie>
           <Tooltip
             contentStyle={{
-              background: `color-mix(in srgb, ${theme.color.surfaceSolid} 82%, transparent)`,
+              background: theme.color.surfaceSolid,
               backdropFilter: theme.glass.blur,
               border: `1px solid ${theme.color.borderStrong}`,
               borderRadius: theme.radius.md,
@@ -58,21 +53,22 @@ export function AllocationDonut({ data, totalValue, height = 240 }: Props) {
               fontSize: theme.fontSize.sm,
               color: theme.color.text,
             }}
-            formatter={(v: number) => formatMoney(v)}
+            formatter={(v: number) => formatMoney(v, { currency })}
             labelFormatter={(l: string) => ASSET_CLASS_LABEL[l] ?? l}
           />
         </PieChart>
       </ResponsiveContainer>
       <Center aria-hidden="true">
-        <CenterValue>{formatMoney(totalValue, { compact: true })}</CenterValue>
+        <CenterValue>{formatMoney(totalValue, { compact: true, currency })}</CenterValue>
         <CenterLabel>Total</CenterLabel>
       </Center>
+      </Plot>
       <Legend>
-        {data.map((s, i) => (
+        {data.map((s) => (
           <LegendItem key={s.assetClass}>
-            <Swatch style={{ background: palette[i % palette.length] }} />
+            <Swatch style={{ background: colorFor(s.assetClass) }} />
             <span>{ASSET_CLASS_LABEL[s.assetClass] ?? s.assetClass}</span>
-            <Weight>{formatPercent(s.weight, { signed: false, digits: 1 })}</Weight>
+            <Weight>{formatMoney(s.value, { currency })} · {formatPercent(s.weight, { signed: false, digits: 1 })}</Weight>
           </LegendItem>
         ))}
       </Legend>
@@ -83,6 +79,8 @@ export function AllocationDonut({ data, totalValue, height = 240 }: Props) {
 const Wrap = styled.div`
   position: relative;
 `;
+
+const Plot = styled.div`position: relative;`;
 
 const Center = styled.div`
   position: absolute;
@@ -113,7 +111,7 @@ const Legend = styled.ul`
   margin: ${({ theme }) => theme.space[4]} 0 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: ${({ theme }) => theme.space[2]};
 `;
 

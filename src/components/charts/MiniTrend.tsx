@@ -1,4 +1,4 @@
-import { useId, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useTheme } from 'styled-components';
 
 interface MiniTrendProps {
@@ -17,9 +17,8 @@ interface MiniTrendProps {
  */
 export function MiniTrend({ values, tone, height = 44, label }: MiniTrendProps) {
   const theme = useTheme();
-  const id = useId().replace(/:/g, '');
 
-  const { line, area } = useMemo(() => buildPaths(values), [values]);
+  const { line } = useMemo(() => buildPaths(values), [values]);
   if (!line) return null;
 
   const direction = values[values.length - 1] >= values[0] ? 'positive' : 'negative';
@@ -42,13 +41,6 @@ export function MiniTrend({ values, tone, height = 44, label }: MiniTrendProps) 
       aria-hidden={label ? undefined : true}
       style={{ display: 'block', overflow: 'visible' }}
     >
-      <defs>
-        <linearGradient id={`mt-fill-${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity={0.35} />
-          <stop offset="100%" stopColor={color} stopOpacity={0} />
-        </linearGradient>
-      </defs>
-      <path d={area} fill={`url(#mt-fill-${id})`} />
       <path
         d={line}
         fill="none"
@@ -57,7 +49,6 @@ export function MiniTrend({ values, tone, height = 44, label }: MiniTrendProps) 
         strokeLinecap="round"
         strokeLinejoin="round"
         vectorEffect="non-scaling-stroke"
-        style={{ filter: `drop-shadow(0 0 4px ${color})` }}
       />
     </svg>
   );

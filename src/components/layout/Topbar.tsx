@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import styled, { keyframes, useTheme } from 'styled-components';
+import styled, { useTheme } from 'styled-components';
 import { useAppStore } from '@/app/hooks';
 import {
-  selectCurrency,
   selectLiveFeed,
   selectThemeMode,
   } from '@/features/ui/uiSlice';
@@ -14,7 +13,6 @@ import { media } from '@/utils/responsive';
 import { CommandPalette, Kbd, useCommandPaletteHotkey } from '@/components/command/CommandPalette';
 
 export function Topbar() {
-  const currencyChanged = useAppStore((s) => s.currencyChanged);
   const liveFeedToggled = useAppStore((s) => s.liveFeedToggled);
   const themeModeChanged = useAppStore((s) => s.themeModeChanged);
   const location = useLocation();
@@ -22,7 +20,6 @@ export function Topbar() {
   const theme = useTheme();
   const isDark = themeMode === 'dark' || (themeMode === 'system' && theme.name === 'dark');
   const liveFeed = useAppStore(selectLiveFeed);
-  const currency = useAppStore(selectCurrency);
   const lastUpdated = useAppStore(selectLastUpdated);
   const [paletteOpen, setPaletteOpen] = useCommandPaletteHotkey();
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -45,6 +42,7 @@ export function Topbar() {
         type="button"
         onClick={() => setPaletteOpen(true)}
         aria-haspopup="dialog"
+        aria-label="Search or jump to"
         aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -57,15 +55,7 @@ export function Topbar() {
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
 
       <Right>
-        <CurrencySelect
-          aria-label="Display currency"
-          value={currency}
-          onChange={(e) => currencyChanged(e.target.value)}
-        >
-          <option value="USD">USD</option>
-          <option value="CAD">CAD</option>
-          <option value="EUR">EUR</option>
-        </CurrencySelect>
+        <CurrencyLabel title="Demo amounts are denominated in USD">USD</CurrencyLabel>
         <LiveStatus
           type="button"
           onClick={() => liveFeedToggled()}
@@ -103,15 +93,16 @@ const Bar = styled.header`
   position: sticky;
   top: 0;
   z-index: ${({ theme }) => theme.z.sticky};
-  background: color-mix(in srgb, ${({ theme }) => theme.color.bg} 55%, transparent);
+  background: ${({ theme }) => theme.color.surfaceSolid};
   -webkit-backdrop-filter: ${({ theme }) => theme.glass.blur};
   backdrop-filter: ${({ theme }) => theme.glass.blur};
   border-bottom: 1px solid ${({ theme }) => theme.color.border};
   min-height: ${({ theme }) => theme.layout.headerHeight};
   display: flex;
   align-items: center;
-  gap: ${({ theme }) => theme.space[3]};
-  padding: 0 ${({ theme }) => theme.space[3]};
+  gap: ${({ theme }) => theme.space[2]};
+  flex-wrap: wrap;
+  padding: 4px ${({ theme }) => theme.space[3]};
 
   ${media.sm`gap: ${({ theme }) => theme.space[4]}; padding: 0 ${({ theme }) => theme.space[4]};`}
   ${media.md`padding: 0 ${({ theme }) => theme.space[8]};`}
@@ -134,7 +125,7 @@ const SearchTrigger = styled.button`
   display: inline-flex;
   align-items: center;
   gap: ${({ theme }) => theme.space[2]};
-  height: 36px;
+  height: 44px;
   padding: 0 ${({ theme }) => theme.space[2]} 0 ${({ theme }) => theme.space[3]};
   border-radius: ${({ theme }) => theme.radius.md};
   border: 1px solid ${({ theme }) => theme.color.border};
@@ -149,7 +140,7 @@ const SearchTrigger = styled.button`
     color: ${({ theme }) => theme.color.textMuted};
   }
 
-  ${media.md`min-width: 280px; margin-left: ${({ theme }) => theme.space[4]};`}
+  ${media.md`min-width: 160px; margin-left: ${({ theme }) => theme.space[4]};`}
 `;
 
 const SearchText = styled.span`
@@ -170,11 +161,7 @@ const Right = styled.div`
   align-items: center;
   gap: ${({ theme }) => theme.space[2]};
   margin-left: auto;
-`;
-
-const pulse = keyframes`
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.4); opacity: 0.6; }
+  flex-wrap: wrap;
 `;
 
 const Dot = styled.span<{ $live: boolean }>`
@@ -183,7 +170,7 @@ const Dot = styled.span<{ $live: boolean }>`
   border-radius: 50%;
   background: ${({ $live, theme }) =>
     $live ? theme.color.success : theme.color.textSubtle};
-  animation: ${({ $live }) => ($live ? pulse : 'none')} 1.6s ease-in-out infinite;
+
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
@@ -195,7 +182,7 @@ const LiveStatus = styled.button`
   align-items: center;
   gap: ${({ theme }) => theme.space[2]};
   padding: ${({ theme }) => `${theme.space[1]} ${theme.space[3]}`};
-  height: 32px;
+  height: 44px;
   background: ${({ theme }) => theme.color.surface};
   border: 1px solid ${({ theme }) => theme.color.border};
   box-shadow: ${({ theme }) => theme.glass.highlight};
@@ -207,9 +194,9 @@ const LiveStatus = styled.button`
 
 const LiveLabel = styled.span`
   /* On phones the pulsing dot alone carries the state; the button keeps its aria-label. */
-  @media (max-width: 520px) { display: none; }
   white-space: nowrap;
   display: inline-flex;
+  @media (max-width: 520px) { display: none; }
   align-items: baseline;
   gap: ${({ theme }) => theme.space[2]};
   font-weight: ${({ theme }) => theme.fontWeight.medium};
@@ -224,8 +211,8 @@ const LiveSub = styled.span`
 const ThemeToggle = styled.button`
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   background: ${({ theme }) => theme.color.surface};
   border: 1px solid ${({ theme }) => theme.color.border};
   box-shadow: ${({ theme }) => theme.glass.highlight};
@@ -242,13 +229,11 @@ const SignInLink = styled(Link)`
   white-space: nowrap;
   padding: 6px ${({ theme }) => theme.space[3]};
   border-radius: ${({ theme }) => theme.radius.md};
-  background: linear-gradient(135deg, ${({ theme }) => theme.color.primary}, ${({ theme }) => theme.color.accent});
-  color: #fff;
+  background: ${({ theme }) => theme.color.primary};
+  color: ${({ theme }) => theme.color.primaryText};
   font-size: ${({ theme }) => theme.fontSize.sm};
   font-weight: ${({ theme }) => theme.fontWeight.semibold};
   text-decoration: none;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25),
-    0 8px 20px -8px color-mix(in srgb, ${({ theme }) => theme.color.primary} 80%, transparent);
 
   &:hover {
     text-decoration: none;
@@ -256,17 +241,7 @@ const SignInLink = styled(Link)`
   }
 `;
 
-const CurrencySelect = styled.select`
-  padding: 6px 8px;
-  border: 1px solid ${({ theme }) => theme.color.border};
-  border-radius: ${({ theme }) => theme.radius.md};
-  background: ${({ theme }) => theme.color.surface};
-  color: ${({ theme }) => theme.color.text};
-
-  @media (max-width: 520px) {
-    display: none;
-  }
-`;
+const CurrencyLabel = styled.span`font-size: ${({ theme }) => theme.fontSize.xs}; color: ${({ theme }) => theme.color.textMuted};`;
 
 function pageName(path: string): string {
   const names: Record<string, string> = {

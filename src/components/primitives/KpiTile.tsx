@@ -73,20 +73,6 @@ const Tile = styled.div<{ $accent: Accent }>`
   min-width: 0;
   height: 100%;
 
-  /* Ambient colour bloom in the top-right corner, clipped by the card. */
-  &::after {
-    content: '';
-    position: absolute;
-    top: -70px;
-    right: -60px;
-    width: 180px;
-    height: 180px;
-    border-radius: 50%;
-    background: ${({ theme, $accent }) => theme.color[$accent]};
-    opacity: ${({ theme }) => (theme.name === 'dark' ? 0.16 : 0.12)};
-    filter: blur(48px);
-    pointer-events: none;
-  }
 `;
 
 const Head = styled.div`
@@ -102,11 +88,7 @@ const Orb = styled.span<{ $accent: Accent }>`
   width: 32px;
   height: 32px;
   border-radius: ${({ theme }) => theme.radius.md};
-  color: ${({ theme, $accent }) => theme.color[$accent]};
-  background: color-mix(in srgb, ${({ theme, $accent }) => theme.color[$accent]} 14%, transparent);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, ${({ theme, $accent }) => theme.color[$accent]} 30%, transparent),
-    0 6px 18px -6px color-mix(in srgb, ${({ theme, $accent }) => theme.color[$accent]} 70%, transparent);
+  color: ${({ theme }) => theme.color.textMuted};
   flex-shrink: 0;
 `;
 
@@ -126,10 +108,8 @@ const ChartSlot = styled.div`
 `;
 
 const Label = styled.div`
-  font-size: ${({ theme }) => theme.fontSize.xs};
+  font-size: ${({ theme }) => theme.fontSize.sm};
   font-weight: ${({ theme }) => theme.fontWeight.medium};
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: ${({ theme }) => theme.color.textMuted};
 `;
 
@@ -140,7 +120,6 @@ const Value = styled.div`
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
   color: ${({ theme }) => theme.color.text};
-  text-shadow: ${({ theme }) => (theme.name === 'dark' ? '0 0 24px rgba(160, 185, 255, 0.18)' : 'none')};
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
 `;
