@@ -66,9 +66,10 @@ export function formatRelativeTime(from: string | number | Date): string {
   const d = typeof from === 'string' || typeof from === 'number' ? new Date(from) : from;
   const seconds = Math.round((Date.now() - d.getTime()) / 1000);
   const rtf = new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' });
-  if (seconds < 60) return rtf.format(-seconds, 'second');
-  if (seconds < 3600) return rtf.format(-Math.round(seconds / 60), 'minute');
-  if (seconds < 86_400) return rtf.format(-Math.round(seconds / 3600), 'hour');
+  const elapsed = Math.abs(seconds);
+  if (elapsed < 60) return rtf.format(-seconds, 'second');
+  if (elapsed < 3600) return rtf.format(-Math.round(seconds / 60), 'minute');
+  if (elapsed < 86_400) return rtf.format(-Math.round(seconds / 3600), 'hour');
   return rtf.format(-Math.round(seconds / 86_400), 'day');
 }
 
