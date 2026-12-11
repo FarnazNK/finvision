@@ -75,8 +75,8 @@ describe('<CommandPalette />', () => {
     expect(selectLiveFeed(store.getState())).toBe(!feedBefore);
 
     await user.click(screen.getByRole('button', { name: 'open' }));
-    await user.click(screen.getByRole('option', { name: /Show values in EUR/ }));
-    expect(selectCurrency(store.getState())).toBe('EUR');
+    expect(screen.queryByRole('option', { name: /Show values in (EUR|CAD)/ })).not.toBeInTheDocument();
+    expect(selectCurrency(store.getState())).toBe('USD');
   });
 
   test('shows an empty state when nothing matches', async () => {

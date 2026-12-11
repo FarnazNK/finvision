@@ -14,7 +14,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import styled, { keyframes, useTheme } from 'styled-components';
 import { useAppStore } from '@/app/hooks';
-import { selectCurrency, selectLiveFeed } from '@/features/ui/uiSlice';
+import { selectLiveFeed } from '@/features/ui/uiSlice';
 import { glass } from '@/theme/glass';
 
 export interface Command {
@@ -68,10 +68,8 @@ function useCommands(close: () => void): Command[] {
   const navigate = useNavigate();
   const theme = useTheme();
   const liveFeed = useAppStore(selectLiveFeed);
-  const currency = useAppStore(selectCurrency);
   const themeModeChanged = useAppStore((s) => s.themeModeChanged);
   const liveFeedToggled = useAppStore((s) => s.liveFeedToggled);
-  const currencyChanged = useAppStore((s) => s.currencyChanged);
 
   return useMemo(() => {
     const go = (path: string) => () => {
@@ -99,23 +97,14 @@ function useCommands(close: () => void): Command[] {
       },
       {
         id: 'feed',
-        label: liveFeed ? 'Pause live prices' : 'Resume live prices',
+        label: liveFeed ? 'Pause simulated prices' : 'Resume simulated prices',
         group: 'Preferences',
         keywords: 'feed ticker stream',
         run: act(liveFeedToggled),
       },
-      ...(['USD', 'CAD', 'EUR'] as const)
-        .filter((c) => c !== currency)
-        .map<Command>((c) => ({
-          id: `ccy-${c}`,
-          label: `Show values in ${c}`,
-          group: 'Preferences',
-          keywords: 'currency',
-          run: act(() => currencyChanged(c)),
-        })),
     ];
     return [...pages, ...prefs];
-  }, [navigate, close, theme.name, liveFeed, currency, themeModeChanged, liveFeedToggled, currencyChanged]);
+  }, [navigate, close, theme.name, liveFeed, themeModeChanged, liveFeedToggled]);
 }
 
 const GROUP_RANK: Record<Command['group'], number> = { Navigate: 0, Preferences: 1 };
