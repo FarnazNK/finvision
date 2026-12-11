@@ -202,9 +202,11 @@ const Subtitle = styled.p`
 
 const Grid = styled.div`
   display: grid;
+  container-type: inline-size;
   gap: ${({ theme }) => theme.space[4]};
-  grid-template-columns: 1fr;
-  ${media.md`grid-template-columns: 1fr 1fr;`}
+  grid-template-columns: minmax(0, 1fr);
+  ${media.lg`grid-template-columns: repeat(2, minmax(0, 1fr));`}
+  & > * { min-width: 0; }
 `;
 
 const List = styled.ul`
@@ -215,7 +217,8 @@ const List = styled.ul`
 
 const Row = styled.li`
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto auto;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  @container (min-width: 900px) { grid-template-columns: 36px minmax(0, 1fr) auto auto; }
   align-items: center;
   gap: ${({ theme }) => theme.space[3]};
   padding: ${({ theme }) => `${theme.space[3]} 0`};
@@ -247,7 +250,7 @@ const Sub = styled.div`
 
 const Spark = styled.div`
   display: none;
-  ${media.sm`display: block;`}
+  @container (min-width: 900px) { display: block; }
 `;
 
 const Right = styled.div`
