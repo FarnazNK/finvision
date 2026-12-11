@@ -87,6 +87,22 @@ with sync_playwright() as playwright:
                     expect(page.get_by_text("0.800", exact=True)).to_be_visible()
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Quant result overflow: {width}/{button}"
                 page.screenshot(path=str(out / f"quant-{width}-{button.split()[0]}.png"), full_page=True, animations="disabled")
+            # Verify mixed-currency inputs reach the existing FX-aware risk API.
+            def mock_fx_risk(route):
+                payload = route.request.post_data_json
+                assert payload["baseCurrency"] == "CAD"
+                assert payload["currencies"] == {"AAA": "USD", "BBB": "CAD"}
+                assert payload["fxHistory"] == {"USD": [1.35]*35}
+                route.fulfill(json=risk)
+            page.route("**/api/analytics/risk", mock_fx_risk)
+            page.get_by_label("Analysis base currency").select_option("CAD")
+            page.get_by_role("checkbox", name="Mixed-currency historical prices").check()
+            page.get_by_label("Asset currencies, in price column order").fill("USD,CAD")
+            page.get_by_label("Historical FX CSV").fill("date,USD\n"+"\n".join(f"{date(2020, 1, 1)+timedelta(days=i)},1.35" for i in range(35)))
+            page.get_by_role("button", name="Calculate risk").click()
+            expect(page.get_by_text("Converted using supplied exact-date FX history", exact=False)).to_be_visible()
+            page.get_by_role("checkbox", name="Mixed-currency historical prices").uncheck()
+            page.get_by_label("Analysis base currency").select_option("USD")
             def mock_valuation(route):
                 payload = route.request.post_data_json
                 assert payload["fxRates"] == {"CAD": 1, "USD": 1.35}

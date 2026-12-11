@@ -77,3 +77,28 @@ export function parseFactorCsv(text:string,dates:string[]){
   if(Object.values(factors).some(series=>series.some(v=>Math.abs(v)>5)))throw new Error('Factor returns must be decimal fractions between -5 and 5.');
   return factors;
 }
+
+/** Exact-date FX history, units of base currency per one unit of foreign currency. */
+export function parseHistoricalFx(currencyText:string,rateCsv:string,history:HistoryInput,base:string){
+  const symbols=Object.keys(history.prices);
+  const codes=currencyText.split(',').map(s=>s.trim().toUpperCase());
+  const supported=['USD','CAD','EUR','GBP'];
+  if(!supported.includes(base)||codes.length!==symbols.length||codes.some(c=>!supported.includes(c)))
+    throw new Error('Enter one supported currency code per asset, in price column order.');
+  const required=[...new Set(codes.filter(c=>c!==base))];
+  const currencies=Object.fromEntries(symbols.map((s,i)=>[s,codes[i]]));
+  if(required.length===0){
+    if(rateCsv.trim())throw new Error('No foreign FX rates are needed for these currencies.');
+    return {currencies,fxHistory:{} as Record<string,number[]>};
+  }
+  const fx=parsePriceCsv(rateCsv);
+  if(fx.dates.length!==history.dates.length||fx.dates.some((d,i)=>d!==history.dates[i])||
+     Object.keys(fx.prices).length!==required.length||required.some(c=>!Object.hasOwn(fx.prices,c)))
+    throw new Error('FX CSV must contain exactly the required foreign currency columns and match all price dates.');
+  for(const symbol of symbols){
+    const c=currencies[symbol];
+    if(c!==base&&history.prices[symbol].some((v,i)=>!Number.isFinite(v*fx.prices[c][i])||v*fx.prices[c][i]<=0))
+      throw new Error('Converted prices must be finite and positive.');
+  }
+  return {currencies,fxHistory:fx.prices};
+}

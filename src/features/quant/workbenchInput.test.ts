@@ -1,4 +1,4 @@
-import { parsePriceCsv, parseWeights, parsePerformanceCsv, parseBenchmarkCsv } from './workbenchInput';
+import { parsePriceCsv, parseWeights, parsePerformanceCsv, parseBenchmarkCsv, parseHistoricalFx } from './workbenchInput';
 
 const history = ['date,AAA,BBB', ...Array.from({length:30}, (_,i) =>
   new Date(Date.UTC(2024,0,i+1)).toISOString().slice(0,10)+','+(100+i)+','+(200+i))].join('\n');
@@ -37,4 +37,15 @@ test('benchmark requires exact dates and one price column',()=>{
   expect(()=>parseBenchmarkCsv(history,dates)).toThrow();
   expect(()=>parseBenchmarkCsv(csv,dates.slice(1))).toThrow();
   expect(()=>parseBenchmarkCsv(csv,[...dates.slice(0,-1),'2024-01-31'])).toThrow();
+});
+
+test('mixed-currency FX history requires exact dates and currency coverage',()=>{
+  const h=parsePriceCsv(history);
+  const rates=['date,USD',...h.dates.map(d=>d+',1.35')].join('\n');
+  expect(parseHistoricalFx('USD,CAD',rates,h,'CAD')).toEqual({currencies:{AAA:'USD',BBB:'CAD'},fxHistory:{USD:Array(30).fill(1.35)}});
+  expect(()=>parseHistoricalFx('USD,EUR',rates,h,'CAD')).toThrow();
+  expect(()=>parseHistoricalFx('USD,CAD',rates.replace('2024-01-01','2023-12-31'),h,'CAD')).toThrow();
+  expect(()=>parseHistoricalFx('USD,CAD',rates.replace('1.35','0'),h,'CAD')).toThrow();
+  expect(()=>parseHistoricalFx('USD',rates,h,'CAD')).toThrow();
+  expect(()=>parseHistoricalFx('CAD,CAD',rates,h,'CAD')).toThrow();
 });

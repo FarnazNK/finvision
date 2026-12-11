@@ -93,4 +93,12 @@ Checked items indicate source-level implementation in this branch, **not** succe
 ## Eighth increment (CI pending)
 - [x] Local multiple-factor historical regression, exact return-date alignment, QR fit, collinearity rejection, coefficients and residual diagnostics.
 - [x] Analytical recovery and parser regression tests, synthetic browser journey.
-- [ ] Verify CI; actual factor data sourcing and issuer filings remain outstanding.
+- [x] Verify CI (6f393dd); actual factor data sourcing and issuer filings remain outstanding.
+
+- Commit 6f393dd: all 11 executed checks passed, optional review skipped. [Checks](https://github.com/FarnazNK/finvision/commit/6f393dd854373372e7b2c5fa934239b6ab535d78/checks). Separate PRs #96 and #82 each passed 11 checks; no merges.
+
+## Ninth increment (CI pending)
+- [x] Exact-date mixed-currency price normalization through existing Python risk, optimization, backtest and explanation engines.
+- [x] User-entered FX history and matching CAD-based Bank of Canada USD/EUR observations; missing dates rejected, no simulated fallback.
+- [x] Parser and browser request-contract tests; factor regression disabled for unconverted mixed-currency inputs.
+- [ ] Verify CI and live public provider; real portfolio ledger remains outstanding.

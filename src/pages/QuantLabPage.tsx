@@ -9,7 +9,7 @@ import { ValuationLab } from '@/features/quant/ValuationLab';
 import { ScenarioLab } from '@/features/quant/ScenarioLab';
 import { QuantResults, riskResult, optimizationResult, backtestResult, performanceResult } from '@/features/quant/QuantResults';
 import { insightsResponseSchema } from '@/services/schemas';
-import { parsePriceCsv, parseWeights, parsePerformanceCsv, parseBenchmarkCsv } from '@/features/quant/workbenchInput';
+import { parsePriceCsv, parseWeights, parsePerformanceCsv, parseBenchmarkCsv, parseHistoricalFx } from '@/features/quant/workbenchInput';
 
 const fx = z.object({ source:z.literal('Bank of Canada Valet'), observations:z.array(z.object({date:z.string(),USD:z.number().positive(),EUR:z.number().positive()})).min(30) });
 const models = {
@@ -26,6 +26,9 @@ export function QuantLabPage() {
   const [flowCsv,setFlowCsv] = useState('');
   const [weights,setWeights] = useState('');
   const [currency,setCurrency] = useState('USD');
+  const [mixed,setMixed] = useState(false);
+  const [assetCurrencies,setAssetCurrencies] = useState('');
+  const [fxCsv,setFxCsv] = useState('');
   const [source,setSource] = useState('User-provided history (not independently verified)');
   const [rate,setRate] = useState('3');
   const [confidence,setConfidence] = useState('95');
@@ -44,9 +47,30 @@ export function QuantLabPage() {
       const data = fx.parse(await res.json());
       const input = ['date,USD,EUR',...data.observations.map(row => [row.date,row.USD,row.EUR].join(','))].join('\n');
       parsePriceCsv(input);
-      setCsv(input); setBenchmarkCsv(''); setCurrency('CAD'); setWeights(''); setSource(data.source+' — daily CAD per USD/EUR; aligned published dates');
+      setCsv(input); setMixed(false); setAssetCurrencies(''); setFxCsv(''); setBenchmarkCsv(''); setCurrency('CAD'); setWeights(''); setSource(data.source+' — daily CAD per USD/EUR; aligned published dates');
     } catch (e) { setError(e instanceof Error ? e.message : 'FX data unavailable.'); }
     finally { setBusy(false); }
+  }
+  async function loadAlignedFx() {
+    setBusy(true); setError(''); setResult(undefined);
+    try {
+      if(currency!=='CAD')throw new Error('Published FX import currently supports CAD base only.');
+      const history=parsePriceCsv(csv),codes=assetCurrencies.split(',').map(v=>v.trim().toUpperCase());
+      if(codes.length!==Object.keys(history.prices).length||codes.some(c=>!['CAD','USD','EUR'].includes(c)))
+        throw new Error('Enter CAD, USD or EUR for each asset.');
+      const needed=[...new Set(codes.filter(c=>c!=='CAD'))];
+      if(!needed.length)throw new Error('No foreign exchange rates are needed.');
+      const res=await fetch(API_BASE_URL+'/api/markets/public-fx',{signal:AbortSignal.timeout(15000)});
+      if(!res.ok)throw new Error('Bank of Canada FX data unavailable. No simulated fallback.');
+      const data=fx.parse(await res.json()),byDate=new Map(data.observations.map(row=>[row.date,row]));
+      const aligned=['date,'+needed.join(','),...history.dates.map(date=>{
+        const row=byDate.get(date);
+        if(!row)throw new Error('No published observation for '+date+'. Use exact matching dates or manual FX history.');
+        return [date,...needed.map(c=>c==='USD'?row.USD:row.EUR)].join(',');
+      })].join('\n');
+      parseHistoricalFx(assetCurrencies,aligned,history,currency);setFxCsv(aligned);
+    }catch(e){setError(e instanceof Error?e.message:'FX history unavailable.');}
+    finally{setBusy(false);}
   }
   async function run(model:Model) {
     setBusy(true); setError(''); setResult(undefined);
@@ -72,13 +96,14 @@ export function QuantLabPage() {
             !Number.isFinite(costBps) || costBps < 0 || costBps > 500) throw new Error('Check the parameter ranges.');
         if (model === 'optimize' && (symbols.length < 2 || max*symbols.length < 1-1e-9)) throw new Error('Optimization needs at least two assets and feasible weight bounds.');
         if (model === 'backtest' && (window >= history.dates.length-1 || max*symbols.length < 1-1e-9)) throw new Error('Backtesting requires observations after the lookback window and feasible weight bounds.');
-        const base = {prices:history.prices,weights:allocation,baseCurrency:currency,periodsPerYear:252,riskFreeRate,covarianceMethod:covariance};
+        const conversion = mixed ? parseHistoricalFx(assetCurrencies,fxCsv,history,currency) : {};
+        const base = {prices:history.prices,weights:allocation,baseCurrency:currency,periodsPerYear:252,riskFreeRate,covarianceMethod:covariance,...conversion};
         const benchmark = model === 'risk' && benchmarkCsv.trim() ? parseBenchmarkCsv(benchmarkCsv,history.dates) : undefined;
         payload = model === 'risk' || model === 'explain' ? {...base,confidence:conf,...(benchmark ? {benchmark:benchmark.prices} : {})} :
           model === 'optimize' ? {...base,constraints:{maxWeight:max}} :
           {...base,constraints:{maxWeight:max},lookback:window,costBps};
         inputs = {dates:history.dates, ...base, parameters:payload, ...(benchmark ? {benchmarkSymbol:benchmark.symbol} : {})};
-        evidence = source+' | '+history.dates[0]+' to '+history.dates[history.dates.length-1]+' | '+history.dates.length+' observations | '+currency+(benchmark ? ' | Benchmark: '+benchmark.symbol+' (user-provided, same currency and dates)' : '');
+        evidence = source+' | '+history.dates[0]+' to '+history.dates[history.dates.length-1]+' | '+history.dates.length+' observations | '+currency+(mixed ? ' | Converted using supplied exact-date FX history (not independently verified)' : '')+(benchmark ? ' | Benchmark: '+benchmark.symbol+' (user-provided, same currency and dates)' : '');
       }
       const response = await fetch(API_BASE_URL+models[model].path,{
         method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000),
@@ -101,8 +126,16 @@ export function QuantLabPage() {
           try {const text=await file.text();parsePriceCsv(text);setCsv(text);setSource('User-provided history (not independently verified)');setResult(undefined);setError('');} catch(err){setError(err instanceof Error?err.message:'Unable to read file.');}
         }}/></label>
         <label>Historical CSV (date,AAA,BBB; 30–2520 aligned dates)<textarea rows={8} value={csv} disabled={busy} placeholder={'date,AAA,BBB\nYYYY-MM-DD,price,price'} onChange={e=>{setCsv(e.target.value);setSource('User-provided history (not independently verified)');setResult(undefined);}}/></label>
-        <p>Source: {source}. Use consistently adjusted closes for return calculations; all columns must already be expressed in the selected common currency. Missing dates are never forward-filled.</p>
-        <label>Common quote currency<select value={currency} disabled={busy||source.startsWith('Bank of Canada')} onChange={e=>setCurrency(e.target.value)}><option>USD</option><option>CAD</option><option>EUR</option><option>GBP</option></select></label>
+        <p>Source: {source}. Use consistently adjusted closes for return calculations; Use the selected base currency for all columns, or enable mixed-currency conversion below. Missing dates are never forward-filled.</p>
+        <label>Analysis base currency<select value={currency} disabled={busy||source.startsWith('Bank of Canada')} onChange={e=>setCurrency(e.target.value)}><option>USD</option><option>CAD</option><option>EUR</option><option>GBP</option></select></label>
+        <label><span><input type="checkbox" checked={mixed} disabled={busy||source.startsWith('Bank of Canada')} onChange={e=>{setMixed(e.target.checked);setResult(undefined);}}/> Mixed-currency historical prices</span></label>
+        {mixed&&<>
+          <label>Asset currencies, in price column order<input value={assetCurrencies} disabled={busy} placeholder="USD,CAD" onChange={e=>{setAssetCurrencies(e.target.value);setResult(undefined);}}/></label>
+          <label>Historical FX CSV<textarea rows={5} value={fxCsv} disabled={busy} placeholder={'date,USD\nYYYY-MM-DD,1.35'} onChange={e=>{setFxCsv(e.target.value);setResult(undefined);}}/></label>
+          <p>FX rates mean units of {currency} per foreign currency unit, one row per price date. The Python engine converts before risk, optimization and backtesting. Do not include the base currency column.</p>
+          <button disabled={busy||currency!=='CAD'} onClick={()=>{void loadAlignedFx();}}>Import matching Bank of Canada FX dates</button>
+          <p>Published import supports CAD base and USD/EUR assets within available history. Missing dates are rejected. Imported values are editable; the input snapshot records the rates actually used.</p>
+        </>}
         <label>Portfolio weights, percentages in column order (blank = equal weights)<input value={weights} disabled={busy} onChange={e=>setWeights(e.target.value)} placeholder="60,40"/></label>
         <label>Optional benchmark CSV (risk calculation only)<textarea rows={4} value={benchmarkCsv} disabled={busy} placeholder={'date,INDEX\nYYYY-MM-DD,price'} onChange={e=>{setBenchmarkCsv(e.target.value);setResult(undefined);}}/></label>
         <p>Benchmark prices must already be in the selected common currency and match every portfolio date exactly. No interpolation or automatic FX conversion.</p>
@@ -123,7 +156,7 @@ export function QuantLabPage() {
     </Card>
     <ValuationLab/>
     <CompanyLab/>
-    <FactorLab csv={csv} weights={weights} currency={currency}/>
+    {!mixed?<FactorLab csv={csv} weights={weights} currency={currency}/>:<p>Local factor regression requires a common-currency price CSV. Disable mixed-currency mode only after supplying already converted prices.</p>}
     <ScenarioLab csv={csv} weights={weights} currency={currency}/>
     {busy && <p role="status">Working…</p>}
     {error && <p role="alert">{error}</p>}
