@@ -269,6 +269,17 @@ class BacktestRequest(PriceHistoryRequest):
     varWindow: int = Field(default=250, ge=50, le=1260)
     varConfidence: float = Field(default=0.99, ge=0.9, le=0.995)
 
+    @model_validator(mode="after")
+    def _bound_solver_work(self):
+        # Bound the number and dimension of repeated optimization problems.
+        # This is a conservative work budget, not a wall-clock guarantee.
+        n = len(next(iter(self.prices.values())))
+        rebalances = max(0, (n - 2 - self.lookback) // self.rebalanceEvery + 1)
+        assets = len(self.prices)
+        if rebalances > 120 or (assets > 1 and rebalances * assets ** 2 > 12_000):
+            raise ValueError("Backtest exceeds the public computation budget; use fewer assets, a shorter history or less frequent rebalancing.")
+        return self
+
 
 class ValuationRequest(BaseModel):
     """Value a portfolio in its base currency from rates or pair quotes.

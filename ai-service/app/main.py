@@ -5,7 +5,8 @@ import hmac
 import math
 import os
 import time
-from collections import defaultdict, deque
+from collections import deque
+from threading import BoundedSemaphore, Lock
 
 import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -86,7 +87,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-_requests: dict[str, deque[float]] = defaultdict(deque)
+_requests: dict[str, deque[float]] = {}
+_request_lock = Lock()
+_MAX_RATE_LIMIT_CLIENTS = 4096
+_backtest_slots = BoundedSemaphore(1)
 _DUMMY_PASSWORD_HASH = hash_password("finvision-dummy-password-not-a-real-account")
 
 
@@ -144,14 +148,23 @@ def require_insights_access(authorization: str | None = Header(default=None)) ->
 
 
 def enforce_rate_limit(request: Request) -> None:
-    now = time.monotonic()
-    window = _requests[request.client.host if request.client else "unknown"]
-    while window and now - window[0] >= 60:
-        window.popleft()
-    limit = int(os.getenv("FINVISION_RATE_LIMIT", "30"))
-    if len(window) >= limit:
-        raise HTTPException(status_code=429, detail="Rate limit exceeded")
-    window.append(now)
+    host = request.client.host if request.client else "unknown"
+    with _request_lock:
+        now = time.monotonic()
+        if host not in _requests:
+            if len(_requests) >= _MAX_RATE_LIMIT_CLIENTS:
+                for key in [k for k, events in _requests.items() if not events or now - events[-1] >= 60]:
+                    del _requests[key]
+            if len(_requests) >= _MAX_RATE_LIMIT_CLIENTS:
+                raise HTTPException(status_code=429, detail="Rate limiter capacity reached")
+            _requests[host] = deque()
+        window = _requests[host]
+        while window and now - window[0] >= 60:
+            window.popleft()
+        limit = max(1, min(300, int(os.getenv("FINVISION_RATE_LIMIT", "30"))))
+        if len(window) >= limit:
+            raise HTTPException(status_code=429, detail="Rate limit exceeded")
+        window.append(now)
 
 
 @app.get("/", include_in_schema=False)
@@ -451,10 +464,15 @@ def portfolio_optimize(req: OptimizeRequest, _: None = Depends(enforce_rate_limi
 @app.post("/api/analytics/backtest")
 def portfolio_backtest(req: BacktestRequest, _: None = Depends(enforce_rate_limit)) -> dict:
     """Walk-forward out-of-sample strategy backtest and VaR model backtest."""
-    return _quant(lambda: backtest_report(
-        _base_prices(req), req.weights, req.lookback, req.rebalanceEvery, req.costBps,
-        _constraints(req.constraints), req.covarianceMethod, req.riskFreeRate,
-        req.varWindow, req.varConfidence, req.periodsPerYear))
+    if not _backtest_slots.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Backtest capacity busy; try again later")
+    try:
+        return _quant(lambda: backtest_report(
+            _base_prices(req), req.weights, req.lookback, req.rebalanceEvery, req.costBps,
+            _constraints(req.constraints), req.covarianceMethod, req.riskFreeRate,
+            req.varWindow, req.varConfidence, req.periodsPerYear))
+    finally:
+        _backtest_slots.release()
 
 
 @app.post("/api/portfolio/valuation")

@@ -66,3 +66,17 @@ def test_unknown_quote_is_not_a_real_zero_price(monkeypatch):
     monkeypatch.setattr(market_client, "quote", lambda symbol: {"c": 0, "t": 0})
     response = client.get("/api/markets/quote?symbol=UNKNOWN")
     assert response.status_code == 404
+
+
+def test_finnhub_cache_is_bounded_and_expired_entries_removed(monkeypatch):
+    monkeypatch.setattr("app.market_data.httpx.get",
+                        lambda *args, **kwargs: FakeResponse({"c": 100}))
+    monkeypatch.setattr("app.market_data.time.monotonic", lambda: 100.0)
+    provider = FinnhubClient(api_key="test-key", cache_ttl=30)
+    provider._cache_max_entries = 2
+    for symbol in ("AAA", "BBB", "CCC"):
+        provider.quote(symbol)
+    assert len(provider._cache) == 2
+    monkeypatch.setattr("app.market_data.time.monotonic", lambda: 131.0)
+    provider.quote("DDD")
+    assert len(provider._cache) == 1

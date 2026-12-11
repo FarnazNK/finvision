@@ -119,3 +119,12 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [ ] XIRR multi-sign uniqueness, day return denominator, consistent risk marks, cash optimizer and movers, unified cashflows, transaction totals.
 - [ ] Accessibility, titles, labels and chart axes, no unconfigured quote polling, landing claims, mobile, billing retries and portal.
 - [ ] Verify all fixes on deployed version only with explicit deployment approval.
+
+- Commit f3a9dd0: 11 executed checks passed; optional review skipped. [Checks](https://github.com/FarnazNK/finvision/commit/f3a9dd06fbed6540f78425e2c1e20dbcaa0cd32e/checks).
+
+### Defect hardening increment 2 (CI pending)
+- [x] Public backtest request work budget (120 rebalance maximum and dimension-weighted solver cap), one concurrent backtest per process, 429 on contention; no change to authentication or solver math.
+- [x] Bounded synchronized per-IP rate-limit table with stale entry reclamation and fail-closed capacity; bounded synchronized Finnhub TTL cache.
+- [x] Daily portfolio return denominator corrected to previous value; +10% regression case.
+- [x] Synthetic rejection/concurrency/cache tests added.
+- [ ] Verify CI and benchmark accepted worst-case latency. Distributed throttling remains unresolved; process-local limits are not a global serverless quota.
