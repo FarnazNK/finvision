@@ -3,6 +3,7 @@ import styled from 'styled-components';
 import { z } from 'zod';
 import { Card } from '@/components/primitives';
 import { API_BASE_URL } from '@/services/apiConfig';
+import { CompanyLab } from '@/features/quant/CompanyLab';
 import { ValuationLab } from '@/features/quant/ValuationLab';
 import { ScenarioLab } from '@/features/quant/ScenarioLab';
 import { QuantResults, riskResult, optimizationResult, backtestResult, performanceResult } from '@/features/quant/QuantResults';
@@ -120,6 +121,7 @@ export function QuantLabPage() {
       <button disabled={busy} onClick={()=>{void run('performance');}}>Calculate TWR and XIRR</button></Controls>
     </Card>
     <ValuationLab/>
+    <CompanyLab/>
     <ScenarioLab csv={csv} weights={weights} currency={currency}/>
     {busy && <p role="status">Working…</p>}
     {error && <p role="alert">{error}</p>}

@@ -312,3 +312,5 @@ MIT licensed. Built by **Farnaz Nasehi** · [LinkedIn](https://www.linkedin.com/
 The Quant Lab risk calculation also accepts an optional `date,INDEX` benchmark CSV in the same currency and with exactly the same dates as the portfolio. The deterministic risk API reports beta, Jensen alpha, tracking error, information ratio and historical return comparisons; no benchmark prices are inferred.
 
 The candidate Quant Lab also includes manual multi-currency snapshot valuation using the existing Python FX endpoint, with base-per-foreign rates and currency exposure. Prices and rates are user supplied, not verified live quotes.
+
+The candidate Quant Lab includes a local company fundamentals panel: manual FCFF DCF, Gordon terminal value, equity bridge, forecast table, ending-balance profitability and liquidity ratios, and statement reconciliation. Illustrative assumptions only; actual filings and factor models remain outstanding. Manual multi-currency snapshot valuation uses the existing FX endpoint. No extra paid APIs or dependencies.

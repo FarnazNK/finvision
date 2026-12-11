@@ -12,13 +12,13 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [x] Add parser and FX normalization regression tests.
 - [x] Verify frontend typecheck, lint, tests, build, backend tests and AI evaluations in CI (commit b502abd; subsequent changes require revalidation).
 - [ ] Verify provider integration with real observations and public deployment; no simulated fallback.
-- [ ] Add browser end-to-end tests and visual charts.
+- [x] Add browser end-to-end tests and visual charts (synthetic fixtures; not live-provider tests).
 
 ## Remaining roadmap
 - [ ] Stock history provider integration using authorized personal credentials; validate provider terms and adjusted close semantics.
 - [ ] Portfolio creation, persistent transactions, historical ledger valuation and corporate actions.
 - [ ] Full real-data dashboard wiring, benchmark comparison, FX conversion and valuation UI.
-- [ ] Interactive stress scenarios, Monte Carlo, covariance and risk contribution charts, efficient frontier and backtesting charts.
+- [x] Interactive stress scenarios, Monte Carlo, covariance and risk contribution charts, efficient frontier and backtesting charts.
 - [ ] Factor regression, company statements, DCF and ratios.
 - [ ] Browser-based model inference; optional local Ollama and free cloud adapters with verified quotas.
 - [ ] Expand financial AI/MCP tools, preserve privacy masking, citations, numerical verification and read-only scope.
@@ -76,6 +76,14 @@ Checked items indicate source-level implementation in this branch, **not** succe
 ## Sixth increment (CI pending)
 - [x] Manual multi-currency holdings and FX rates CSV, bounded input validation, existing stateless Python valuation endpoint, reconciliation and currency exposure display.
 - [x] Parser regression and synthetic browser contract tests.
-- [ ] Verify CI; historical FX conversion, automatic rates and ledger valuation remain outstanding.
+- [x] Verify CI (62ccee3); historical FX conversion, automatic rates and ledger valuation remain outstanding.
 
 - December 11: c8512d2 had only the successful Vercel comment check; main advanced and PR was conflicted. Synchronized main into the feature branch, retained main's Transactions/Watchlist layout and existing Pages workflow verbatim, combined both sets of browser journeys. No new workflow permission changes relative to main. Full CI required.
+
+- Commit 62ccee3: all 11 executed checks passed, optional review skipped. [CI](https://github.com/FarnazNK/finvision/actions/runs/48894010246), [browser](https://github.com/FarnazNK/finvision/actions/runs/48894010328). GitHub mergeability clean.
+
+## Seventh increment (CI pending)
+- [x] Local FCFF DCF, Gordon terminal value, equity bridge, per-share modeled value, forecast table and terminal-value share.
+- [x] Local statement ratios with balance-sheet reconciliation and explicit undefined denominator handling.
+- [x] Numerical regression and browser tests using synthetic inputs.
+- [ ] Verify CI; factor regression, actual issuer statements, sensitivity analysis remain outstanding.

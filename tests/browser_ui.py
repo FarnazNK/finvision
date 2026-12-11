@@ -104,6 +104,18 @@ with sync_playwright() as playwright:
             expect(valuation).to_be_visible()
             expect(valuation.get_by_role("heading", name="Total value: 270.00 CAD")).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Valuation overflow: {width}"
+            # Company calculations use illustrative inputs only.
+            page.get_by_label("Forecast growth (%)").fill("0")
+            page.get_by_label("Terminal growth (%)").fill("0")
+            page.get_by_role("button", name="Calculate DCF").click()
+            dcf = page.get_by_role("region", name="DCF result")
+            expect(dcf).to_contain_text("Modeled enterprise value: 1,000.00")
+            expect(dcf).to_contain_text("Modeled value per share: 97.00")
+            page.get_by_role("button", name="Calculate statement ratios").click()
+            ratios = page.get_by_role("region", name="Statement ratio result")
+            expect(ratios).to_be_visible()
+            expect(ratios.get_by_role("row", name="Gross margin 50.00%")).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Company lab overflow: {width}"
             # Scenario calculations run entirely on-device, independent of mocked API.
             page.get_by_label("Portfolio weights, percentages in column order", exact=False).fill("40,60")
             page.get_by_label("Asset shock percentages, in CSV column order").fill("-20,0")
