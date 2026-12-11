@@ -11,7 +11,9 @@ import type { AppTheme } from '@/theme/tokens';
  *
  * Example:
  *     // Apply padding on medium screens and above
- *     <div css={media.md({ padding: '16px' })}>Content</div>
+ *     const Panel = styled.div`
+ *       ${media.md`padding: 16px;`}
+ *     `;
  */
 type Breakpoint = keyof AppTheme['breakpoint'];
 
