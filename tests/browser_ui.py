@@ -104,6 +104,13 @@ with sync_playwright() as playwright:
             expect(valuation).to_be_visible()
             expect(valuation.get_by_role("heading", name="Total value: 270.00 CAD")).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Valuation overflow: {width}"
+            factor_csv = "date,MARKET,STYLE\n" + "\n".join(f"{date(2020, 1, 1)+timedelta(days=i)},{(i%7-3)/100},{(i%3-1)/100}" for i in range(1,35))
+            page.get_by_label("Factor return CSV").fill(factor_csv)
+            page.get_by_role("button", name="Fit factor regression").click()
+            factor = page.get_by_role("region", name="Factor regression result")
+            expect(factor).to_contain_text("Observations: 34")
+            expect(factor.get_by_role("rowheader", name="MARKET")).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Factor lab overflow: {width}"
             # Company calculations use illustrative inputs only.
             page.get_by_label("Forecast growth (%)").fill("0")
             page.get_by_label("Terminal growth (%)").fill("0")

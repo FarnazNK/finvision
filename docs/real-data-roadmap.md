@@ -86,4 +86,11 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [x] Local FCFF DCF, Gordon terminal value, equity bridge, per-share modeled value, forecast table and terminal-value share.
 - [x] Local statement ratios with balance-sheet reconciliation and explicit undefined denominator handling.
 - [x] Numerical regression and browser tests using synthetic inputs.
-- [ ] Verify CI; factor regression, actual issuer statements, sensitivity analysis remain outstanding.
+- [x] Verify CI (bafd15c); actual issuer statements and sensitivity analysis remain outstanding.
+
+- Commit bafd15c: all 11 executed checks passed; optional review skipped. [CI](https://github.com/FarnazNK/finvision/actions/runs/48895607074), [browser](https://github.com/FarnazNK/finvision/actions/runs/48895607067).
+
+## Eighth increment (CI pending)
+- [x] Local multiple-factor historical regression, exact return-date alignment, QR fit, collinearity rejection, coefficients and residual diagnostics.
+- [x] Analytical recovery and parser regression tests, synthetic browser journey.
+- [ ] Verify CI; actual factor data sourcing and issuer filings remain outstanding.

@@ -3,6 +3,7 @@ import styled from 'styled-components';
 import { z } from 'zod';
 import { Card } from '@/components/primitives';
 import { API_BASE_URL } from '@/services/apiConfig';
+import { FactorLab } from '@/features/quant/FactorLab';
 import { CompanyLab } from '@/features/quant/CompanyLab';
 import { ValuationLab } from '@/features/quant/ValuationLab';
 import { ScenarioLab } from '@/features/quant/ScenarioLab';
@@ -122,6 +123,7 @@ export function QuantLabPage() {
     </Card>
     <ValuationLab/>
     <CompanyLab/>
+    <FactorLab csv={csv} weights={weights} currency={currency}/>
     <ScenarioLab csv={csv} weights={weights} currency={currency}/>
     {busy && <p role="status">Working…</p>}
     {error && <p role="alert">{error}</p>}

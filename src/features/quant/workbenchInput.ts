@@ -62,3 +62,18 @@ export function parseBenchmarkCsv(text:string,dates:string[]) {
     throw new Error('Benchmark must contain one price column and exactly the same dates as the portfolio.');
   return {symbol:symbols[0],prices:history.prices[symbols[0]]};
 }
+
+/** Signed decimal factor returns, dated at the end of each portfolio return period. */
+export function parseFactorCsv(text:string,dates:string[]){
+  const [header,...data]=rows(text);
+  const names=header.slice(1).map(s=>s.toUpperCase());
+  if(header[0].toLowerCase()!=='date'||names.length<1||names.length>5||
+     names.some(s=>! /^[A-Z][A-Z0-9.-]{0,19}$/.test(s))||new Set(names).size!==names.length||
+     data.length!==dates.length||data.length<29||data.length>2519)
+    throw new Error('Use date and 1–5 distinct factor columns, one row per portfolio return date.');
+  const aligned=datesFor(data,header.length);
+  if(aligned.some((d,i)=>d!==dates[i]))throw new Error('Factor dates must match every portfolio return end date exactly.');
+  const factors=Object.fromEntries(names.map((s,i)=>[s,data.map(row=>number(row[i+1]))]));
+  if(Object.values(factors).some(series=>series.some(v=>Math.abs(v)>5)))throw new Error('Factor returns must be decimal fractions between -5 and 5.');
+  return factors;
+}

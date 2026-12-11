@@ -314,3 +314,5 @@ The Quant Lab risk calculation also accepts an optional `date,INDEX` benchmark C
 The candidate Quant Lab also includes manual multi-currency snapshot valuation using the existing Python FX endpoint, with base-per-foreign rates and currency exposure. Prices and rates are user supplied, not verified live quotes.
 
 The candidate Quant Lab includes a local company fundamentals panel: manual FCFF DCF, Gordon terminal value, equity bridge, forecast table, ending-balance profitability and liquidity ratios, and statement reconciliation. Illustrative assumptions only; actual filings and factor models remain outstanding. Manual multi-currency snapshot valuation uses the existing FX endpoint. No extra paid APIs or dependencies.
+
+The candidate Quant Lab also fits descriptive multi-factor OLS exposures from user-supplied decimal factor returns, aligned exactly with portfolio return dates. It uses centered/scaled QR with collinearity rejection and reports coefficients, fit and residual error. No external provider or model is called; this is not predictive or causal attribution.
