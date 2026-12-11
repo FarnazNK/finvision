@@ -102,3 +102,5 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [x] User-entered FX history and matching CAD-based Bank of Canada USD/EUR observations; missing dates rejected, no simulated fallback.
 - [x] Parser and browser request-contract tests; factor regression disabled for unconverted mixed-currency inputs.
 - [ ] Verify CI and live public provider; real portfolio ledger remains outstanding.
+
+- Commit 8303e89: frontend typecheck and Chromium build failed on TS2550 (`Object.hasOwn` exceeds the existing TypeScript library target). Replaced it with a compatible own-property check; no compiler target, dependency or test weakening. Container job skipped as a downstream consequence. Full revalidation pending.

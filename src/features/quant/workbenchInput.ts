@@ -93,7 +93,7 @@ export function parseHistoricalFx(currencyText:string,rateCsv:string,history:His
   }
   const fx=parsePriceCsv(rateCsv);
   if(fx.dates.length!==history.dates.length||fx.dates.some((d,i)=>d!==history.dates[i])||
-     Object.keys(fx.prices).length!==required.length||required.some(c=>!Object.hasOwn(fx.prices,c)))
+     Object.keys(fx.prices).length!==required.length||required.some(c=>!Object.prototype.hasOwnProperty.call(fx.prices,c)))
     throw new Error('FX CSV must contain exactly the required foreign currency columns and match all price dates.');
   for(const symbol of symbols){
     const c=currencies[symbol];
