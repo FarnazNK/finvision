@@ -34,3 +34,5 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - Second Chromium run still failed at 768px Markets. Follow-up keeps the market cards stacked until 1280px, hides the fixed-width sparkline below 1024px, and extends responsive browser coverage to Quant Lab. Pending verification.
 
 - Commit b502abd passed frontend, backend, factory, container, dependency audit, CodeQL and Kubernetes checks. Chromium passed Markets at 768px, then failed Transactions at that width. Follow-up stacks transaction controls at tablet widths and bounds scroll containers; also hardens Watchlist and Quant Lab grid sizing. Revalidation pending.
+
+- Commit e6b4f86: all 11 executed checks passed, including Chromium across all configured widths and routes; optional AI review skipped. [CI run](https://github.com/FarnazNK/finvision/actions/runs/48844479761), [browser run](https://github.com/FarnazNK/finvision/actions/runs/48844479787). Main subsequently changed Markets layout. Reconciled its container queries with the tested branch's conservative breakpoints; merged main into the feature branch only. New CI required.
