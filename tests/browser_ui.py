@@ -87,6 +87,23 @@ with sync_playwright() as playwright:
                     expect(page.get_by_text("0.800", exact=True)).to_be_visible()
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Quant result overflow: {width}/{button}"
                 page.screenshot(path=str(out / f"quant-{width}-{button.split()[0]}.png"), full_page=True, animations="disabled")
+            def mock_valuation(route):
+                payload = route.request.post_data_json
+                assert payload["fxRates"] == {"CAD": 1, "USD": 1.35}
+                assert payload["portfolio"]["holdings"][0]["quantity"] == 2
+                route.fulfill(json={"baseCurrency": "CAD", "totalValue": 270,
+                    "holdings": [{"symbol": "AAA", "currency": "USD", "localValue": 200,
+                    "rate": 1.35, "baseValue": 270, "weight": 1}],
+                    "currencyExposure": {"USD": {"baseValue": 270, "weight": 1}},
+                    "checks": {"componentsSumToTotal": True, "weightsSumToOne": True, "roundTrip": True}})
+            page.route("**/api/portfolio/valuation", mock_valuation)
+            page.get_by_label("Holdings CSV", exact=False).fill("symbol,currency,quantity,price\nAAA,USD,2,100")
+            page.get_by_label("FX rates CSV", exact=False).fill("currency,rate\nUSD,1.35")
+            page.get_by_role("button", name="Calculate currency valuation").click()
+            valuation = page.get_by_role("region", name="Currency valuation result")
+            expect(valuation).to_be_visible()
+            expect(valuation.get_by_role("heading", name="Total value: 270.00 CAD")).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Valuation overflow: {width}"
             # Scenario calculations run entirely on-device, independent of mocked API.
             page.get_by_label("Portfolio weights, percentages in column order", exact=False).fill("40,60")
             page.get_by_label("Asset shock percentages, in CSV column order").fill("-20,0")

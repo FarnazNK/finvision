@@ -310,3 +310,5 @@ The /quant-lab route accepts aligned user CSV histories and requests published B
 MIT licensed. Built by **Farnaz Nasehi** · [LinkedIn](https://www.linkedin.com/in/farnaz-nasehi/) · [GitHub](https://github.com/FarnazNK)
 
 The Quant Lab risk calculation also accepts an optional `date,INDEX` benchmark CSV in the same currency and with exactly the same dates as the portfolio. The deterministic risk API reports beta, Jensen alpha, tracking error, information ratio and historical return comparisons; no benchmark prices are inferred.
+
+The candidate Quant Lab also includes manual multi-currency snapshot valuation using the existing Python FX endpoint, with base-per-foreign rates and currency exposure. Prices and rates are user supplied, not verified live quotes.

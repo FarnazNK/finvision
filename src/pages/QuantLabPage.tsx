@@ -3,6 +3,7 @@ import styled from 'styled-components';
 import { z } from 'zod';
 import { Card } from '@/components/primitives';
 import { API_BASE_URL } from '@/services/apiConfig';
+import { ValuationLab } from '@/features/quant/ValuationLab';
 import { ScenarioLab } from '@/features/quant/ScenarioLab';
 import { QuantResults, riskResult, optimizationResult, backtestResult, performanceResult } from '@/features/quant/QuantResults';
 import { insightsResponseSchema } from '@/services/schemas';
@@ -118,6 +119,7 @@ export function QuantLabPage() {
       <Controls><label>CSV: date,value,flow<textarea rows={5} disabled={busy} value={flowCsv} placeholder={'date,value,flow\nYYYY-MM-DD,valuation,0'} onChange={e=>{setFlowCsv(e.target.value);setResult(undefined);}}/></label>
       <button disabled={busy} onClick={()=>{void run('performance');}}>Calculate TWR and XIRR</button></Controls>
     </Card>
+    <ValuationLab/>
     <ScenarioLab csv={csv} weights={weights} currency={currency}/>
     {busy && <p role="status">Working…</p>}
     {error && <p role="alert">{error}</p>}

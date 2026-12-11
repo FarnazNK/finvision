@@ -69,4 +69,11 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [x] Optional aligned single-series benchmark CSV for risk calculations, with exact-date and same-currency contract.
 - [x] Render existing Python CAPM beta, Jensen alpha, tracking error, information ratio and historical total returns; no duplicate calculation implementation.
 - [x] Parser regression and synthetic browser API contract tests.
-- [ ] Verify CI; no live benchmark provider or automatic currency conversion.
+- [x] Verify CI (96c0031); no live benchmark provider or automatic currency conversion.
+
+- Commit 96c0031: all 11 executed checks passed after Chromium retry; optional review skipped. [Browser retry](https://github.com/FarnazNK/finvision/actions/runs/48864090375/job/150299510818).
+
+## Sixth increment (CI pending)
+- [x] Manual multi-currency holdings and FX rates CSV, bounded input validation, existing stateless Python valuation endpoint, reconciliation and currency exposure display.
+- [x] Parser regression and synthetic browser contract tests.
+- [ ] Verify CI; historical FX conversion, automatic rates and ledger valuation remain outstanding.
