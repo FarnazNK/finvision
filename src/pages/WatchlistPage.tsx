@@ -145,14 +145,14 @@ const Subtitle = styled.p`
 const AddRow = styled.form`
   display: grid;
   gap: ${({ theme }) => theme.space[3]};
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   align-items: end;
 
-  ${media.md`grid-template-columns: 160px 1fr auto;`}
+  ${media.lg`grid-template-columns: 160px minmax(0, 1fr) auto;`}
 `;
 
-const SymbolField = styled.div``;
-const NameField = styled.div``;
+const SymbolField = styled.div`min-width: 0;`;
+const NameField = styled.div`min-width: 0;`;
 const Submit = styled.div``;
 
 const List = styled.ul`
@@ -163,7 +163,7 @@ const List = styled.ul`
 
 const Row = styled.li`
   display: grid;
-  grid-template-columns: 36px 1fr auto;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
   align-items: center;
   gap: ${({ theme }) => theme.space[3]};
   padding: ${({ theme }) => `${theme.space[3]} ${theme.space[4]}`};

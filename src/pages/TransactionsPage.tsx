@@ -146,6 +146,7 @@ function toneForType(t: Transaction['type']): BadgeTone {
 const Page = styled.div`
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: ${({ theme }) => theme.space[6]};
 `;
 
@@ -182,7 +183,7 @@ const Toolbar = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.space[3]};
-  ${media.md`
+  ${media.xl`
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
@@ -192,14 +193,19 @@ const Toolbar = styled.div`
 const SearchWrap = styled.div`
   flex: 1;
   max-width: 480px;
+  min-width: 0;
 `;
 
 const FilterScroll = styled.div`
   overflow-x: auto;
-  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 1;
 `;
 
 const TableScroll = styled.div`
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
 `;
 

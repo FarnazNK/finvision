@@ -10,7 +10,7 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [x] Connect workbench controls to existing risk, optimization, walk-forward backtest, deterministic risk explanation, TWR/XIRR APIs.
 - [x] Show input snapshot, source/date labels, calculation methodology and raw results.
 - [x] Add parser and FX normalization regression tests.
-- [ ] Verify frontend typecheck, lint, tests, build, backend tests and AI evaluations in CI.
+- [x] Verify frontend typecheck, lint, tests, build, backend tests and AI evaluations in CI (commit b502abd; subsequent changes require revalidation).
 - [ ] Verify provider integration with real observations and public deployment; no simulated fallback.
 - [ ] Add browser end-to-end tests and visual charts.
 
@@ -32,3 +32,5 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - Initial commit: backend (including offline AI evaluations), factory boundary, CodeQL, dependency audit and Kubernetes checks passed. Frontend lint failed on an unnecessary regex escape; Chromium failed on Markets overflow at 768px. Follow-up removes the escape and makes Markets grid tracks and quote text shrink/wrap. Revalidation pending.
 
 - Second Chromium run still failed at 768px Markets. Follow-up keeps the market cards stacked until 1280px, hides the fixed-width sparkline below 1024px, and extends responsive browser coverage to Quant Lab. Pending verification.
+
+- Commit b502abd passed frontend, backend, factory, container, dependency audit, CodeQL and Kubernetes checks. Chromium passed Markets at 768px, then failed Transactions at that width. Follow-up stacks transaction controls at tablet widths and bounds scroll containers; also hardens Watchlist and Quant Lab grid sizing. Revalidation pending.

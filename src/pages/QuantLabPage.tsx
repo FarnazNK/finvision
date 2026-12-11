@@ -126,13 +126,13 @@ export function QuantLabPage() {
     </Card>}
   </Page>;
 }
-const Page=styled.div`display:grid;gap:20px;min-width:0;`;
+const Page=styled.div`display:grid;grid-template-columns:minmax(0,1fr);gap:20px;min-width:0;`;
 const Controls=styled.div`
-  display:grid;gap:12px;min-width:0;
-  label{display:grid;gap:5px;}
+  display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;
+  label{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0;overflow-wrap:anywhere;}
   input,textarea,select,button{font:inherit;color:inherit;background:${({theme})=>theme.color.surfaceAlt};border:1px solid ${({theme})=>theme.color.border};border-radius:8px;padding:8px;min-width:0;max-width:100%;}
   button{cursor:pointer;} button:disabled{opacity:.6;cursor:wait;}
-  pre{overflow:auto;max-height:440px;padding:12px;background:${({theme})=>theme.color.surfaceAlt};font-size:12px;white-space:pre;}
+  pre{min-width:0;max-width:100%;overflow:auto;max-height:440px;padding:12px;background:${({theme})=>theme.color.surfaceAlt};font-size:12px;white-space:pre;}
 `;
 const Grid=styled.div`display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px;`;
 const Buttons=styled.div`display:flex;gap:8px;flex-wrap:wrap;`;
