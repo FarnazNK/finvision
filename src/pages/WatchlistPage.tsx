@@ -148,12 +148,12 @@ const AddRow = styled.form`
   grid-template-columns: minmax(0, 1fr);
   align-items: end;
 
-  ${media.lg`grid-template-columns: 160px minmax(0, 1fr) auto;`}
+  @media (min-width: 1200px) { grid-template-columns: minmax(0, 160px) minmax(0, 1fr) auto; }
 `;
 
 const SymbolField = styled.div`min-width: 0;`;
 const NameField = styled.div`min-width: 0;`;
-const Submit = styled.div``;
+const Submit = styled.div`min-width: 0;`;
 
 const List = styled.ul`
   list-style: none;

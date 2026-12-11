@@ -77,3 +77,5 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [x] Manual multi-currency holdings and FX rates CSV, bounded input validation, existing stateless Python valuation endpoint, reconciliation and currency exposure display.
 - [x] Parser regression and synthetic browser contract tests.
 - [ ] Verify CI; historical FX conversion, automatic rates and ledger valuation remain outstanding.
+
+- December 11: c8512d2 had only the successful Vercel comment check; main advanced and PR was conflicted. Synchronized main into the feature branch, retained main's Transactions/Watchlist layout and existing Pages workflow verbatim, combined both sets of browser journeys. No new workflow permission changes relative to main. Full CI required.
