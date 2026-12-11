@@ -40,7 +40,7 @@ export function Card({
 }
 
 const Root = styled.section`
-  ${glassInteractive}
+  ${glass}
   border-radius: ${({ theme }) => theme.radius.lg};
   display: flex;
   flex-direction: column;
