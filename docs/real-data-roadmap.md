@@ -44,11 +44,19 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [x] Add efficient frontier chart and optimized allocation comparison.
 - [x] Add out-of-sample strategy chart and performance comparison.
 - [x] Render TWR/XIRR metrics and cited deterministic risk answers.
-- [ ] Validate chart rendering with API fixtures and CI.
+- [x] Validate chart rendering with API fixtures and CI (29a9f7f).
 
 - Commit 0041958: all 11 executed checks passed on December 11, 2026; review skipped. [Checks](https://github.com/FarnazNK/finvision/commit/00419585f5ee0afc3579ecdd99689566e0704d18/checks). Browser checks previously covered the empty workbench only, not populated charts.
 
 ## Third increment (CI pending)
 - [x] Show labeled correlation and annualized covariance matrices from the existing deterministic API.
 - [x] Add synthetic API fixture browser journeys for risk, optimization and backtest charts at mobile and desktop widths; assert request shape and no page overflow.
-- [ ] Verify new browser journeys in CI; live provider validation remains outstanding.
+- [x] Verify new browser journeys in CI (29a9f7f); live provider validation remains outstanding.
+
+- Commit 29a9f7f: 11 executed checks passed; optional review skipped. [CI](https://github.com/FarnazNK/finvision/actions/runs/48853398677), [browser](https://github.com/FarnazNK/finvision/actions/runs/48853398663). Mergeability clean.
+
+## Fourth increment (CI pending)
+- [x] Local fixed-weight stress scenario with per-asset shocks and position reconciliation.
+- [x] Seeded terminal-value Monte Carlo GBM with explicit assumptions, quantiles, probability of loss and distribution counts.
+- [x] Numerical regression and input-bound tests for both models.
+- [ ] Verify CI and browser rendering; simulations are hypothetical, not calibrated forecasts.

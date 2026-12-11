@@ -278,7 +278,7 @@ No paid model key is required for deterministic assistant responses. Optional in
 
 ## Quantitative finance lab (candidate integration)
 
-The /quant-lab route accepts aligned user CSV histories and requests published Bank of Canada CAD exchange rates without an API key. It sends user-selected data to the existing stateless quantitative endpoints for risk, constrained optimization, walk-forward backtesting, deterministic risk explanation, and TWR/XIRR from user-entered post-flow valuations. Risk contribution, efficient frontier and out-of-sample strategy charts accompany the raw reports; inputs remain visible; the original overview remains synthetic. No brokerage credentials are collected. Availability and deployment must be verified before describing this as a live public feature.
+The /quant-lab route accepts aligned user CSV histories and requests published Bank of Canada CAD exchange rates without an API key. It sends user-selected data to the existing stateless quantitative endpoints for risk, constrained optimization, walk-forward backtesting, deterministic risk explanation, and TWR/XIRR from user-entered post-flow valuations. Risk contribution, efficient frontier and out-of-sample strategy charts accompany the raw reports; a separate local scenario panel computes fixed-weight asset shocks and seeded hypothetical GBM terminal-value distributions; inputs remain visible; the original overview remains synthetic. No brokerage credentials are collected. Availability and deployment must be verified before describing this as a live public feature.
 
 [Integration checklist](docs/real-data-roadmap.md)
 
