@@ -49,7 +49,7 @@ class FactoryBoundaryTests(unittest.TestCase):
             if role == "architect":
                 return {"plan": "edit", "acceptance": ["change x"]}
             if role in ("developer", "repair developer"):
-                return {"files": [{"path": self.path, "content": "export const x = 2;"}]}
+                return {"files": [{"path": self.path, "edits": [{"old": "x = 1", "new": "x = 2"}]}]}
             return {"approved": False, "findings": ["reject"]}
         result = run_graph({"context": context, "repair_count": 0}, fake, factory.validate)
         self.assertFalse(result["approved"])
@@ -57,6 +57,23 @@ class FactoryBoundaryTests(unittest.TestCase):
         self.assertEqual(calls.count("repair developer"), 1)
         self.assertEqual(calls.count("privacy and security reviewer"), 2)
         self.assertEqual(calls.count("financial correctness and QA reviewer"), 2)
+
+    def test_approved_plan_is_not_regenerated(self):
+        from factory_graph import run_graph
+        calls = []
+        spec = {"plan":"approved", "acceptance":[{"id":"A","description":"x changes","test":"src/utils/format.test.ts"}]}
+        def fake(role, payload, budget):
+            calls.append(role)
+            if role == "architect":
+                self.fail("An approved plan must not be regenerated")
+            if role == "developer":
+                self.assertEqual(payload["plan"], spec)
+                return {"files":[{"path":self.path,"edits":[{"old":"x = 1","new":"x = 2"}]}]}
+            return {"approved":True,"findings":[],"criteria":[{"id":"A","assessment":"pass","rationale":"candidate matches approved intent"}]}
+        result = run_graph({"context":{"sources":{self.path:"export const x = 1;"}},
+                            "approved_plan":spec,"repair_count":0}, fake, factory.validate)
+        self.assertTrue(result["approved"])
+        self.assertNotIn("architect", calls)
 
     def test_valid_bundle(self):
         factory.apply_bundle({"files": [self.item]})
@@ -100,26 +117,26 @@ class FactoryBoundaryTests(unittest.TestCase):
             if role == "architect":
                 return {"plan": "Change fixture", "acceptance": ["x changes"]}
             if role == "developer":
-                return {"files": [{"path": self.path, "content": "export const x = 2;"}]}
+                return {"files": [{"path": self.path, "edits": [{"old": "x = 1", "new": "x = 2"}]}]}
             if role == "test failure repair developer":
                 self.assertIn("frontend tests", payload["failed_checks"])
-                return {"files": [{"path": self.path, "content": "export const x = 3;"}]}
+                return {"files": [{"path": self.path, "edits": [{"old": "x = 1", "new": "x = 3"}]}]}
             return {"approved": True, "findings": []}
         with patch.dict(os.environ, env), patch.object(factory, "request_json", return_value=issue), patch.object(factory, "model_call", side_effect=fake_model):
             with patch.object(factory.sys, "argv", ["factory"]):
-                factory.generate()
+                factory.generate(strict=False)
             original = json.loads(Path("factory-bundle.json").read_text())
             self.assertEqual(original["files"][0]["content"], "export const x = 2;")
             Path("factory-checks.json").write_text(json.dumps({"passed": False, "failed_checks": ["frontend tests"]}))
             with patch.object(factory.sys, "argv", ["factory", "repair"]):
-                factory.generate()
+                factory.generate(strict=False)
             repaired = json.loads(Path("factory-bundle.json").read_text())
             factory.apply_bundle(repaired)
             self.assertEqual((self.root / self.path).read_text(), "export const x = 3;")
 
     def test_fixed_checks_report_failure(self):
-        with patch.object(factory_checks.subprocess, "run", side_effect=[SimpleNamespace(returncode=1)] + [SimpleNamespace(returncode=0)] * (len(factory_checks.CHECKS) - 1)):
-            self.assertEqual(factory_checks.run_checks(), {"passed": False, "failed_checks": ["typecheck"]})
+        with patch.object(factory_checks.subprocess, "run", side_effect=[SimpleNamespace(returncode=1, stdout="", stderr="AssertionError")] + [SimpleNamespace(returncode=0)] * (len(factory_checks.CHECKS) - 1)):
+            self.assertEqual(factory_checks.run_checks(), {"passed": False, "failed_checks": ["typecheck"], "diagnostics": [{"check": "typecheck", "exit_code": 1, "categories": ["assertion"], "codes": []}]})
 
     def test_symlink(self):
         (self.root / "src/utils/alias.ts").symlink_to(self.root / self.path)

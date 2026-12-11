@@ -1,30 +1,33 @@
 # FinVision Agentic Software Factory
 
-## Operating procedure
-1. Open a maintainer-associated GitHub issue containing only public, synthetic information and acceptance criteria.
-2. Run **Factory planning** from a trusted ref and review its proposed plan.
-3. Dispatch **Factory implementation pilot** from the trusted ref with the issue number and JSON array of one to four explicitly approved existing source files, e.g. ["src/utils/format.ts"].
-4. Inspect the run summary, create a PR manually from the validated candidate branch, and inspect the diff. Require normal CI and human review before merging. Never automatically deploy or merge.
+A bounded, human-supervised coding-agent pilot using LangGraph, local Ollama inference, GitHub Actions, disposable Git worktrees and restricted Docker validation.
 
-## Configuration
-The factory uses Qwen2.5-Coder 3B in a loopback-only Ollama container on a standard public-repository GitHub-hosted CPU runner. No model API key, paid provider, GPU runner or laptop is required. The workflow refuses private repositories. Model inference charges are zero; keep artifacts within GitHub's free storage terms. Do not enable Actions permission to create or approve pull requests. The publishing job outputs a manual PR creation link.
+## Setup and reusable modules
+
+See the [reusable hardening components and configuration guide](factory-hardening/README.md). The strict workflow requires genuine hash-locked dependencies, digest-pinned runtime images, three distinct verified model families and protected main. The configuration and live pilot must be verified before operational use.
+
+## Operating procedure
+
+1. Open a maintainer-associated issue with public, synthetic information.
+2. Merge any required trusted acceptance tests first.
+3. Run **Factory planning** from main with the issue and proposed paths.
+4. Review the draft plan, add criterion IDs and trusted test paths, and merge a spec-only approval PR into protected main. See [specification instructions](../factory-specs/README.md).
+5. Dispatch **Factory implementation pilot** with the same issue and exact paths.
+6. Inspect the model review and deterministic check evidence. If validation succeeds, inspect the candidate branch and create a PR manually.
+7. Require normal CI and human review. Never automatically merge or deploy.
 
 ## Execution
-The open-source LangGraph StateGraph SDK manages architect, developer, parallel reviewer nodes and a bounded conditional repair edge. LangSmith tracing is explicitly disabled; no hosted orchestration service is required. GitHub Actions manages independent validation and publishing.
 
-The architect generates a plan, developer proposes complete replacement files, and separate security/privacy and correctness/QA role calls review in parallel. A rejected proposal gets one review-driven repair attempt and a fresh review. A separate runner executes fixed frontend and backend checks, offline assistant evals, build and dependency audit. On failure, a clean runner with its own local Ollama instance receives only the names of failed checks and original proposal, attempts repair, then independently reviews it again. A separate clean validation runner repeats the checks. Only a validated proposal proceeds to the publishing job, which does not execute the proposed code and pushes a candidate branch from the original approved bundle and prints a manual PR creation link. The publishing job does not run a model.
+The architect proposal comes from the committed approved spec, not a newly generated plan. The developer proposes bounded exact text edits against original source files. Security and correctness reviewers use distinct verified model families and must address every approved criterion. Review approval is advisory; actual acceptance tests are required.
 
-## Git worktree isolation
+A separate read-only validation job builds a trusted dependency image, exports only tracked files from a detached candidate worktree and executes candidate code in restricted offline containers. The host performs the dependency audit against the trusted base. Failed checks yield sanitized categories, compiler codes and exit statuses, never raw logs. One CI-driven repair and independent revalidation are allowed. The publishing job verifies the exact candidate and spec evidence, stages only approved files, and does not run candidate code or a model.
 
-Validation and revalidation create a fresh detached worktree at the workflow checkout commit, install dependencies there, apply the approved bundle and run fixed checks. The resulting validation report is copied back for repair or publication. The publishing job creates a separate named candidate-branch worktree, applies the bundle, commits only its approved files and pushes the branch for manual PR creation. Temporary worktrees are removed on normal completion or exceptions. The original checkout remains unchanged. Each worktree has its own working files and index, but shares the Git object store and repository configuration; it is not a security sandbox. The existing read-only validation jobs and separate write-enabled publication job remain in place. No agent receives PR creation or merge authority. Git worktree is built into Git and requires no paid service.
+## Scope
 
-## Monitoring
-GitHub Actions summaries show completed model calls, per-role duration and token counts, and zero model API cost. Reports, candidate bundles and validation results are available as one-day artifacts. Proposal and repair usage are reported separately. This is a run-level monitoring interface, not a standalone web dashboard or billing ledger.
+Existing presentation primitives, charts, utilities and selected backend modules remain eligible. Tests, financial engines, authentication, billing, privacy, dependencies and workflows remain protected from agent edits. Git worktrees provide file isolation, not a security boundary; Docker adds process/resource/network restrictions but is not a perfect sandbox.
 
-## Scope and safety
-The allowlist covers existing TypeScript presentation primitives, charts and utilities and selected Python modules (rag.py, market_data.py, observability.py). Test files, workflows, dependencies, authentication, billing, privacy, guardrails, and financial calculation engines cannot be edited by this pilot. Every replacement is bounded and checked against the original file hash. The runner-local model receives the issue, selected source files and project rules, not production records. Do not submit confidential data. Model outputs are proposals, not authority. Validation runners execute candidate code without the inference container; this is not a hardened sandbox against malicious code. Review model calls use the same model, so their agreement is not independent proof of correctness.
+## Evidence and monitoring
 
-Use trusted refs only. Protect main with required tests and human approval. Do not grant agents production access. Use the existing Claude privacy and quant reviewers for sensitive PRs. No autonomous release or real financial transactions are authorized.
+Run artifacts contain model identities, role usage, durations, candidate bundle, criterion-to-test evidence, validation results and runtime identities. Model API charges are zero for runner-local models; compute and artifact costs depend on the runner and repository plan. Offline tests do not establish live model quality, sandbox resistance or successful branch publication.
 
-## Verification
-CI runs offline tests for allowed and forbidden paths, stale hashes, duplicates, size limits, symlinks, fixed validation commands and a mocked issue-to-proposal-to-repair flow. Offline tests do not establish live model quality, CPU inference performance or live branch publication. Run the live workflow on a harmless synthetic issue before expanding scope.
+Historical pilot #88 remains documented for provenance; its automatic push trigger and hardcoded acceptance branch have been removed.

@@ -221,6 +221,8 @@ flowchart TD
 
 ## Agentic software factory
 
+**Reusable Agentic Software Factory:** [Eight MIT-licensed hardening modules, offline demo and strict integration guide](docs/factory-hardening/README.md). The workflow enforces approved specs, model diversity, scoped edits, restricted validation and candidate-bound acceptance evidence. Runtime configuration, generated dependency locks and live pilot verification are required before use. If these components help your project, [star FinVision](https://github.com/FarnazNK/finvision).
+
 A separate engineering subsystem proposes repository changes from scoped maintainer issues. LangGraph orchestrates architect, developer, security and QA roles using runner-local Qwen2.5-Coder 3B through Ollama.
 
 ```mermaid

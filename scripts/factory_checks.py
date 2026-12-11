@@ -1,9 +1,8 @@
 """Fixed validation commands; never execute commands supplied by an agent."""
 import json
-import os
-import shutil
 import subprocess
 from pathlib import Path
+from factory_diagnostics import summarize
 
 CHECKS = [
     ("typecheck", ["npm", "run", "typecheck"], "."),
@@ -18,25 +17,17 @@ CHECKS = [
 
 def run_checks():
     failed = []
+    diagnostics = []
     for name, command, cwd in CHECKS:
         try:
-            result = subprocess.run(command, cwd=cwd, timeout=180, check=False)
+            result = subprocess.run(command, cwd=cwd, timeout=180, check=False, capture_output=True, text=True, errors="replace")
             if result.returncode:
                 failed.append(name)
-        except (OSError, subprocess.TimeoutExpired):
+                diagnostics.append(summarize(name, (result.stdout or "") + (result.stderr or ""), result.returncode))
+        except (OSError, subprocess.TimeoutExpired) as exc:
             failed.append(name)
-    if os.getenv("ISSUE_NUMBER") == "88":
-        fixture = Path("src/utils/factory-88.test.ts")
-        try:
-            shutil.copyfile("scripts/factory-acceptance-88.ts", fixture)
-            result = subprocess.run(["npm", "test", "--", "--runInBand", "--runTestsByPath", str(fixture)], timeout=180, check=False)
-            if result.returncode:
-                failed.append("issue 88 acceptance")
-        except (OSError, subprocess.TimeoutExpired):
-            failed.append("issue 88 acceptance")
-        finally:
-            fixture.unlink(missing_ok=True)
-    return {"passed": not failed, "failed_checks": failed}
+            diagnostics.append(summarize(name, type(exc).__name__, 1))
+    return {"passed": not failed, "failed_checks": failed, "diagnostics": diagnostics}
 
 
 if __name__ == "__main__":

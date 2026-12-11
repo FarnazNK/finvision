@@ -1,8 +1,5 @@
 name: Factory implementation pilot
 on:
-  push:
-    branches: [main]
-    paths: ['docs/factory-pilots/88.md']
   workflow_dispatch:
     inputs:
       issue_number:
@@ -16,45 +13,54 @@ on:
 permissions:
   contents: read
   issues: read
+env:
+  FACTORY_STRICT: "1"
+  FACTORY_DEVELOPER_MODEL: ${{ vars.FACTORY_DEVELOPER_MODEL }}
+  FACTORY_SECURITY_MODEL: ${{ vars.FACTORY_SECURITY_MODEL }}
+  FACTORY_QA_MODEL: ${{ vars.FACTORY_QA_MODEL }}
+  FACTORY_MODEL_MANIFEST: ${{ vars.FACTORY_MODEL_MANIFEST }}
+  FACTORY_OLLAMA_IMAGE: ${{ vars.FACTORY_OLLAMA_IMAGE }}
+  FACTORY_NODE_IMAGE: ${{ vars.FACTORY_NODE_IMAGE }}
+  FACTORY_PYTHON_IMAGE: ${{ vars.FACTORY_PYTHON_IMAGE }}
 concurrency:
-  group: factory-implementation-${{ inputs.issue_number || 88 }}
+  group: factory-implementation-${{ inputs.issue_number }}
   cancel-in-progress: false
 jobs:
   propose:
-    if: github.event.repository.private == false
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - run: pip install -r scripts/requirements-factory.txt
-      - name: Start free CPU inference
+      - name: Require protected main
         env:
-          OLLAMA_HOST: 127.0.0.1:11434
-          OLLAMA_NO_CLOUD: "1"
-          OLLAMA_NUM_PARALLEL: "1"
+          REF_PROTECTED: ${{ github.ref_protected }}
         run: |
-          docker run -d --name factory-ollama -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 ollama/ollama:0.13.5
-          for i in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:11434/api/tags; then break; fi
-            sleep 2
-          done
-          curl -fsS http://127.0.0.1:11434/api/tags
-          docker exec factory-ollama ollama pull qwen2.5-coder:3b
+          if [ "$REF_PROTECTED" != true ]; then
+            echo "Protect main with required human reviews before using the factory." >&2
+            exit 1
+          fi
+      - name: Require hash-locked factory dependencies
+        run: |
+          python scripts/factory_runtime.py lock
+          python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-factory.lock
+      - name: Start digest-verified local models
+        run: python scripts/factory_runtime.py models
       - name: Generate and independently review candidate
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ inputs.issue_number || 88 }}
-          FACTORY_PATHS: ${{ inputs.paths || '["src/utils/format.ts"]' }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          FACTORY_PATHS: ${{ inputs.paths }}
         run: python3 scripts/factory_orchestrator.py
       - name: Agent execution summary
         if: always()
         run: python3 scripts/factory_summary.py >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: factory-proposal
@@ -66,29 +72,28 @@ jobs:
   validate:
     needs: propose
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
     outputs:
       passed: ${{ steps.checks.outputs.passed }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 20
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - run: pip install -r ai-service/requirements-dev.txt
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: factory-proposal
-      - name: Independent validation
+      - name: Independent restricted-container validation
         id: checks
         env:
-          ISSUE_NUMBER: ${{ inputs.issue_number || 88 }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
         run: |
           if python3 scripts/factory_worktree.py validate; then
             echo "passed=true" >> "$GITHUB_OUTPUT"
@@ -96,7 +101,7 @@ jobs:
             test -f factory-checks.json
             echo "passed=false" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: factory-first-checks
           path: factory-checks.json
@@ -107,42 +112,34 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: factory-proposal
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: factory-first-checks
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - run: pip install -r scripts/requirements-factory.txt
-      - name: Start free CPU inference
-        env:
-          OLLAMA_HOST: 127.0.0.1:11434
-          OLLAMA_NO_CLOUD: "1"
-          OLLAMA_NUM_PARALLEL: "1"
+      - name: Require hash-locked factory dependencies
         run: |
-          docker run -d --name factory-ollama -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 ollama/ollama:0.13.5
-          for i in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:11434/api/tags; then break; fi
-            sleep 2
-          done
-          curl -fsS http://127.0.0.1:11434/api/tags
-          docker exec factory-ollama ollama pull qwen2.5-coder:3b
+          python scripts/factory_runtime.py lock
+          python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-factory.lock
+      - name: Start digest-verified local models
+        run: python scripts/factory_runtime.py models
       - name: Repair once and review again
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ inputs.issue_number || 88 }}
-          FACTORY_PATHS: ${{ inputs.paths || '["src/utils/format.ts"]' }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          FACTORY_PATHS: ${{ inputs.paths }}
         run: python3 scripts/factory_orchestrator.py repair
       - name: Repair usage summary
         if: always()
         run: python3 scripts/factory_summary.py >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: factory-repaired-proposal
@@ -154,27 +151,26 @@ jobs:
   revalidate:
     needs: repair
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 20
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - run: pip install -r ai-service/requirements-dev.txt
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: factory-repaired-proposal
       - run: python3 scripts/factory_worktree.py validate
         env:
-          ISSUE_NUMBER: ${{ inputs.issue_number || 88 }}
-      - uses: actions/upload-artifact@v4
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: factory-final-checks
@@ -188,16 +184,19 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ${{ needs.validate.outputs.passed == 'true' && 'factory-proposal' || 'factory-repaired-proposal' }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.validate.outputs.passed == 'true' && 'factory-first-checks' || 'factory-final-checks' }}
       - name: Publish reviewed candidate for manual PR
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ inputs.issue_number || 88 }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
           BASE_REF: ${{ github.ref_name }}
         run: |
           gh auth setup-git

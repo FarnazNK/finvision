@@ -6,41 +6,46 @@ on:
         description: GitHub issue number (public, synthetic data only)
         required: true
         type: number
+      paths:
+        description: JSON array of 1-4 proposed existing source files
+        required: true
+        type: string
 permissions:
   contents: read
   issues: read
+env:
+  FACTORY_DEVELOPER_MODEL: ${{ vars.FACTORY_DEVELOPER_MODEL }}
+  FACTORY_SECURITY_MODEL: ${{ vars.FACTORY_SECURITY_MODEL }}
+  FACTORY_QA_MODEL: ${{ vars.FACTORY_QA_MODEL }}
+  FACTORY_MODEL_MANIFEST: ${{ vars.FACTORY_MODEL_MANIFEST }}
+  FACTORY_OLLAMA_IMAGE: ${{ vars.FACTORY_OLLAMA_IMAGE }}
 concurrency:
   group: factory-plan-${{ inputs.issue_number }}
   cancel-in-progress: false
 jobs:
   plan:
-    if: github.event.repository.private == false
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Start free CPU inference
-        env:
-          OLLAMA_HOST: 127.0.0.1:11434
-          OLLAMA_NO_CLOUD: "1"
-          OLLAMA_NUM_PARALLEL: "1"
-        run: |
-          docker run -d --name factory-ollama -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 ollama/ollama:0.13.5
-          for i in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:11434/api/tags; then break; fi
-            sleep 2
-          done
-          curl -fsS http://127.0.0.1:11434/api/tags
-          docker exec factory-ollama ollama pull qwen2.5-coder:3b
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Start digest-verified planning model
+        run: python scripts/factory_runtime.py planner
       - name: Generate bounded implementation plan
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
+          FACTORY_PATHS: ${{ inputs.paths }}
         run: python3 scripts/factory_plan.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: factory-plan-${{ inputs.issue_number }}
-          path: factory-plan.md
+          path: |
+            factory-plan.md
+            factory-spec-draft.json
           retention-days: 1
