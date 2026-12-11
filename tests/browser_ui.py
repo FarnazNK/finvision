@@ -47,6 +47,15 @@ with sync_playwright() as playwright:
         expect(fees).to_have_attribute("aria-checked", "true")
         filters.get_by_role("radio", name="All").click()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Transaction filter overflow: {width}"
+        page.goto(base + "/watchlist")
+        page.get_by_role("textbox", name="Symbol", exact=True).fill("ZZTEST")
+        page.get_by_role("textbox", name="Name (optional)").fill("Browser regression test security")
+        page.get_by_role("button", name="Add to watchlist").click()
+        remove = page.get_by_role("button", name="Remove ZZTEST from watchlist")
+        expect(remove).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Watchlist form overflow: {width}"
+        remove.click()
+        expect(remove).to_have_count(0)
         assert not errors, errors
         page.close()
     browser.close()
