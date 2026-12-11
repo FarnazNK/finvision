@@ -30,3 +30,5 @@ Checked items indicate source-level implementation in this branch, **not** succe
 
 ## CI evidence
 - Initial commit: backend (including offline AI evaluations), factory boundary, CodeQL, dependency audit and Kubernetes checks passed. Frontend lint failed on an unnecessary regex escape; Chromium failed on Markets overflow at 768px. Follow-up removes the escape and makes Markets grid tracks and quote text shrink/wrap. Revalidation pending.
+
+- Second Chromium run still failed at 768px Markets. Follow-up keeps the market cards stacked until 1280px, hides the fixed-width sparkline below 1024px, and extends responsive browser coverage to Quant Lab. Pending verification.

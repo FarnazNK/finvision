@@ -156,7 +156,7 @@ function MoverList({ movers, history, tone, empty }: MoverListProps) {
               <Sub>{m.symbol}</Sub>
             </Stack>
             <Spark>
-              <Sparkline ticks={ticks} tone={tone} />
+              <Sparkline ticks={ticks} tone={tone} width={84} />
             </Spark>
             <Right>
               <Price>{formatMoney(m.price)}</Price>
@@ -209,7 +209,7 @@ const Grid = styled.div`
   display: grid;
   gap: ${({ theme }) => theme.space[4]};
   grid-template-columns: minmax(0, 1fr);
-  ${media.md`grid-template-columns: repeat(2, minmax(0, 1fr));`}
+  ${media.xl`grid-template-columns: repeat(2, minmax(0, 1fr));`}
 `;
 
 const List = styled.ul`
@@ -226,7 +226,8 @@ const QuoteRow = styled.li`
 
 const Row = styled.li`
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto auto;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  ${media.lg`grid-template-columns: 36px minmax(0, 1fr) auto auto;`}
   align-items: center;
   gap: ${({ theme }) => theme.space[3]};
   padding: ${({ theme }) => `${theme.space[3]} 0`};
@@ -258,7 +259,7 @@ const Sub = styled.div`
 
 const Spark = styled.div`
   display: none;
-  ${media.sm`display: block;`}
+  ${media.lg`display: block;`}
 `;
 
 const Right = styled.div`
