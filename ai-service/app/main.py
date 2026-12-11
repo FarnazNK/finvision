@@ -19,6 +19,7 @@ from .agentcore_client import AgentCoreUnavailable, invoke_readonly_agent
 from .billing import billing_enabled, build_billing_router, is_pro
 from .graphql_portfolio import build_graphql_router
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from .demo_portfolio import is_demo_portfolio
 from .llm import generate_insight
@@ -184,7 +185,11 @@ def register(
             raise HTTPException(status_code=409, detail="Email is already registered")
         user = UserRecord(email=email, password_hash=hash_password(req.password))
         session.add(user)
-        session.commit()
+        try:
+            session.commit()
+        except IntegrityError as exc:
+            session.rollback()
+            raise HTTPException(status_code=409, detail="Email is already registered") from exc
         session.refresh(user)
         return AuthResponse(accessToken=create_access_token(user.id))
 
@@ -218,7 +223,7 @@ def list_holdings(user: UserRecord = Depends(current_user)) -> list[HoldingRespo
             HoldingResponse(
                 id=record.id,
                 symbol=record.symbol,
-                name=record.name,
+                name=record.name.strip() or record.symbol,
                 assetClass=record.asset_class,
                 quantity=record.quantity,
                 costBasis=record.cost_basis,
@@ -270,6 +275,12 @@ def market_quote(
         data = market_client.quote(symbol)
     except (MarketDataError, ValueError) as exc:
         raise _market_error(exc) from exc
+    try:
+        current, timestamp = float(data.get("c", 0)), float(data.get("t", 0))
+        if not math.isfinite(current) or current <= 0 or not math.isfinite(timestamp) or timestamp <= 0:
+            raise ValueError("Missing quote")
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise HTTPException(status_code=404, detail="No valid quote for this symbol") from exc
     return MarketQuote(
         symbol=symbol.strip().upper(),
         current=data.get("c", 0),

@@ -60,3 +60,9 @@ def test_markets_require_provider_configuration(monkeypatch):
     monkeypatch.setattr(market_client, "api_key", "")
     response = client.get("/api/markets/quote?symbol=AAPL")
     assert response.status_code == 503
+
+
+def test_unknown_quote_is_not_a_real_zero_price(monkeypatch):
+    monkeypatch.setattr(market_client, "quote", lambda symbol: {"c": 0, "t": 0})
+    response = client.get("/api/markets/quote?symbol=UNKNOWN")
+    assert response.status_code == 404

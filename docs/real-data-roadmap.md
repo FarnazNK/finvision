@@ -104,3 +104,18 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [ ] Verify CI and live public provider; real portfolio ledger remains outstanding.
 
 - Commit 8303e89: frontend typecheck and Chromium build failed on TS2550 (`Object.hasOwn` exceeds the existing TypeScript library target). Replaced it with a compatible own-property check; no compiler target, dependency or test weakening. Container job skipped as a downstream consequence. Full revalidation pending.
+
+- Commit 3c4188a: all 11 executed checks passed; optional review skipped. Historical FX parser and browser journeys verified; real provider not yet verified.
+
+## User-reported defect priority (CI pending)
+- [x] Recent activity timestamp display and fail-closed deterministic verification; regression test.
+- [x] Reject blank holding names before insert, tolerate legacy blank names in list response; regression test for new inserts.
+- [x] Duplicate registration integrity error translated to 409; concurrent integration test still needed.
+- [x] Reject zero or missing provider quotes; regression test.
+- [ ] Signed-in portfolio, holding and transaction CRUD, sign-out and expiry; owner-scoped recovery for existing invalid rows.
+- [ ] Browser service key removal and production JWT configuration (maintainer-approved security/configuration changes).
+- [ ] Backtest work limit and distributed throttling; bounded market/IP stores.
+- [ ] Prometheus route, strict input sizes/email/currency/symbol/price validation, password-error redaction.
+- [ ] XIRR multi-sign uniqueness, day return denominator, consistent risk marks, cash optimizer and movers, unified cashflows, transaction totals.
+- [ ] Accessibility, titles, labels and chart axes, no unconfigured quote polling, landing claims, mobile, billing retries and portal.
+- [ ] Verify all fixes on deployed version only with explicit deployment approval.

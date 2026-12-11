@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 AssetClass = Literal["equity", "fixed_income", "cash", "alternative", "crypto"]
 TxnType = Literal["buy", "sell", "dividend", "deposit", "withdrawal", "fee"]
@@ -174,9 +174,17 @@ class HoldingCreate(BaseModel):
     symbol: str = Field(..., min_length=1, max_length=20)
     name: str = Field(..., min_length=1, max_length=200)
     assetClass: AssetClass = "equity"
-    quantity: float = Field(..., gt=0)
-    costBasis: float = Field(..., ge=0)
+    quantity: float = Field(..., gt=0, allow_inf_nan=False)
+    costBasis: float = Field(..., ge=0, allow_inf_nan=False)
     currency: str = Field(default="USD", min_length=3, max_length=3)
+
+
+    @field_validator("name", "symbol", mode="before")
+    @classmethod
+    def _trim_required(cls, value):
+        if isinstance(value, str):
+            return value.strip()
+        return value
 
 
 class HoldingResponse(HoldingCreate):

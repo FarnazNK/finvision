@@ -30,6 +30,7 @@ import os
 import re
 import time
 from typing import Any, Optional
+from datetime import date, datetime
 
 from . import analytics, guardrails, privacy
 from .schemas import Citation, InsightsResponse, PortfolioSnapshot
@@ -142,6 +143,17 @@ def _pct(x: float) -> str:
     return f"{x * 100:.1f}%"
 
 
+def _activity_date(value: str) -> str:
+    """Render only the calendar date, never timestamp digits as financial figures."""
+    try:
+        return date.fromisoformat(value).isoformat()
+    except ValueError:
+        try:
+            return datetime.fromisoformat(value.replace("Z", "+00:00")).date().isoformat()
+        except ValueError:
+            return "Date unavailable"
+
+
 def _describe(tool: str, out: Any, ccy: str) -> str:
     if tool == "get_portfolio_summary":
         word = "gain" if out["unrealized"] >= 0 else "loss"
@@ -168,7 +180,7 @@ def _describe(tool: str, out: Any, ccy: str) -> str:
         if not out:
             return "There are no transactions yet."
         parts = "; ".join(
-            f"{r['date']} {r['type']}{' ' + r['symbol'] if r['symbol'] else ''} "
+            f"{_activity_date(r['date'])} {r['type']}{' ' + r['symbol'] if r['symbol'] else ''} "
             f"{abs(r['amount']):,.2f} {ccy} ({r['status']})" for r in out[:5])
         return f"Most recent activity: {parts}."
     raise ValueError(tool)
@@ -194,7 +206,13 @@ def deterministic_answer(
             f"{r['symbol']} is worth {r['marketValue']:,.2f} {snapshot.baseCurrency}, "
             f"{_pct(r['weight'])} of the portfolio." for r in rows)
     check = guardrails.verify_numbers(body, [(tool, out)], snapshot)
-    assert check.ok, f"deterministic answer must verify: {check.unsupported}"
+    if not check.ok:
+        # Fail closed even with Python -O; never expose unverified figures or log customer data.
+        logger.warning("deterministic answer verification failed for tool %s", tool)
+        return InsightsResponse(
+            answer="The calculation could not be verified. No figures are shown.",
+            citations=[], model="deterministic", guardrail="refused:unverified_numbers",
+        )
     answer = " ".join(p for p in (prefix, body, f"({note})" if note else "") if p)
     return InsightsResponse(
         answer=answer,
