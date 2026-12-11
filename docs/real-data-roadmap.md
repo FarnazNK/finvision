@@ -60,3 +60,5 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [x] Seeded terminal-value Monte Carlo GBM with explicit assumptions, quantiles, probability of loss and distribution counts.
 - [x] Numerical regression and input-bound tests for both models.
 - [ ] Verify CI and browser rendering; simulations are hypothetical, not calibrated forecasts.
+
+- [x] Add browser assertions for actual on-device scenario results at 390px and 1440px; verify weighted shock, zero-volatility simulation, and bounded layout. Added capital limit to prevent overflow. CI pending.

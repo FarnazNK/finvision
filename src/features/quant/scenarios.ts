@@ -1,10 +1,10 @@
 /** Fixed-weight instantaneous shocks. Independent of historical drift. */
 export function stressPortfolio(capital:number,weights:Record<string,number>,shocks:Record<string,number>) {
   const symbols=Object.keys(weights);
-  if(!Number.isFinite(capital)||capital<=0||symbols.length===0||
+  if(!Number.isFinite(capital)||capital<=0||capital>1e12||symbols.length===0||
     symbols.some(s=>!Number.isFinite(weights[s])||weights[s]<0||!Number.isFinite(shocks[s])||shocks[s]<-1||shocks[s]>5)||
     Object.keys(shocks).length!==symbols.length||Math.abs(symbols.reduce((sum,s)=>sum+weights[s],0)-1)>1e-8)
-    throw new Error('Use positive capital, normalized weights and one shock from -100% to +500% per asset.');
+    throw new Error('Use positive capital up to 1 trillion, normalized weights and one shock from -100% to +500% per asset.');
   const positions=symbols.map(symbol=>({symbol,weight:weights[symbol],shock:shocks[symbol],change:capital*weights[symbol]*shocks[symbol]}));
   const change=positions.reduce((sum,p)=>sum+p.change,0);
   return {positions,change,return:change/capital,endingValue:capital+change};

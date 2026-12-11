@@ -75,6 +75,24 @@ with sync_playwright() as playwright:
                     expect(page.get_by_text("12.00%", exact=True)).to_be_visible()
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Quant result overflow: {width}/{button}"
                 page.screenshot(path=str(out / f"quant-{width}-{button.split()[0]}.png"), full_page=True, animations="disabled")
+            # Scenario calculations run entirely on-device, independent of mocked API.
+            page.get_by_label("Portfolio weights, percentages in column order", exact=False).fill("40,60")
+            page.get_by_label("Asset shock percentages, in CSV column order").fill("-20,0")
+            page.get_by_role("button", name="Run stress scenario").click()
+            stress = page.get_by_role("region", name="Stress scenario result")
+            expect(stress).to_be_visible()
+            expect(stress).to_contain_text("-8.00%")
+            expect(stress.get_by_role("cell", name="AAA", exact=True)).to_be_visible()
+            page.get_by_label("Annual drift (%)").fill("0")
+            page.get_by_label("Annual volatility (%)").fill("0")
+            page.get_by_label("Simulations (100–10,000)").fill("100")
+            page.get_by_role("button", name="Run Monte Carlo").click()
+            simulation = page.get_by_role("region", name="Monte Carlo result")
+            expect(simulation).to_be_visible()
+            expect(simulation).to_contain_text("Modeled probability of loss: 0.00%")
+            expect(simulation.get_by_role("table").locator("tbody tr")).to_have_count(20)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Scenario result overflow: {width}"
+            page.screenshot(path=str(out / f"quant-{width}-scenarios.png"), full_page=True, animations="disabled")
         assert not errors, errors
         page.close()
     browser.close()

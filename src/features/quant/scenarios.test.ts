@@ -6,6 +6,7 @@ test('weighted shock reconciles position and portfolio changes',()=>{
 });
 test('stress refuses incomplete or impossible assumptions',()=>{
   expect(()=>stressPortfolio(100,{AAA:1},{})).toThrow();
+  expect(()=>stressPortfolio(1e308,{AAA:1},{AAA:5})).toThrow();
   expect(()=>stressPortfolio(100,{AAA:1},{AAA:-1.1})).toThrow();
   expect(()=>stressPortfolio(100,{AAA:.5},{AAA:0})).toThrow();
 });
