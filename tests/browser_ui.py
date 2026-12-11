@@ -39,6 +39,14 @@ with sync_playwright() as playwright:
             page.goto(base + path)
             expect(page.locator("main h1").first).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Horizontal overflow: {width}/{path}"
+        page.goto(base + "/transactions")
+        filters = page.get_by_role("radiogroup", name="Filter by type")
+        expect(filters).to_be_visible()
+        fees = filters.get_by_role("radio", name="Fees")
+        fees.click()
+        expect(fees).to_have_attribute("aria-checked", "true")
+        filters.get_by_role("radio", name="All").click()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Transaction filter overflow: {width}"
         assert not errors, errors
         page.close()
     browser.close()

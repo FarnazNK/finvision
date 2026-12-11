@@ -182,24 +182,30 @@ const Toolbar = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.space[3]};
-  ${media.md`
+  min-width: 0;
+  @media (min-width: 1440px) {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-  `}
+  }
 `;
 
 const SearchWrap = styled.div`
   flex: 1;
+  min-width: 0;
+  width: 100%;
   max-width: 480px;
 `;
 
 const FilterScroll = styled.div`
   overflow-x: auto;
-  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
 `;
 
 const TableScroll = styled.div`
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
 `;
 
