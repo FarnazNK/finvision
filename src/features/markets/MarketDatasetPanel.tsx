@@ -153,14 +153,20 @@ export function StockExplorer() {
 }
 
 const Panel = styled.div`
-  display: grid; gap: 12px; min-width: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; max-width: 100%;
+  > * { min-width: 0; max-width: 100%; }
   p, label { font-size: 14px; overflow-wrap: anywhere; color: ${({ theme }) => theme.color.textMuted}; }
   label { display: grid; gap: 4px; min-width: 0; }
-  select, button, input { max-width: 100%; }
+  select, button, input { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  input[type='file'] { width: 100%; }
+  select { width: 100%; text-overflow: ellipsis; }
   select, button { padding: 8px; border: 1px solid ${({ theme }) => theme.color.border}; border-radius: 6px; color: ${({ theme }) => theme.color.text}; background: ${({ theme }) => theme.color.surface}; }
   details { overflow-x: auto; min-width: 0; }
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
   th, td { padding: 6px; text-align: left; overflow-wrap: anywhere; border-bottom: 1px solid ${({ theme }) => theme.color.border}; }
   a { text-decoration: underline; }
 `;
-const Controls = styled.div`display: flex; flex-wrap: wrap; gap: 12px; align-items: end;`;
+const Controls = styled.div`display: flex; flex-wrap: wrap; gap: 12px; align-items: end; min-width: 0;
+  > label { flex: 1 1 140px; min-width: 0; max-width: 100%; }
+  > button { flex: 0 1 auto; max-width: 100%; white-space: normal; }
+`;

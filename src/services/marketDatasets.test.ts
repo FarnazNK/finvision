@@ -1,3 +1,6 @@
+// Vite's import.meta.env is unavailable in Jest's CommonJS runtime.
+jest.mock('./apiConfig', () => ({ API_BASE_URL: 'http://api.test' }));
+
 import { datasetSchema, parseClosingPrices } from './marketDatasets';
 
 describe('local historical prices', () => {

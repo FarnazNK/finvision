@@ -116,6 +116,9 @@ function MoverList({ movers, history, tone, empty }: MoverListProps) {
 }
 
 const Page = styled.div`
+  min-width: 0;
+  width: 100%;
+  > * { min-width: 0; max-width: 100%; }
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.space[6]};
