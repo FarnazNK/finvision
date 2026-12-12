@@ -138,3 +138,5 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [x] Redact validation error input/context, including passwords; avoid non-finite JSON serialization failures.
 - [x] Enforce 1 MB streamed body limit on insights and valuation before parsing, including requests without content length.
 - [x] Synthetic regression tests added. CI pending; metrics routing, account flows, global body caps and credential changes still outstanding.
+
+- Commit 3ffc14b: backend CI reported 268 passed, one failed, one skipped. The redaction test used `short-secret`, which is exactly 12 characters and valid under the existing password policy. Corrected the synthetic fixture to a 10-character password; no change to authentication policy. Container checks were skipped downstream. Full revalidation pending.

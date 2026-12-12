@@ -64,9 +64,9 @@ def test_blank_holding_rejected_before_persistence():
 
 def test_invalid_registration_and_password_redaction():
     for route in ("/api/auth/register", "/api/auth/login"):
-        response = client.post(route, json={"email": "synthetic@example.com", "password": "short-secret"})
+        response = client.post(route, json={"email": "synthetic@example.com", "password": "short-pass"})
         assert response.status_code == 422
-        assert "short-secret" not in response.text
+        assert "short-pass" not in response.text
         assert all("input" not in e for e in response.json()["detail"])
     response = client.post("/api/auth/register", json={"email": "notanemail",
                           "password": "correct horse battery staple"})
