@@ -35,3 +35,6 @@ Commit 2884eaa: all ten executed checks passed (optional review skipped); Chromi
 
 ## Market explorer browser regression
 Commit f434d47 passed frontend, backend and security checks but Chromium timed out finding the stock symbol selector by its exact accessible label. Add a stable explicit label association and accessible name, and assert the combobox is visible and changes to MSFT before checking the chart heading. No provider calls or skipped test assertions. New CI pending.
+
+## Security follow-up
+Commit aa8c7e2: frontend and Chromium passed, but aggregate CodeQL reported one new high-severity alert. The connector denied access to the exact annotation, so its root cause is unconfirmed. Harden the chart embed proactively: select from fixed prebuilt documents and fixed external URLs, reject unexpected DOM symbol values, escape script-delimiting characters. Preserve opt-in and iframe sandbox. Do not consider the alert resolved until the new CodeQL check passes or the exact annotation is reviewed.

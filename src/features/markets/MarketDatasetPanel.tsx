@@ -13,7 +13,11 @@ const options = [
   ['V39055', 'Canada 10-year bond yield'], ['SEC_AAPL', 'AAPL annual total assets'],
   ['SEC_MSFT', 'MSFT annual total assets'], ['SEC_NVDA', 'NVDA annual total assets'],
 ];
-const stocks = ['NASDAQ:AAPL', 'NASDAQ:MSFT', 'NASDAQ:NVDA', 'AMEX:SPY', 'AMEX:VTI'];
+const stocks = ['NASDAQ:AAPL', 'NASDAQ:MSFT', 'NASDAQ:NVDA', 'AMEX:SPY', 'AMEX:VTI'] as const;
+type StockSymbol = typeof stocks[number];
+function isStockSymbol(value: string): value is StockSymbol {
+  return stocks.some(stock => stock === value);
+}
 
 function HistoryChart({ rows, unit }: { rows: { date: string; value: number }[]; unit: string }) {
   return <div style={{ width: '100%', minWidth: 0 }}>
@@ -103,18 +107,35 @@ export function MarketDataHealth() {
   </Card>;
 }
 
-function widgetDocument(symbol: string, theme: 'light' | 'dark') {
-  // The symbol is selected only from the fixed list. No user text is interpolated.
+function widgetDocument(symbol: StockSymbol, theme: 'light' | 'dark') {
+  // Build only from fixed catalog entries, never DOM or persisted user text.
   const settings = JSON.stringify({ symbol, interval: 'D', timezone: 'Etc/UTC', theme,
-    style: '1', locale: 'en', allow_symbol_change: true, hide_side_toolbar: false, withdateranges: true, autosize: true });
+    style: '1', locale: 'en', allow_symbol_change: true, hide_side_toolbar: false, withdateranges: true, autosize: true }).replace(/</g, '\\u003c');
   return '<!doctype html><html><body style="margin:0"><div class="tradingview-widget-container" style="height:480px;width:100%">' +
     '<div class="tradingview-widget-container__widget" style="height:calc(100% - 32px);width:100%"></div>' +
     '<div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">Chart by TradingView</a></div>' +
     '<script src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>' + settings + '</script></div></body></html>';
 }
 
+// Prebuild documents from literals. A DOM value can only select an existing
+// document; it cannot contribute text to an HTML script or external URL.
+const chartDocuments = {
+  'NASDAQ:AAPL': {light:widgetDocument('NASDAQ:AAPL','light'),dark:widgetDocument('NASDAQ:AAPL','dark')},
+  'NASDAQ:MSFT': {light:widgetDocument('NASDAQ:MSFT','light'),dark:widgetDocument('NASDAQ:MSFT','dark')},
+  'NASDAQ:NVDA': {light:widgetDocument('NASDAQ:NVDA','light'),dark:widgetDocument('NASDAQ:NVDA','dark')},
+  'AMEX:SPY': {light:widgetDocument('AMEX:SPY','light'),dark:widgetDocument('AMEX:SPY','dark')},
+  'AMEX:VTI': {light:widgetDocument('AMEX:VTI','light'),dark:widgetDocument('AMEX:VTI','dark')},
+} as const;
+const chartLinks: Record<StockSymbol, string> = {
+  'NASDAQ:AAPL':'https://www.tradingview.com/symbols/NASDAQ-AAPL/',
+  'NASDAQ:MSFT':'https://www.tradingview.com/symbols/NASDAQ-MSFT/',
+  'NASDAQ:NVDA':'https://www.tradingview.com/symbols/NASDAQ-NVDA/',
+  'AMEX:SPY':'https://www.tradingview.com/symbols/AMEX-SPY/',
+  'AMEX:VTI':'https://www.tradingview.com/symbols/AMEX-VTI/',
+};
+
 export function StockExplorer() {
-  const [symbol, setSymbol] = useState(stocks[0]);
+  const [symbol, setSymbol] = useState<StockSymbol>(stocks[0]);
   const theme = useTheme();
   const watchlist = useAppStore(selectWatchlist);
   const add = useAppStore(s => s.watchlistItemAdded);
@@ -156,15 +177,15 @@ export function StockExplorer() {
     <Panel>
       <p>TradingView data may be delayed. Loading the external chart shares your connection with TradingView; FinVision does not extract its prices.</p>
       <Controls>
-        <label htmlFor="stock-explorer-symbol">Symbol<select id="stock-explorer-symbol" aria-label="Symbol" value={symbol} onChange={e => setSymbol(e.target.value)}>
+        <label htmlFor="stock-explorer-symbol">Symbol<select id="stock-explorer-symbol" aria-label="Symbol" value={symbol} onChange={e => { const value = e.target.value; if (isStockSymbol(value)) setSymbol(value); }}>
           {stocks.map(s => <option key={s}>{s}</option>)}
         </select></label>
         <button type="button" onClick={() => setEnabled(v => !v)}>{enabled ? 'Unload external chart' : 'Load external chart'}</button>
         <button type="button" disabled={alreadySaved} onClick={()=>add({symbol:ticker,name:ticker})}>{alreadySaved?'Saved to watchlist':'Add to watchlist'}</button>
       </Controls>
-      {enabled && <iframe title="TradingView stock chart" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={widgetDocument(symbol, theme.name)} style={{ width: '100%', height: 510, border: 0 }} />}
+      {enabled && <iframe title="TradingView stock chart" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={chartDocuments[symbol][theme.name === 'dark' ? 'dark' : 'light']} style={{ width: '100%', height: 510, border: 0 }} />}
       {!enabled && <ChartEmpty><strong>{ticker} · Price analysis</strong><p>Load the external chart to view provider data. No live quote or price history is available in this workspace until a source is selected.</p></ChartEmpty>}
-      <p><a href={'https://www.tradingview.com/symbols/' + symbol.replace(':', '-') + '/'} target="_blank" rel="noreferrer">Open chart on TradingView</a> if the embed is blocked.</p>
+      <p><a href={chartLinks[symbol]} target="_blank" rel="noreferrer">Open chart on TradingView</a> if the embed is blocked.</p>
       <h3>Historical closing prices (local CSV)</h3>
       <p>Use a dataset you are authorized to use. Header: date,close. ISO dates, positive prices, max 5,000 unique rows and 512 KiB. No server upload.</p>
       <label>Choose price CSV<input type="file" accept=".csv,text/csv" onChange={e => { void load(e.target.files?.[0]); }} /></label>
