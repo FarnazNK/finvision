@@ -7,7 +7,6 @@ import { Card, TickerBadge } from '@/components/primitives';
 import { Sparkline } from '@/components/charts/Sparkline';
 import { formatMoney, formatPercent } from '@/utils/format';
 import { media } from '@/utils/responsive';
-import { PublicFxPanel } from '@/features/markets/PublicFxPanel';
 import { MarketDatasetPanel, MarketDataHealth, StockExplorer } from '@/features/markets/MarketDatasetPanel';
 
 interface Mover {
@@ -47,11 +46,10 @@ export function MarketsPage() {
         <div>
           <Eyebrow>Markets</Eyebrow>
           <Title>Market Explorer</Title>
-          <Subtitle>Explore published FX rates separately from the simulated portfolio.</Subtitle>
+          <Subtitle>Explore official financial datasets and stock charts separately from the simulated portfolio.</Subtitle>
         </div>
       </PageHeader>
 
-      <PublicFxPanel />
       <MarketDatasetPanel />
       <StockExplorer />
       <MarketDataHealth />

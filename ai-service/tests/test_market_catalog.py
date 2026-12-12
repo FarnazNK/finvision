@@ -42,3 +42,36 @@ def test_sec_preserves_filing_date_and_uses_latest_annual_fact():
     assert rows == [{"date": "2024-09-30", "value": 101, "filed": "2025-11-01", "accession": base["accn"]}]
     with pytest.raises(MarketDataError):
         normalize_assets(raw, "MSFT", date(2025, 12, 2))
+
+
+def test_presentation_keeps_annual_facts_and_provenance():
+    from app.market_catalog import presentation
+    data = {"frequency": "annual", "observations": [{"date": "2024-09-30", "value": 100}],
+            "source": "SEC EDGAR", "fetchedAt": "2025-11-01T00:00:00+00:00"}
+    result = presentation(data, 30, origin="archive_fallback", status="failed")
+    assert result["observations"] == data["observations"]
+    assert result["origin"] == "archive_fallback"
+    assert result["lastStatus"] == "failed"
+
+
+def test_public_dataset_fails_closed_and_preserves_archive(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+    from app.market_catalog import today
+    from datetime import timedelta
+    client = TestClient(main.app)
+    monkeypatch.setattr(main, "_archive_entry", lambda series: None)
+    def fail(series):
+        raise MarketDataError("offline")
+    monkeypatch.setattr(main.catalog_provider, "fetch", fail)
+    assert client.get("/api/markets/dataset?series=UNKNOWN").status_code == 400
+    assert client.get("/api/markets/dataset?series=V39055&days=999").status_code == 400
+    assert client.get("/api/markets/dataset?series=V39055").status_code == 503
+    payload = {"frequency": "daily", "observations": [{"date": (today()-timedelta(days=7)).isoformat(), "value": 3.0}]}
+    monkeypatch.setattr(main, "_archive_entry", lambda series: {
+        "payload": payload, "status": "failed", "last_attempt": "2025-01-01T00:00:00+00:00",
+    })
+    response = client.get("/api/markets/dataset?series=V39055")
+    assert response.status_code == 200
+    assert response.json()["origin"] == "archive_fallback"
+    assert response.json()["freshness"] == "older_than_expected"

@@ -27,7 +27,7 @@ function HistoryChart({ rows, unit }: { rows: { date: string; value: number }[];
 }
 
 export function MarketDatasetPanel() {
-  const [series, setSeries] = useState('V39055');
+  const [series, setSeries] = useState('FXUSDCAD');
   const [days, setDays] = useState(90);
   const [request, setRequest] = useState(0);
   const key = series + ':' + days + ':' + request;
@@ -59,7 +59,7 @@ export function MarketDatasetPanel() {
       {data && <>
         <h3>{data.label}</h3>
         <p>Latest: {data.observations[data.observations.length - 1].value.toLocaleString()} {data.unit} · Observation: {data.asOf} · Age: {data.ageDays} days</p>
-        <p>Origin: {data.origin.replaceAll('_', ' ')} · Retrieved: {new Date(data.fetchedAt).toLocaleString()} · Last archive attempt: {data.lastAttempt || 'Not recorded'}</p>
+        <p>Origin: {data.origin.replace(/_/g, ' ')} · Retrieved: {new Date(data.fetchedAt).toLocaleString()} · Last archive attempt: {data.lastAttempt || 'Not recorded'}</p>
         {(data.freshness === 'older_than_expected' || data.origin === 'archive_fallback') && <p role="alert">Check data freshness: older observation or archived fallback after a provider failure.</p>}
         <HistoryChart rows={data.observations} unit={data.unit} />
         <details><summary>View source observations</summary><table><thead><tr><th>Date</th><th>{data.unit}</th>{data.frequency === 'annual' && <th>Filed / accession</th>}</tr></thead><tbody>
@@ -93,7 +93,7 @@ export function MarketDataHealth() {
         <p>Archive configuration: {data.archiveConfigured ? 'Configured' : 'Not configured'}.</p>
         <p>Not recorded does not mean healthy. Last attempt is a scheduled archive result, not a live probe.</p>
         <details open><summary>Dataset status</summary><table><thead><tr><th>Dataset</th><th>Last status</th><th>Observation</th><th>Rows</th></tr></thead><tbody>
-          {data.series.map(row => <tr key={row.series}><td>{row.label}</td><td>{row.status.replaceAll('_', ' ')}<br />{row.lastAttempt || '—'}</td><td>{row.asOf || '—'}</td><td>{row.count}</td></tr>)}
+          {data.series.map(row => <tr key={row.series}><td>{row.label}</td><td>{row.status.replace(/_/g, ' ')}<br />{row.lastAttempt || '—'}</td><td>{row.asOf || '—'}</td><td>{row.count}</td></tr>)}
         </tbody></table></details>
       </>}
     </Panel>

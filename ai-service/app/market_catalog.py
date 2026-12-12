@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import math
 import os
+import re
 from datetime import date, datetime, timedelta, timezone
 from threading import Lock
 from zoneinfo import ZoneInfo
@@ -11,7 +12,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from .market_data import MarketDataError
-from .public_market_data import PublicFxClient, normalize_fx
+from .public_market_data import PublicFxClient
 
 logger = logging.getLogger("finvision.market_catalog")
 FX = {"FXUSDCAD": "USD/CAD", "FXEURCAD": "EUR/CAD", "FXGBPCAD": "GBP/CAD"}
@@ -99,7 +100,7 @@ def normalize_assets(payload: object, symbol: str, current_day: date) -> list[di
             accession = row["accn"]
             if not end <= filed <= current_day or not isinstance(value, (float, int)) or isinstance(value, bool) or not math.isfinite(value) or value <= 0:
                 raise ValueError("Invalid asset fact")
-            if not isinstance(accession, str) or not __import__("re").fullmatch(r"\d{10}-\d{2}-\d{6}", accession):
+            if not isinstance(accession, str) or not re.fullmatch(r"\d{10}-\d{2}-\d{6}", accession):
                 raise ValueError("Invalid accession")
             fact = {"date": end.isoformat(), "value": value, "filed": filed.isoformat(), "accession": accession}
             previous = chosen.get(end)
