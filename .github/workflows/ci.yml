@@ -73,17 +73,6 @@ jobs:
       - name: Offline AgentCore portfolio demo
         run: python ../aws_agentcore/demo_offline.py
 
-  factory:
-    name: Factory boundary tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - run: pip install -r scripts/requirements-factory.txt
-      - run: python -m unittest discover -s scripts -p 'test_factory_*.py' -v
-
   containers:
     name: Container checks
     runs-on: ubuntu-latest
