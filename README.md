@@ -23,6 +23,7 @@ FinVision is an open-source investment analytics platform for portfolio monitori
 - [Financial AI and governance](#financial-ai-and-governance)
 - [Application experience](#application-experience)
 - [Architecture](#architecture)
+- [AWS verification lab](#aws-verification-lab)
 - [Agentic software factory](#agentic-software-factory)
 - [Validation and evidence](#validation-and-evidence)
 - [Run locally](#run-locally)
@@ -213,11 +214,53 @@ flowchart TD
 | Financial AI | Tool-based analysis, privacy masking, numerical citations and deterministic fallback | Python analytics, optional Anthropic model, local MCP |
 | Data and persistence | Synthetic demo history, submitted financial inputs, saved holdings and optional market quotes | PostgreSQL, Finnhub adapter |
 | Delivery and engineering | Automated tests, security checks, deployment and separately governed software factory | GitHub Actions, GitHub Pages, Vercel, Docker/GHCR, LangGraph, Ollama, Git worktree |
-| Local infrastructure | Container orchestration and monitoring demonstrations | Kubernetes, Prometheus, Grafana; optional AWS AgentCore demonstration |
+| Local infrastructure | Container orchestration and monitoring demonstrations | Kubernetes, Prometheus, Grafana |
+| Offline AWS verification | Synthetic evidence checks, serverless handler and mocked storage SDK contracts | AWS Lambda-compatible Python, S3, DynamoDB, Botocore Stubber; separate optional AgentCore adapter |
 
 **Deployment boundaries:** GitHub Pages hosts the frontend and Vercel hosts the API. The local MCP server and runner-local software factory are separate from the public application. The investment review uses synthetic or submitted inputs; its report is for human review, not trade execution or certified compliance. Optional market data and billing require configuration.
 
 [Engineering details](docs/engineering.md) · [Quantitative methodology](docs/quantitative-finance.md) · [Financial AI](docs/financial-ai.md) · [API reference](https://finvision-api.vercel.app/docs)
+
+## AWS verification lab
+
+FinVision includes a separate **offline-only AWS engineering and evidence-verification module**. It demonstrates AWS programming contracts without provisioning resources or connecting to a cloud account.
+
+| Capability | Implementation |
+| --- | --- |
+| AWS Lambda | Local Python handler with Lambda-compatible event/response contract |
+| Evidence verification | Deterministic comparison of synthetic registry and filing identifiers; conflicting or missing evidence requires human review |
+| Amazon S3 | Content-addressed synthetic reports and conditional object writes, tested with Botocore Stubber |
+| Amazon DynamoDB | Conditional index writes and retry behavior, tested with Botocore Stubber |
+| Observability | Bounded operational logs with outcome, HTTP status and duration; CloudWatch collection is not connected |
+| AWS AgentCore | Existing separately documented read-only invocation adapter; no live runtime verification |
+| Kubernetes | Existing local container orchestration and monitoring demonstration, independent of AWS Lambda |
+
+```mermaid
+flowchart LR
+    E["Synthetic scenario"] --> H["Lambda-compatible local handler"]
+    H --> V["Deterministic evidence checks"]
+    V --> R["Reproducible report"]
+    V --> X["Human review on conflicts or missing evidence"]
+    R -.-> S["S3 SDK contract · stubbed"]
+    S -.-> D["DynamoDB SDK contract · stubbed"]
+    H --> L["Local operational logs"]
+```
+
+Run from the repository root:
+
+```bash
+python -m aws_verification match
+python -m aws_verification conflict
+python -m aws_verification missing
+python -m pip install -r ai-service/requirements-dev.txt
+python -m pytest aws_verification/test_verification.py -q
+```
+
+**Verified evidence:** [10 AWS module tests passed in 0.37 seconds](https://github.com/FarnazNK/finvision/actions/runs/49008817497/job/150742723564) on [commit 1194283](https://github.com/FarnazNK/finvision/commit/119428362448e1007c11068f48658e12c637d40b). All ten reported CI checks completed successfully on that commit. These are local SDK contract tests, not live AWS integration tests.
+
+**Cost boundary:** No AWS account, credentials, cloud provisioning or paid model calls are required for the supported offline path. The module is not deployed, is not a production KYB/KYC service, and accepts synthetic fixtures only. Airflow/PySpark pipelines, LangGraph verification orchestration, repeated model evaluations and optional tracing/UI remain future work. No Terraform infrastructure is necessary for this local lab.
+
+[Module guide and limitations](aws_verification/README.md) · [Existing AgentCore adapter](aws_agentcore/README.md) · [Local Kubernetes](k8s/README.md) · [Local monitoring](k8s/MONITORING.md)
 
 ## Agentic software factory
 
@@ -249,6 +292,7 @@ Disposable Git worktrees isolate candidate validation and branch publication fro
 | 20/20 offline AI evaluations | Deterministic tool grounding and tested refusal cases |
 | 20/20 live local-model evaluations | [Verified Qwen2.5 7B run](https://github.com/FarnazNK/finvision/actions/runs/47593258181): 10/10 grounded cases and 10/10 code-enforced refusals; $0 model API charges |
 | 38 → 0 matching customer figures | Before/after privacy regression fixture; not a universal privacy guarantee |
+| 10 offline AWS verification tests | [Verified backend job](https://github.com/FarnazNK/finvision/actions/runs/49008817497/job/150742723564): handler validation, evidence outcomes, SDK contracts and retry/error behavior |
 | CI, dependency audits and delivery checks | Automated TypeScript/Python validation, CodeQL, audits, build and deployment workflows |
 
 [CI history](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml) · [Security history](https://github.com/FarnazNK/finvision/actions/workflows/security.yml) · [Deployment history](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml) · [Offline evaluation results](ai-service/evals/results-offline.md) · [Quantitative tests](ai-service/tests/test_portfolio_optimizer.py)
@@ -297,13 +341,12 @@ No paid model key is required for deterministic assistant responses. Optional in
 | [Engineering](docs/engineering.md) | Architecture, agent harness, factory controls, billing and evidence |
 | [Factory operating procedure](docs/agentic-factory.md) | Workflow, scope and trust boundaries |
 | [Market data lab](docs/market-data-lab.md) | Local q analytics, free IEX feed and licensing boundaries |
+| [AWS verification lab](aws_verification/README.md) | Offline Lambda handler, evidence validation, S3/DynamoDB contract tests and roadmap |
+| [Local Kubernetes](k8s/README.md) | Local container orchestration |
+| [Local monitoring](k8s/MONITORING.md) | Prometheus and Grafana configuration (end-to-end monitoring not verified) |
 | [Setup](docs/setup.md) | Installation, integrations and test-mode billing |
 | [Limitations](docs/limitations.md) | Detailed constraints, local infrastructure and roadmap |
 | [Security policy](SECURITY.md) | Security reporting |
 
 MIT licensed. Built by **Farnaz Nasehi** · [LinkedIn](https://www.linkedin.com/in/farnaz-nasehi/) · [GitHub](https://github.com/FarnazNK)
 
-
-### Offline AWS verification lab
-
-[Local AWS verification module](aws_verification/README.md): Lambda-compatible synthetic evidence verification, S3/DynamoDB SDK contract tests and structured logging. No AWS account, deployment or paid services required. Existing local Kubernetes and AgentCore demonstrations are retained.

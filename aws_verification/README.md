@@ -32,5 +32,5 @@ The Lambda-compatible handler is callable locally, not deployed. Structured oper
 - [ ] Local public-data ingestion and data-quality pipeline.
 - [ ] LangGraph orchestration and model evaluations.
 - [ ] Optional local tracing, metric dashboards and UI integration.
-- [ ] Independent CI evidence for this commit.
+- [x] Initial module CI verified: [10 tests passed in 0.37 seconds](https://github.com/FarnazNK/finvision/actions/runs/49008817497/job/150742723564) on [1194283](https://github.com/FarnazNK/finvision/commit/119428362448e1007c11068f48658e12c637d40b); all 10 reported checks succeeded. No live AWS execution.
 - AWS deployment: explicitly excluded by user requirement.
