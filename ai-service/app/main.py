@@ -5,11 +5,13 @@ import hmac
 import math
 import os
 import time
-from collections import defaultdict, deque
+from collections import deque
+from threading import BoundedSemaphore, Lock
 
 import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
+from fastapi.exceptions import RequestValidationError
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -19,11 +21,13 @@ from .agentcore_client import AgentCoreUnavailable, invoke_readonly_agent
 from .billing import billing_enabled, build_billing_router, is_pro
 from .graphql_portfolio import build_graphql_router
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from .demo_portfolio import is_demo_portfolio
 from .llm import generate_insight
 from .market_data import FinnhubClient, MarketDataError
 from .observability import RequestMetricsMiddleware, request_metrics
+from .request_limits import BoundedJsonBody
 from .persistence import HoldingRecord, SessionLocal, UserRecord
 from .rag import Document, InMemoryRetriever
 from .fx_valuation import FxRates, rates_from_quotes, to_base_prices, value_portfolio
@@ -53,6 +57,7 @@ from .schemas import (
     MarketSearchResponse,
     AuthResponse,
     HoldingCreate,
+    ValidatedHoldingCreate,
     HoldingResponse,
     LoginRequest,
     RegisterRequest,
@@ -66,9 +71,21 @@ from .schemas import (
 )
 
 app = FastAPI(title="FinVision AI Service", version="1.1.0")
+
+
+@app.exception_handler(RequestValidationError)
+async def safe_validation_error(request: Request, exc: RequestValidationError):
+    # Do not echo input, context, raw JSON, passwords or non-finite numbers.
+    auth = request.url.path.startswith("/api/auth/")
+    errors = [{"loc": list(e["loc"]), "type": e["type"],
+               "msg": "Invalid authentication input" if auth else e["msg"]}
+              for e in exc.errors()[:20]]
+    return JSONResponse(status_code=422, content={"detail": errors})
+
 retriever = InMemoryRetriever()
 market_client = FinnhubClient()
 app.add_middleware(RequestMetricsMiddleware)
+app.add_middleware(BoundedJsonBody)
 
 allowed_origins = [
     origin.strip()
@@ -85,7 +102,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-_requests: dict[str, deque[float]] = defaultdict(deque)
+_requests: dict[str, deque[float]] = {}
+_request_lock = Lock()
+_MAX_RATE_LIMIT_CLIENTS = 4096
+_backtest_slots = BoundedSemaphore(1)
 _DUMMY_PASSWORD_HASH = hash_password("finvision-dummy-password-not-a-real-account")
 
 
@@ -143,14 +163,23 @@ def require_insights_access(authorization: str | None = Header(default=None)) ->
 
 
 def enforce_rate_limit(request: Request) -> None:
-    now = time.monotonic()
-    window = _requests[request.client.host if request.client else "unknown"]
-    while window and now - window[0] >= 60:
-        window.popleft()
-    limit = int(os.getenv("FINVISION_RATE_LIMIT", "30"))
-    if len(window) >= limit:
-        raise HTTPException(status_code=429, detail="Rate limit exceeded")
-    window.append(now)
+    host = request.client.host if request.client else "unknown"
+    with _request_lock:
+        now = time.monotonic()
+        if host not in _requests:
+            if len(_requests) >= _MAX_RATE_LIMIT_CLIENTS:
+                for key in [k for k, events in _requests.items() if not events or now - events[-1] >= 60]:
+                    del _requests[key]
+            if len(_requests) >= _MAX_RATE_LIMIT_CLIENTS:
+                raise HTTPException(status_code=429, detail="Rate limiter capacity reached")
+            _requests[host] = deque()
+        window = _requests[host]
+        while window and now - window[0] >= 60:
+            window.popleft()
+        limit = max(1, min(300, int(os.getenv("FINVISION_RATE_LIMIT", "30"))))
+        if len(window) >= limit:
+            raise HTTPException(status_code=429, detail="Rate limit exceeded")
+        window.append(now)
 
 
 @app.get("/", include_in_schema=False)
@@ -184,7 +213,11 @@ def register(
             raise HTTPException(status_code=409, detail="Email is already registered")
         user = UserRecord(email=email, password_hash=hash_password(req.password))
         session.add(user)
-        session.commit()
+        try:
+            session.commit()
+        except IntegrityError as exc:
+            session.rollback()
+            raise HTTPException(status_code=409, detail="Email is already registered") from exc
         session.refresh(user)
         return AuthResponse(accessToken=create_access_token(user.id))
 
@@ -218,7 +251,7 @@ def list_holdings(user: UserRecord = Depends(current_user)) -> list[HoldingRespo
             HoldingResponse(
                 id=record.id,
                 symbol=record.symbol,
-                name=record.name,
+                name=record.name.strip() or record.symbol,
                 assetClass=record.asset_class,
                 quantity=record.quantity,
                 costBasis=record.cost_basis,
@@ -230,7 +263,7 @@ def list_holdings(user: UserRecord = Depends(current_user)) -> list[HoldingRespo
 
 @app.post("/api/portfolio/holdings", response_model=HoldingResponse, status_code=201)
 def create_holding(
-    req: HoldingCreate,
+    req: ValidatedHoldingCreate,
     user: UserRecord = Depends(current_user),
 ) -> HoldingResponse:
     record = HoldingRecord(
@@ -270,6 +303,12 @@ def market_quote(
         data = market_client.quote(symbol)
     except (MarketDataError, ValueError) as exc:
         raise _market_error(exc) from exc
+    try:
+        current, timestamp = float(data.get("c", 0)), float(data.get("t", 0))
+        if not math.isfinite(current) or current <= 0 or not math.isfinite(timestamp) or timestamp <= 0:
+            raise ValueError("Missing quote")
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise HTTPException(status_code=404, detail="No valid quote for this symbol") from exc
     return MarketQuote(
         symbol=symbol.strip().upper(),
         current=data.get("c", 0),
@@ -308,6 +347,18 @@ def market_history(
         volume=data.get("v", []),
         status=data.get("s", "unknown"),
     )
+
+
+@app.get("/api/markets/public-fx")
+def public_fx(_: None = Depends(enforce_rate_limit)) -> dict:
+    from datetime import date
+    import httpx
+    from .public_fx import fetch_public_fx
+
+    try:
+        return fetch_public_fx(date.today())
+    except (httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        raise HTTPException(status_code=503, detail="Published FX data unavailable") from exc
 
 
 @app.get("/api/markets/search", response_model=MarketSearchResponse)
@@ -428,10 +479,15 @@ def portfolio_optimize(req: OptimizeRequest, _: None = Depends(enforce_rate_limi
 @app.post("/api/analytics/backtest")
 def portfolio_backtest(req: BacktestRequest, _: None = Depends(enforce_rate_limit)) -> dict:
     """Walk-forward out-of-sample strategy backtest and VaR model backtest."""
-    return _quant(lambda: backtest_report(
-        _base_prices(req), req.weights, req.lookback, req.rebalanceEvery, req.costBps,
-        _constraints(req.constraints), req.covarianceMethod, req.riskFreeRate,
-        req.varWindow, req.varConfidence, req.periodsPerYear))
+    if not _backtest_slots.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Backtest capacity busy; try again later")
+    try:
+        return _quant(lambda: backtest_report(
+            _base_prices(req), req.weights, req.lookback, req.rebalanceEvery, req.costBps,
+            _constraints(req.constraints), req.covarianceMethod, req.riskFreeRate,
+            req.varWindow, req.varConfidence, req.periodsPerYear))
+    finally:
+        _backtest_slots.release()
 
 
 @app.post("/api/portfolio/valuation")
@@ -629,7 +685,7 @@ async def agentcore_portfolio_ask(
 app.include_router(build_graphql_router(current_user, enforce_rate_limit), prefix="/api/graphql")
 app.include_router(build_billing_router(current_user, enforce_rate_limit))
 
-@app.get("/metrics", include_in_schema=False)
-def prometheus_metrics() -> Response:
-    """Prometheus exposition; bind cluster service to localhost only."""
+@app.get("/metrics/prometheus", include_in_schema=False)
+def prometheus_metrics(_: None = Depends(authorize)) -> Response:
+    """Prometheus exposition using the existing metrics authorization policy."""
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

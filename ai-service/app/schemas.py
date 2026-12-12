@@ -5,44 +5,71 @@ stable contracts for the document-grounded Research Assistant.
 """
 from __future__ import annotations
 
-from typing import Literal, Optional
+import re
+from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BeforeValidator
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 AssetClass = Literal["equity", "fixed_income", "cash", "alternative", "crypto"]
 TxnType = Literal["buy", "sell", "dividend", "deposit", "withdrawal", "fee"]
 TxnStatus = Literal["settled", "pending", "failed"]
 
 
+# Explicit supported currencies for portfolio inputs. Do not silently treat an
+# unknown three-letter string as a currency. Extend with a reviewed FX contract.
+SUPPORTED_CURRENCIES = frozenset(
+    "USD CAD EUR GBP JPY CHF AUD NZD CNY HKD SGD INR SEK NOK DKK MXN BRL ZAR KRW PLN "
+    "CZK HUF ILS AED SAR TWD THB IDR MYR PHP TRY CLP COP PEN ARS ISK".split()
+)
+
+
+def _currency(value):
+    if not isinstance(value, str) or value.strip().upper() not in SUPPORTED_CURRENCIES:
+        raise ValueError("Unsupported portfolio currency")
+    return value.strip().upper()
+
+
+def _symbol(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Z0-9][A-Z0-9.:-]{0,19}", value.strip().upper(), flags=re.ASCII):
+        raise ValueError("Invalid portfolio symbol")
+    return value.strip().upper()
+
+
+CurrencyCode = Annotated[str, BeforeValidator(_currency)]
+TickerSymbol = Annotated[str, BeforeValidator(_symbol)]
+
+
 class Holding(BaseModel):
-    id: str
-    symbol: str
-    name: str
+    id: str = Field(max_length=100)
+    symbol: TickerSymbol
+    name: str = Field(max_length=200)
     assetClass: AssetClass
-    quantity: float
-    costBasis: float
-    price: float
-    dayChangePct: float
-    currency: str = "USD"
+    quantity: float = Field(ge=0, le=1e12, allow_inf_nan=False)
+    costBasis: float = Field(ge=0, le=1e12, allow_inf_nan=False)
+    price: float = Field(ge=0, le=1e12, allow_inf_nan=False)
+    dayChangePct: float = Field(ge=-1, le=1e6, allow_inf_nan=False)
+    currency: CurrencyCode = "USD"
 
 
 class Transaction(BaseModel):
-    id: str
-    date: str
+    id: str = Field(max_length=100)
+    date: str = Field(max_length=40)
     type: TxnType
-    symbol: Optional[str] = None
-    description: str
-    amount: float
-    currency: str = "USD"
+    symbol: Optional[TickerSymbol] = None
+    description: str = Field(max_length=500)
+    amount: float = Field(ge=-1e18, le=1e18, allow_inf_nan=False)
+    currency: CurrencyCode = "USD"
     status: TxnStatus
 
 
 class PortfolioSnapshot(BaseModel):
     """The context the client sends so answers are grounded in this account."""
 
-    holdings: list[Holding] = Field(default_factory=list)
-    transactions: list[Transaction] = Field(default_factory=list)
-    baseCurrency: str = "USD"
+    holdings: list[Holding] = Field(default_factory=list, max_length=500)
+    transactions: list[Transaction] = Field(default_factory=list, max_length=2000)
+    baseCurrency: CurrencyCode = "USD"
 
 
 class InsightsRequest(BaseModel):
@@ -152,12 +179,26 @@ class MarketSearchResponse(BaseModel):
 
 
 class RegisterRequest(BaseModel):
-    email: str = Field(..., min_length=5, max_length=320)
+    email: str = Field(..., min_length=5, max_length=254)
     password: str = Field(..., min_length=12, max_length=128)
 
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, value):
+        value = value.strip().lower()
+        local, sep, domain = value.rpartition("@")
+        if (not sep or not 1 <= len(local) <= 64
+                or not re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+", local)
+                or local.startswith(".") or local.endswith(".") or ".." in local
+                or not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", domain)):
+            raise ValueError("Enter a valid email address")
+        return value
 
-class LoginRequest(RegisterRequest):
-    pass
+
+class LoginRequest(BaseModel):
+    # Keep existing accounts able to sign in; stricter registration applies to new accounts.
+    email: str = Field(..., min_length=5, max_length=320)
+    password: str = Field(..., min_length=12, max_length=128)
 
 
 class AuthResponse(BaseModel):
@@ -174,13 +215,27 @@ class HoldingCreate(BaseModel):
     symbol: str = Field(..., min_length=1, max_length=20)
     name: str = Field(..., min_length=1, max_length=200)
     assetClass: AssetClass = "equity"
-    quantity: float = Field(..., gt=0)
-    costBasis: float = Field(..., ge=0)
+    quantity: float = Field(..., gt=0, allow_inf_nan=False)
+    costBasis: float = Field(..., ge=0, allow_inf_nan=False)
     currency: str = Field(default="USD", min_length=3, max_length=3)
+
+
+    @field_validator("name", "symbol", mode="before")
+    @classmethod
+    def _trim_required(cls, value):
+        if isinstance(value, str):
+            return value.strip()
+        return value
 
 
 class HoldingResponse(HoldingCreate):
     id: int
+
+
+class ValidatedHoldingCreate(HoldingCreate):
+    """Validate new writes without making old stored symbols/currencies unreadable."""
+    symbol: TickerSymbol
+    currency: CurrencyCode = "USD"
 
 MAX_RISK_SYMBOLS = 20
 MAX_RISK_PERIODS = 2520  # ten years of daily closes
@@ -260,6 +315,17 @@ class BacktestRequest(PriceHistoryRequest):
     costBps: float = Field(default=0.0, ge=0, le=500)
     varWindow: int = Field(default=250, ge=50, le=1260)
     varConfidence: float = Field(default=0.99, ge=0.9, le=0.995)
+
+    @model_validator(mode="after")
+    def _bound_solver_work(self):
+        # Bound the number and dimension of repeated optimization problems.
+        # This is a conservative work budget, not a wall-clock guarantee.
+        n = len(next(iter(self.prices.values())))
+        rebalances = max(0, (n - 2 - self.lookback) // self.rebalanceEvery + 1)
+        assets = len(self.prices)
+        if rebalances > 120 or (assets > 1 and rebalances * assets ** 2 > 12_000):
+            raise ValueError("Backtest exceeds the public computation budget; use fewer assets, a shorter history or less frequent rebalancing.")
+        return self
 
 
 class ValuationRequest(BaseModel):

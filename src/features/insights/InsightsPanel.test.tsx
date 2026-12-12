@@ -6,6 +6,8 @@ import { ProRequiredError, SignInRequiredError } from '@/services/errors';
 import { InsightsPanel } from './InsightsPanel';
 import { useInsightsStore } from './insightsStore';
 
+jest.mock('@/services/apiConfig', () => ({ API_BASE_URL: 'http://localhost:8000' }));
+
 jest.mock('@/services/insightsClient', () => ({
   askInsight: jest.fn(),
 }));
@@ -20,6 +22,7 @@ const mockedCheckout = startCheckout as jest.MockedFunction<typeof startCheckout
 const mockedRedirect = redirectTo as jest.MockedFunction<typeof redirectTo>;
 
 beforeEach(() => {
+  sessionStorage.clear();
   mockedAsk.mockReset();
   mockedCheckout.mockReset();
   mockedRedirect.mockReset();
@@ -27,6 +30,18 @@ beforeEach(() => {
 });
 
 describe('InsightsPanel', () => {
+  it('offers activity only for the demo, not saved accounts without transaction history', () => {
+    const demo = renderWithProviders(<InsightsPanel />);
+    expect(screen.getByRole('button', { name: 'Summarize my recent activity.' })).toBeInTheDocument();
+    demo.unmount();
+    sessionStorage.setItem('finvision-access-token', 'synthetic-token');
+    try {
+      renderWithProviders(<InsightsPanel />);
+      expect(screen.queryByRole('button', { name: 'Summarize my recent activity.' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'How is my portfolio doing overall?' })).toBeInTheDocument();
+    } finally { sessionStorage.clear(); }
+  });
+
   it('shows a cited answer and records the question in history', async () => {
     mockedAsk.mockResolvedValue({
       answer: 'Tech is 48% of the portfolio.',

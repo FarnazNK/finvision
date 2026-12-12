@@ -16,6 +16,7 @@ import { selectHoldings } from '@/features/portfolio/portfolioSlice';
 import { selectTransactions } from '@/features/transactions/transactionsSlice';
 import { redirectTo, startCheckout } from '@/services/billingClient';
 import { ProRequiredError, SignInRequiredError } from '@/services/errors';
+import { getAccessToken } from '@/services/authClient';
 import { askInsight } from '@/services/insightsClient';
 import { CitedAnswer } from './CitedAnswer';
 import { useInsightsStore } from './insightsStore';
@@ -24,8 +25,8 @@ const SUGGESTIONS = [
   'How is my portfolio doing overall?',
   'Am I over-concentrated in any position?',
   'What was my biggest mover today?',
-  'Summarize my recent activity.',
-];
+ ];
+const ACTIVITY = 'Summarize my recent activity.';
 
 function newAttemptKey(): string {
   return globalThis.crypto?.randomUUID?.() ?? `upgrade-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -101,7 +102,9 @@ export function InsightsPanel() {
     }
   }
 
-  const recent = history.filter((q) => !SUGGESTIONS.includes(q));
+  const signedIn = Boolean(getAccessToken());
+  const suggestions = signedIn ? SUGGESTIONS : [...SUGGESTIONS, ACTIVITY];
+  const recent = history.filter((q) => !suggestions.includes(q) && !(signedIn && q === ACTIVITY));
 
   return (
     <Card
@@ -122,7 +125,7 @@ export function InsightsPanel() {
       </Row>
 
       <Chips>
-        {SUGGESTIONS.map((s) => (
+        {suggestions.map((s) => (
           <Chip key={s} disabled={loading} onClick={() => run(s)}>
             {s}
           </Chip>
@@ -195,8 +198,8 @@ const Ask = styled.button`
   padding: 10px 16px;
   border-radius: 8px;
   border: none;
-  background: ${({ theme }) => theme.color.accent};
-  color: #fff;
+  background: ${({ theme }) => theme.color.primary};
+  color: ${({ theme }) => theme.color.primaryText};
   font-weight: 600;
   cursor: pointer;
   &:disabled { opacity: 0.6; cursor: default; }

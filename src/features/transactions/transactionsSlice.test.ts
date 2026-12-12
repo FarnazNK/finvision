@@ -1,6 +1,7 @@
 import { makeStore } from '@/app/store';
 import {
   selectFilteredTransactions,
+  externalCashFlows,
   } from '@/features/transactions/transactionsSlice';
 import type { Transaction } from '@/types/domain';
 
@@ -66,4 +67,16 @@ describe('transactionAdded action', () => {
     expect(store.getState().transactions.items[0]).toEqual(newTx);
     expect(store.getState().transactions.items).toHaveLength(4);
   });
+});
+
+
+test('external cash flows exclude trades, dividends, fees and unsettled transfers', () => {
+  const items: Transaction[] = [...sample,
+    {...sample[0], id:'d', type:'deposit', amount:2500},
+    {...sample[0], id:'w', type:'withdrawal', amount:-1500},
+    {...sample[0], id:'p', type:'deposit', amount:999, status:'pending'},
+    {...sample[0], id:'f', type:'withdrawal', amount:-999, status:'failed'},
+  ];
+  expect(externalCashFlows(items,'USD')).toEqual({deposits:2500,withdrawals:1500});
+  expect(externalCashFlows([...items,{...items[3],currency:'CAD'}],'USD')).toBeNull();
 });

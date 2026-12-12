@@ -72,13 +72,13 @@ const sizeStyles = {
 
 const variantStyles = {
   primary: css`
-    background: linear-gradient(135deg, ${({ theme }) => theme.color.primary}, ${({ theme }) => theme.color.accent});
-    color: #fff;
+    background: ${({ theme }) => theme.color.primary};
+    color: ${({ theme }) => theme.color.primaryText};
     border-color: transparent;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25),
       0 10px 24px -10px color-mix(in srgb, ${({ theme }) => theme.color.primary} 80%, transparent);
     &:hover:not(:disabled) {
-      filter: brightness(1.08);
+      background: ${({ theme }) => theme.color.primaryHover};
     }
   `,
   secondary: css`

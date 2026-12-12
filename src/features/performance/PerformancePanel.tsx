@@ -74,6 +74,6 @@ const Metrics = styled.dl`
   dd { margin: 4px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 `;
 const Button = styled.button`
-  justify-self: start; padding: 10px 16px; background: ${({ theme }) => theme.color.accent}; color: white; border: 0; border-radius: 8px; cursor: pointer;
+  justify-self: start; padding: 10px 16px; background: ${({ theme }) => theme.color.primary}; color: ${({ theme }) => theme.color.primaryText}; border: 0; border-radius: 8px; cursor: pointer;
   &:disabled { opacity: .6; cursor: wait; }
 `;

@@ -276,6 +276,12 @@ Frontend: `http://localhost:3000` · API: `http://localhost:8000/docs`
 
 No paid model key is required for deterministic assistant responses. Optional integrations require configuration. See the [setup guide](docs/setup.md) for environment variables, MCP clients, Docker and Stripe test-mode instructions.
 
+## Quantitative finance lab (candidate integration)
+
+The /quant-lab route accepts aligned user CSV histories and requests published Bank of Canada CAD exchange rates without an API key. It sends user-selected data to the existing stateless quantitative endpoints for risk, constrained optimization, walk-forward backtesting, deterministic risk explanation, and TWR/XIRR from user-entered post-flow valuations. Risk contribution, efficient frontier and out-of-sample strategy charts accompany the raw reports; a separate local scenario panel computes fixed-weight asset shocks and seeded hypothetical GBM terminal-value distributions; inputs remain visible; the original overview remains synthetic. No brokerage credentials are collected. Availability and deployment must be verified before describing this as a live public feature.
+
+[Integration checklist](docs/real-data-roadmap.md)
+
 ## Limitations and next priorities
 
 - **Financial correctness:** The legacy dashboard does not normalize mixed-currency holdings; the assistant rejects mixed-currency inputs rather than summing nominal amounts. Use the currency-aware API for valuation. Historical FX cost basis is not established. Cash-flow-aware returns are available through the performance API, not reconstructed from the account ledger.
@@ -302,3 +308,13 @@ No paid model key is required for deterministic assistant responses. Optional in
 | [Security policy](SECURITY.md) | Security reporting |
 
 MIT licensed. Built by **Farnaz Nasehi** · [LinkedIn](https://www.linkedin.com/in/farnaz-nasehi/) · [GitHub](https://github.com/FarnazNK)
+
+The Quant Lab risk calculation also accepts an optional `date,INDEX` benchmark CSV in the same currency and with exactly the same dates as the portfolio. The deterministic risk API reports beta, Jensen alpha, tracking error, information ratio and historical return comparisons; no benchmark prices are inferred.
+
+The candidate Quant Lab also includes manual multi-currency snapshot valuation using the existing Python FX endpoint, with base-per-foreign rates and currency exposure. Prices and rates are user supplied, not verified live quotes.
+
+The candidate Quant Lab includes a local company fundamentals panel: manual FCFF DCF, Gordon terminal value, equity bridge, forecast table, ending-balance profitability and liquidity ratios, and statement reconciliation. Illustrative assumptions only; actual filings and factor models remain outstanding. Manual multi-currency snapshot valuation uses the existing FX endpoint. No extra paid APIs or dependencies.
+
+The candidate Quant Lab also fits descriptive multi-factor OLS exposures from user-supplied decimal factor returns, aligned exactly with portfolio return dates. It uses centered/scaled QR with collinearity rejection and reports coefficients, fit and residual error. No external provider or model is called; this is not predictive or causal attribution.
+
+Mixed-currency historical risk, optimization and backtesting accept one currency per asset and exact-date FX history (base units per foreign unit), using the existing Python conversion engine. CAD-base USD/EUR rates can be imported for dates covered by the bounded Bank of Canada adapter. No missing-rate interpolation; benchmarks must already be in the base currency. Local factor regression requires already converted prices.

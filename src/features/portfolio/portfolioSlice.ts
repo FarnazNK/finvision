@@ -102,7 +102,10 @@ export const selectDayChange = createSelector([selectHoldings], (holdings) =>
 
 export const selectDayChangePct = createSelector(
   [selectDayChange, selectTotalValue],
-  (dayChange, total) => (total > 0 ? dayChange / total : 0),
+  (dayChange, total) => {
+    const previous = total - dayChange;
+    return previous > 0 ? dayChange / previous : 0;
+  },
 );
 
 /** Allocation by asset class — feeds the donut/treemap. */

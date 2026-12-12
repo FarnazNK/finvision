@@ -114,3 +114,40 @@ def test_risk_insight_citations_match_calculations():
             field = citation["path"].split(".")[-1]
             assert citation["value"] == pytest.approx(expected[field])
             assert citation["text"] in result["answer"]
+
+
+def test_public_backtest_work_budget_rejects_large_request_before_solver(monkeypatch):
+    def must_not_run(*args, **kwargs):
+        pytest.fail("solver ran despite excessive work")
+    monkeypatch.setattr(main, "backtest_report", must_not_run)
+    body = {"prices": {f"S{i}": [100.0] * 2520 for i in range(20)},
+            "lookback": 20, "rebalanceEvery": 10}
+    r = client.post("/api/analytics/backtest", json=body)
+    assert r.status_code == 422
+    assert "computation budget" in r.text
+
+
+def test_public_backtest_concurrency_rejected_when_busy():
+    assert main._backtest_slots.acquire(blocking=False)
+    try:
+        r = client.post("/api/analytics/backtest",
+                        json={"prices": prices(400), "lookback": 126})
+        assert r.status_code == 429
+    finally:
+        main._backtest_slots.release()
+
+
+def test_rate_limit_table_is_bounded_and_expired_clients_reclaimed(monkeypatch):
+    from collections import deque
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    monkeypatch.setattr(main, "_MAX_RATE_LIMIT_CLIENTS", 2)
+    monkeypatch.setattr(main.time, "monotonic", lambda: 100.0)
+    main._requests.update({"a": deque([99.0]), "b": deque([99.0])})
+    request = SimpleNamespace(client=SimpleNamespace(host="c"))
+    with pytest.raises(HTTPException) as exc:
+        main.enforce_rate_limit(request)
+    assert exc.value.status_code == 429 and len(main._requests) == 2
+    monkeypatch.setattr(main.time, "monotonic", lambda: 160.0)
+    main.enforce_rate_limit(request)
+    assert list(main._requests) == ["c"]

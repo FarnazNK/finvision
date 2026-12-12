@@ -53,10 +53,14 @@ def concentration(snapshot: PortfolioSnapshot, top_n: int = 5) -> list[dict]:
 
 
 def top_movers(snapshot: PortfolioSnapshot, n: int = 3) -> dict:
-    ranked = sorted(snapshot.holdings, key=lambda h: h.dayChangePct)
-    fmt = lambda h: {"symbol": h.symbol, "dayChangePct": round(h.dayChangePct, 4)}
-    return {"losers": [fmt(h) for h in ranked[:n]],
-            "gainers": [fmt(h) for h in ranked[::-1][:n]]}
+    """Rank strictly positive and negative displayed moves separately."""
+    rows = [{"symbol": h.symbol, "dayChangePct": round(h.dayChangePct, 4)}
+            for h in snapshot.holdings]
+    gainers = sorted((r for r in rows if r["dayChangePct"] > 0),
+                     key=lambda r: (-r["dayChangePct"], r["symbol"]))
+    losers = sorted((r for r in rows if r["dayChangePct"] < 0),
+                    key=lambda r: (r["dayChangePct"], r["symbol"]))
+    return {"losers": losers[:max(0, n)], "gainers": gainers[:max(0, n)]}
 
 
 def recent_activity(snapshot: PortfolioSnapshot, limit: int = 10) -> list[dict]:

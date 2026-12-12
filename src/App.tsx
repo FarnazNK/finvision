@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { OverviewPage } from '@/pages/OverviewPage';
@@ -8,6 +9,7 @@ import { WatchlistPage } from '@/pages/WatchlistPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { AuthPage } from '@/pages/AuthPage';
 import { LandingPage } from '@/pages/LandingPage';
+import { QuantLabPage } from '@/pages/QuantLabPage';
 import { useMarketFeed } from '@/hooks/useMarketFeed';
 
 export function App() {
@@ -17,6 +19,10 @@ export function App() {
   // The marketing page is the front door; the dashboard lives at /app.
   const pathname = location.pathname.replace(/\/+$/, '') || '/';
   const isPublicRoute = pathname === '/' || pathname === '/welcome' || pathname === '/auth';
+  useEffect(() => {
+    const titles: Record<string, string> = {'/':'Portfolio analytics','/welcome':'Portfolio analytics','/app':'Overview','/holdings':'Holdings','/markets':'Markets','/quant-lab':'Quant Lab','/transactions':'Transactions','/watchlist':'Watchlist','/auth':'Account'};
+    document.title = `${titles[pathname] ?? 'Page not found'} | FinVision`;
+  }, [pathname]);
 
   const routes = (
       <Routes>
@@ -25,6 +31,7 @@ export function App() {
         <Route path="/app" element={<OverviewPage />} />
         <Route path="/holdings" element={<HoldingsPage />} />
         <Route path="/markets" element={<MarketsPage />} />
+        <Route path="/quant-lab" element={<QuantLabPage />} />
         <Route path="/transactions" element={<TransactionsPage />} />
         <Route path="/watchlist" element={<WatchlistPage />} />
         <Route path="/auth" element={<AuthPage />} />

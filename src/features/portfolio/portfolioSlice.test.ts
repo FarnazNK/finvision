@@ -2,6 +2,7 @@ import { makeStore } from '@/app/store';
 import {
   selectAllocationByAssetClass,
   selectDayChange,
+  selectDayChangePct,
   selectHoldingsCount,
   selectTotalCostBasis,
   selectTotalGain,
@@ -147,4 +148,14 @@ describe('portfolioReset action', () => {
     expect(state.holdings.length).toBeGreaterThan(0);
     expect(state.error).toBeNull();
   });
+});
+
+
+test('daily portfolio return uses previous value rather than current value', () => {
+  const store = makeStore({
+    portfolio: { holdings: [{...baseHoldings[0], quantity:1, price:110, dayChangePct:.1}],
+      curve:[],lastUpdated:null,loading:false,error:null },
+  });
+  expect(selectDayChange(store.getState())).toBeCloseTo(10);
+  expect(selectDayChangePct(store.getState())).toBeCloseTo(.1);
 });

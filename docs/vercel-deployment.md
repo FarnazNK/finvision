@@ -20,10 +20,7 @@ database; do not replace it with ephemeral SQLite. Database credentials belong
 in Vercel environment variables, never in GitHub source or the browser bundle.
 
 ## Connect the frontend
-Set GitHub repository variable `VITE_AI_SERVICE_URL` to the deployed API origin
-(no path), then rerun the `Deploy public demo` workflow. The Pages build now uses
-this variable. GitHub Pages requires this variable for backend features. Without it, production
-uses same-origin requests rather than calling Render.
+The Pages workflow currently uses the explicit FinVision API origin. For other frontend builds set `VITE_AI_SERVICE_URL` to the verified API origin (no path). Never place a service credential in a Vite variable or frontend bundle.
 
 ## Verify and update the resume
 - `GET /health`: must return 200 and JSON.
@@ -33,9 +30,4 @@ uses same-origin requests rather than calling Render.
 Do not guess a vercel.app hostname before deployment.
 
 The research document store and rate limiter are process-local and do not persist
-across function instances. This is a limited portfolio demo, not the clinic service.
-Keep Render running until the replacement is verified, then remove the old service
-through its normal account controls to stop any existing hosting charges.
-
-For the live-api-smoke workflow, also set GROUNDED_API_URL and SECURESHOP_API_URL
-to their verified new origins. The workflow fails clearly until all are set.
+across function instances. This is a limited portfolio demo. Verify the FinVision replacement before retiring an existing service. If a service key was ever exposed in a browser build, treat it as compromised and have the maintainer rotate it server-side; removing the build input does not revoke old keys.

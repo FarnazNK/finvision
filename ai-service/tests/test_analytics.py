@@ -29,3 +29,21 @@ def test_allocation_sums_to_one():
 def test_concentration_sorted():
     rows = concentration(SNAP)
     assert rows[0]["weight"] >= rows[-1]["weight"]
+
+
+def test_movers_signs_ties_and_empty_sides():
+    from app.analytics import top_movers
+    rows = [SNAP.holdings[0].model_copy(update={"symbol": symbol, "dayChangePct": change})
+            for symbol, change in [("ZZZ", .02), ("AAA", .02), ("BBB", -.01),
+                                   ("CCC", 0), ("DDD", .000001)]]
+    snap = PortfolioSnapshot(holdings=rows)
+    assert top_movers(snap) == {
+        "gainers": [{"symbol": "AAA", "dayChangePct": .02},
+                    {"symbol": "ZZZ", "dayChangePct": .02}],
+        "losers": [{"symbol": "BBB", "dayChangePct": -.01}],
+    }
+    assert top_movers(PortfolioSnapshot(holdings=rows[:2]))["losers"] == []
+    assert top_movers(PortfolioSnapshot(holdings=rows[2:]))["gainers"] == []
+    assert top_movers(snap, n=0) == {"gainers": [], "losers": []}
+    assert top_movers(snap, n=1)["gainers"][0]["symbol"] == "AAA"
+    assert top_movers(PortfolioSnapshot(holdings=list(reversed(rows)))) == top_movers(snap)
