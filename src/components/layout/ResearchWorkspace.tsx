@@ -36,9 +36,9 @@ export const Form = styled.div`
   display: grid; gap: 14px;
   label { display: grid; gap: 5px; color: ${({ theme }) => theme.color.textMuted}; font-size: 12px; }
 `;
-export const TableScroll = styled.div`
+export const TableScroll = styled.div<{ $minWidth?: number }>`
   overflow-x: auto; max-width: 100%; min-width: 0;
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table { width: 100%; min-width: ${({$minWidth}) => $minWidth ? $minWidth + 'px' : '0'}; border-collapse: collapse; font-size: 13px; }
   th, td { text-align: left; padding: 12px 8px; border-bottom: 1px solid ${({ theme }) => theme.color.border}; }
   th { color: ${({ theme }) => theme.color.textMuted}; text-transform: uppercase; font-size: 10px; font-weight: 600; }
 `;

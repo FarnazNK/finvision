@@ -53,10 +53,16 @@ with sync_playwright() as playwright:
         expect(page.get_by_text("Responded", exact=True)).to_be_visible()
         expect(page.get_by_text("failed", exact=True)).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Health overflow: {width}"
+        page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=str(out / f"system-health-{width}.png"), full_page=True, animations="disabled")
         page.goto(base + "/markets")
         expect(page.get_by_role("heading", name="Market Explorer", exact=True)).to_be_visible()
         expect(page.get_by_role("heading", name="Stock and ETF explorer")).to_be_visible()
+        expect(page.get_by_role("list", name="Saved instruments")).to_be_visible()
+        page.get_by_label("Symbol", exact=True).select_option("NASDAQ:MSFT")
+        expect(page.get_by_text("MSFT · Price analysis", exact=True)).to_be_visible()
+        assert page.locator("iframe[title='TradingView stock chart']").count() == 0
+        page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=str(out / f"market-explorer-{width}.png"), full_page=True, animations="disabled")
         page.goto(base + "/research")
         expect(page.get_by_role("heading", name="Portfolio research")).to_be_visible()
@@ -80,6 +86,8 @@ with sync_playwright() as playwright:
         expect(page.get_by_label("VXUS weight (%)")).to_have_value("0")
         page.get_by_role("button", name="Remove VXUS").click()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Portfolio editor overflow: {width}"
+        page.get_by_role("button", name="Reset sample").click()
+        page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=str(out / f"portfolio-lab-{width}.png"), full_page=True, animations="disabled")
         page.goto(base + "/transactions")
         filters = page.get_by_role("radiogroup", name="Filter by type")
