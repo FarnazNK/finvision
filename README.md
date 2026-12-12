@@ -1,13 +1,13 @@
 # FinVision
 
-**Quantitative finance · Investment analytics · Governed financial AI · Agentic software engineering**
+**Quantitative finance · Investment analytics · Governed financial AI**
 
 [![CI](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml)
 [![Security](https://github.com/FarnazNK/finvision/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/security.yml)
 [![Deploy](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml)
 [![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-FinVision is an open-source, full-stack investment analytics and financial AI platform. It combines numerical risk models, constrained optimization, statistical backtesting, market-data adapters and cash-flow-aware performance measurement with tool-calling LLMs, privacy controls and deterministic verification. A separate LangGraph/Ollama software factory orchestrates architecture, implementation, security review and QA with independent validation.
+FinVision is an open-source, full-stack investment analytics and financial AI platform. It combines numerical risk models, constrained optimization, statistical backtesting, market-data adapters and cash-flow-aware performance measurement with tool-calling LLMs, privacy controls and deterministic verification.
 
 **[Live demo](https://farnaznk.github.io/finvision/) · [Open dashboard](https://farnaznk.github.io/finvision/app) · [Explore API](https://finvision-api.vercel.app/docs)**
 
@@ -20,7 +20,6 @@ FinVision is an open-source, full-stack investment analytics and financial AI pl
 | Quantitative research | [Risk engine](ai-service/app/risk_engine.py), [constrained optimization](ai-service/app/portfolio_optimizer.py), [statistical backtesting](ai-service/app/risk_backtesting.py), [FX valuation](ai-service/app/fx_valuation.py), [investment review and TWR/XIRR](ai-service/app/investment_process.py) |
 | Market data | [Official data catalog](ai-service/app/market_catalog.py), [public archive](ai-service/app/market_archive.py), [Finnhub quotes, candles and search](ai-service/app/market_data.py), [Alpaca IEX historical trades](market_lab/alpaca.py), [KDB-X/PyKX q analytics](market_lab/kx_engine.py), [reproducible price simulation](src/services/priceModel.ts) |
 | Financial AI | [Anthropic tool calling](ai-service/app/llm.py), [placeholder-based privacy masking](ai-service/app/privacy.py), [numerical verification and refusal](ai-service/app/guardrails.py), [MCP tools](ai-service/app/mcp_server.py), [read-only AWS Bedrock AgentCore adapter](ai-service/app/agentcore_client.py), [research retrieval](ai-service/app/rag.py) |
-| Agentic software engineering | [LangGraph multi-agent orchestration](scripts/factory_graph.py), [local Qwen/Ollama inference](scripts/factory_model.py), [isolated Git worktrees](scripts/factory_worktree.py), [opt-in Claude Code PR review](.github/workflows/ai-review.yml) |
 | Application and security | [React/TypeScript/Zustand state](src/app/store.ts), [FastAPI REST](ai-service/app/main.py), [authenticated read-only GraphQL](ai-service/app/graphql_portfolio.py), [SQLAlchemy persistence](ai-service/app/persistence.py), [Stripe subscriptions](ai-service/app/billing.py) |
 | Infrastructure and validation | [CI](.github/workflows/ci.yml), [browser journeys](.github/workflows/ui-browser.yml), [security](.github/workflows/security.yml), [Docker publishing](.github/workflows/docker-publish.yml), [Kubernetes](k8s/README.md), [Prometheus/Grafana](k8s/MONITORING.md) |
 
@@ -34,7 +33,6 @@ FinVision separates published official financial datasets from the simulated inv
 - [Financial AI and governance](#financial-ai-and-governance)
 - [Application experience](#application-experience)
 - [Architecture](#architecture)
-- [Agentic software factory](#agentic-software-factory)
 - [Validation and evidence](#validation-and-evidence)
 - [Run locally](#run-locally)
 - [Limitations and next priorities](#limitations-and-next-priorities)
@@ -260,37 +258,16 @@ flowchart TD
 | Quantitative engine | Portfolio risk, covariance estimation, constrained optimization, backtesting and FX valuation | NumPy, SciPy |
 | Financial AI | Tool-based analysis, privacy masking, numerical citations and deterministic fallback; separate gated read-only agent | Python analytics, optional Anthropic model, local MCP, AWS Bedrock AgentCore |
 | Data and persistence | Official public datasets, separate simulated portfolio history, submitted inputs and holdings | PostgreSQL, Bank of Canada Valet, SEC EDGAR, Finnhub adapter |
-| Delivery and engineering | Automated tests, security checks, deployment and separately governed software factory | GitHub Actions, GitHub Pages, Vercel, Docker/GHCR, LangGraph, Ollama, Git worktree |
+| Delivery and engineering | Automated tests, security checks and deployment | GitHub Actions, GitHub Pages, Vercel, Docker/GHCR |
 | Local infrastructure | Container orchestration and monitoring demonstrations | Kubernetes, Prometheus, Grafana; optional AWS AgentCore demonstration |
 
-**Deployment boundaries:** GitHub Pages hosts the frontend and Vercel hosts the API. The local MCP server, market-data lab and runner-local software factory are separate from the public application. The dashboard connects to risk, optimization, investment review and performance APIs; backtesting and currency valuation remain API-only. The investment review is for human decision support, not trade execution or certified compliance. Published Bank of Canada data requires no provider credentials; scheduled archive ingestion, SEC contact identification, optional equity quotes, billing and AgentCore require configuration.
+**Deployment boundaries:** GitHub Pages hosts the frontend and Vercel hosts the API. The local MCP server and market-data lab are separate from the public application. The dashboard connects to risk, optimization, investment review and performance APIs; backtesting and currency valuation remain API-only. The investment review is for human decision support, not trade execution or certified compliance. Published Bank of Canada data requires no provider credentials; scheduled archive ingestion, SEC contact identification, optional equity quotes, billing and AgentCore require configuration.
 
 ### Infrastructure and delivery
 
 Docker Compose defines local web/API services; GitHub Actions builds and publishes images to GHCR. Local Kubernetes manifests and validators demonstrate deployment configuration, service exposure and security constraints. Prometheus/Grafana manifests provide a local monitoring setup; they are not evidence of a production cluster. GitHub Actions also runs browser journeys, dependency and CodeQL checks, and deployment workflows. See [Kubernetes](k8s/README.md), [monitoring](k8s/MONITORING.md) and [engineering details](docs/engineering.md).
 
 [Engineering details](docs/engineering.md) · [Quantitative methodology](docs/quantitative-finance.md) · [Financial AI](docs/financial-ai.md) · [API reference](https://finvision-api.vercel.app/docs)
-
-## Agentic software factory
-
-A separate engineering subsystem proposes repository changes from scoped maintainer issues. LangGraph orchestrates architect, developer, security and QA roles using runner-local Qwen2.5-Coder 3B through Ollama.
-
-```mermaid
-flowchart LR
-    I["Approved issue and files"] --> P["Architect / developer"]
-    P --> R["Security + QA review"]
-    R --> T["Independent validation"]
-    T -->|Pass| B["Candidate branch"]
-    T -->|Fail| X["Bounded repair or stop"]
-    X --> T
-    B --> H["Human PR and merge review"]
-```
-
-Disposable Git worktrees isolate candidate validation and branch publication from the original checkout. The factory restricts writable files, checks base-file hashes, uses fixed validation commands and separates inference from write-enabled publication. LangGraph runs security and QA reviews in parallel with bounded repair. A separate [planning workflow](.github/workflows/factory-plan.yml) produces planning artifacts; the [implementation workflow](.github/workflows/factory-implementation.yml) generates, validates and publishes scoped candidate branches. An optional [Claude Code PR-review workflow](.github/workflows/ai-review.yml) uses privacy and quantitative reviewer subagents only on explicitly opted-in pull requests. Model review is not a hardened sandbox or a replacement for independent human review.
-
-**Demonstrated outcome:** [Issue #79](https://github.com/FarnazNK/finvision/issues/79) produced a reviewed and validated documentation-only change. The branch was pushed, but automatic PR creation was blocked by repository permissions. [PR #82](https://github.com/FarnazNK/finvision/pull/82) was created manually. The historical [factory run](https://github.com/FarnazNK/finvision/actions/runs/47464652043) remains unsuccessful; a fully green end-to-end execution is pending. Model API charges for that pilot were $0.
-
-[Factory operating procedure](docs/agentic-factory.md) · [Workflow](.github/workflows/factory-implementation.yml) · [Graph](scripts/factory_graph.py) · [Engineering evidence](docs/engineering.md)
 
 ## Validation and evidence
 
@@ -337,7 +314,7 @@ No paid model key is required for deterministic assistant responses. Optional in
 - **AI and privacy:** The runner-local Qwen2.5 7B evaluation passed all 20 cases in the linked validation run; this is a bounded synthetic evaluation, not a production accuracy guarantee. Optional paid AI review requires explicit opt-in. Signed-in insights load saved holdings and verified USD quotes server-side; anonymous demo snapshots are browser-supplied. Free-text exposure and pattern-based screening limit assurance.
 - **Research:** In-memory retrieval prototype without persistent, user-isolated document storage.
 - **External services:** Live AgentCore, licensed q and market-data provider execution require separately verified credentials and environments. The local market-data lab is bounded historical ingestion, not a live tick database. Numeric citation validation is not a proof of semantic correctness; backtesting excludes initial establishment costs.
-- **Engineering:** Factory publication now stops at a validated branch and provides a manual PR link; updated dependency constraints are audited separately. A fully green factory run is still pending. Billing is optional test mode.
+- **Engineering:** Optional Claude Code review remains opt-in; billing is optional test mode.
 
 [Full limitations and development priorities](docs/limitations.md)
 
@@ -348,8 +325,7 @@ No paid model key is required for deterministic assistant responses. Optional in
 | [Investment process](docs/investment-process.md) | Data quality, policy checks, scenario analysis and cash-flow returns |
 | [Quantitative finance](docs/quantitative-finance.md) | Model assumptions, methods, tests and API contracts |
 | [Financial AI](docs/financial-ai.md) | Assistant internals, privacy, MCP and evaluation design |
-| [Engineering](docs/engineering.md) | Architecture, agent harness, factory controls, billing and evidence |
-| [Factory operating procedure](docs/agentic-factory.md) | Workflow, scope and trust boundaries |
+| [Engineering](docs/engineering.md) | Architecture, validation, billing and evidence |
 | [Public market data operations](docs/public-market-data.md) | Dataset provenance, scheduling, archive and data health |
 | [Market data lab](docs/market-data-lab.md) | Local q analytics, free IEX feed and licensing boundaries |
 | [Setup](docs/setup.md) | Installation, integrations and test-mode billing |
