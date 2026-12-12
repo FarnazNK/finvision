@@ -1,0 +1,166 @@
+import { useEffect, useRef, useState } from 'react';
+import styled from 'styled-components';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Card } from '@/components/primitives';
+import { fetchDataset, fetchDataHealth, parseClosingPrices, type Dataset, type DataHealth } from '@/services/marketDatasets';
+
+const options = [
+  ['FXUSDCAD', 'USD/CAD'], ['FXEURCAD', 'EUR/CAD'], ['FXGBPCAD', 'GBP/CAD'],
+  ['V39051', 'Canada 2-year bond yield'], ['V39053', 'Canada 5-year bond yield'],
+  ['V39055', 'Canada 10-year bond yield'], ['SEC_AAPL', 'AAPL annual total assets'],
+  ['SEC_MSFT', 'MSFT annual total assets'], ['SEC_NVDA', 'NVDA annual total assets'],
+];
+const stocks = ['NASDAQ:AAPL', 'NASDAQ:MSFT', 'NASDAQ:NVDA', 'AMEX:SPY', 'AMEX:VTI'];
+
+function HistoryChart({ rows, unit }: { rows: { date: string; value: number }[]; unit: string }) {
+  return <div style={{ width: '100%', minWidth: 0 }}>
+    <ResponsiveContainer width="100%" height={250}>
+      <LineChart data={rows} margin={{ top: 10, right: 10, bottom: 10, left: 10 }}>
+        <CartesianGrid strokeDasharray="3 3" />
+        <XAxis dataKey="date" minTickGap={30} tick={{ fontSize: 11 }} />
+        <YAxis domain={['auto', 'auto']} width={80} tick={{ fontSize: 11 }} />
+        <Tooltip />
+        <Line dataKey="value" name={unit} stroke="#5389dd" type="linear" isAnimationActive={false} dot={rows.length < 10} />
+      </LineChart>
+    </ResponsiveContainer>
+  </div>;
+}
+
+export function MarketDatasetPanel() {
+  const [series, setSeries] = useState('V39055');
+  const [days, setDays] = useState(90);
+  const [request, setRequest] = useState(0);
+  const key = series + ':' + days + ':' + request;
+  const [state, setState] = useState<{ key: string; data?: Dataset; failed?: boolean }>();
+  const data = state?.key === key ? state.data : undefined;
+  const failed = state?.key === key && state.failed;
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchDataset(series, days, controller.signal).then(
+      value => { if (!controller.signal.aborted) setState({ key, data: value }); },
+      () => { if (!controller.signal.aborted) setState({ key, failed: true }); },
+    );
+    return () => controller.abort();
+  }, [series, days, key]);
+
+  return <Card title="Official financial datasets" description="Exchange rates, government yields and annual company assets.">
+    <Panel>
+      <Controls>
+        <label>Dataset<select value={series} onChange={e => setSeries(e.target.value)}>
+          {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select></label>
+        <label>Daily range<select value={days} disabled={series.startsWith('SEC_')} onChange={e => setDays(Number(e.target.value))}>
+          <option value={30}>30 days</option><option value={90}>90 days</option><option value={365}>1 year</option>
+        </select></label>
+        <button type="button" onClick={() => setRequest(v => v + 1)} disabled={!data && !failed}>Refresh</button>
+      </Controls>
+      {!data && !failed && <p role="status">Loading published data…</p>}
+      {failed && <p role="alert">Dataset unavailable. No simulated observations substituted. SEC may require a configured contact.</p>}
+      {data && <>
+        <h3>{data.label}</h3>
+        <p>Latest: {data.observations[data.observations.length - 1].value.toLocaleString()} {data.unit} · Observation: {data.asOf} · Age: {data.ageDays} days</p>
+        <p>Origin: {data.origin.replaceAll('_', ' ')} · Retrieved: {new Date(data.fetchedAt).toLocaleString()} · Last archive attempt: {data.lastAttempt || 'Not recorded'}</p>
+        {(data.freshness === 'older_than_expected' || data.origin === 'archive_fallback') && <p role="alert">Check data freshness: older observation or archived fallback after a provider failure.</p>}
+        <HistoryChart rows={data.observations} unit={data.unit} />
+        <details><summary>View source observations</summary><table><thead><tr><th>Date</th><th>{data.unit}</th>{data.frequency === 'annual' && <th>Filed / accession</th>}</tr></thead><tbody>
+          {data.observations.map(r => <tr key={r.date}><td>{r.date}</td><td>{r.value.toLocaleString()}</td>{data.frequency === 'annual' && <td>{r.filed} / {r.accession}</td>}</tr>)}
+        </tbody></table></details>
+        <p>Source: <a href={data.sourceUrl} target="_blank" rel="noreferrer">{data.source}</a> · Explicit missing rows in fetch: {data.missing}. No missing dates are filled.</p>
+        {data.frequency === 'annual' && <p>Annual 10-K total assets; latest available filing for each period, not a point-in-time backtest dataset.</p>}
+      </>}
+    </Panel>
+  </Card>;
+}
+
+export function MarketDataHealth() {
+  const [data, setData] = useState<DataHealth>();
+  const [failed, setFailed] = useState(false);
+  const [request, setRequest] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchDataHealth(controller.signal).then(
+      value => { if (!controller.signal.aborted) { setData(value); setFailed(false); } },
+      () => { if (!controller.signal.aborted) { setData(undefined); setFailed(true); } },
+    );
+    return () => controller.abort();
+  }, [request]);
+  return <Card title="Public data health" description="Recorded ingestion results, not simulated service metrics.">
+    <Panel>
+      <button type="button" onClick={() => setRequest(v => v + 1)}>Refresh health</button>
+      {failed && <p role="alert">Health data unavailable.</p>}
+      {!data && !failed && <p role="status">Loading health…</p>}
+      {data && <>
+        <p>Archive configuration: {data.archiveConfigured ? 'Configured' : 'Not configured'}.</p>
+        <p>Not recorded does not mean healthy. Last attempt is a scheduled archive result, not a live probe.</p>
+        <details open><summary>Dataset status</summary><table><thead><tr><th>Dataset</th><th>Last status</th><th>Observation</th><th>Rows</th></tr></thead><tbody>
+          {data.series.map(row => <tr key={row.series}><td>{row.label}</td><td>{row.status.replaceAll('_', ' ')}<br />{row.lastAttempt || '—'}</td><td>{row.asOf || '—'}</td><td>{row.count}</td></tr>)}
+        </tbody></table></details>
+      </>}
+    </Panel>
+  </Card>;
+}
+
+function widgetDocument(symbol: string) {
+  // The symbol is selected only from the fixed list. No user text is interpolated.
+  const settings = JSON.stringify({ symbol, interval: 'D', timezone: 'Etc/UTC', theme: 'light',
+    style: '1', locale: 'en', allow_symbol_change: true, hide_side_toolbar: false, withdateranges: true, autosize: true });
+  return '<!doctype html><html><body style="margin:0"><div class="tradingview-widget-container" style="height:480px;width:100%">' +
+    '<div class="tradingview-widget-container__widget" style="height:calc(100% - 32px);width:100%"></div>' +
+    '<div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">Chart by TradingView</a></div>' +
+    '<script src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>' + settings + '</script></div></body></html>';
+}
+
+export function StockExplorer() {
+  const [symbol, setSymbol] = useState(stocks[0]);
+  const [enabled, setEnabled] = useState(false);
+  const [rows, setRows] = useState<{ date: string; value: number }[]>([]);
+  const [fileName, setFileName] = useState('');
+  const [error, setError] = useState('');
+  const generation = useRef(0);
+  async function load(file: File | undefined) {
+    const id = ++generation.current;
+    setRows([]); setFileName(''); setError('');
+    if (!file) return;
+    try {
+      if (file.size > 524288) throw new Error('File exceeds 512 KiB');
+      const parsed = parseClosingPrices(await file.text());
+      if (id === generation.current) { setRows(parsed); setFileName(file.name); }
+    } catch (e) {
+      if (id === generation.current) setError(e instanceof Error ? e.message : 'Invalid file');
+    }
+  }
+  return <Card title="Stock and ETF explorer" description="Provider-hosted charts and your own licensed historical prices.">
+    <Panel>
+      <p>TradingView data may be delayed. Loading the external chart shares your connection with TradingView; FinVision does not extract its prices.</p>
+      <Controls>
+        <label>Symbol<select value={symbol} onChange={e => setSymbol(e.target.value)}>
+          {stocks.map(s => <option key={s}>{s}</option>)}
+        </select></label>
+        <button type="button" onClick={() => setEnabled(v => !v)}>{enabled ? 'Unload external chart' : 'Load external chart'}</button>
+      </Controls>
+      {enabled && <iframe title="TradingView stock chart" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={widgetDocument(symbol)} style={{ width: '100%', height: 510, border: 0 }} />}
+      <p><a href={'https://www.tradingview.com/symbols/' + symbol.replace(':', '-') + '/'} target="_blank" rel="noreferrer">Open chart on TradingView</a> if the embed is blocked.</p>
+      <h3>Historical closing prices (local CSV)</h3>
+      <p>Use a dataset you are authorized to use. Header: date,close. ISO dates, positive prices, max 5,000 unique rows and 512 KiB. No server upload.</p>
+      <label>Choose price CSV<input type="file" accept=".csv,text/csv" onChange={e => { void load(e.target.files?.[0]); }} /></label>
+      {error && <p role="alert">{error}</p>}
+      {rows.length > 0 && <>
+        <p>{fileName} · {rows.length} observations · User-supplied, currency unspecified, not independently verified.</p>
+        <HistoryChart rows={rows} unit="Close (user supplied)" />
+      </>}
+    </Panel>
+  </Card>;
+}
+
+const Panel = styled.div`
+  display: grid; gap: 12px; min-width: 0;
+  p, label { font-size: 14px; overflow-wrap: anywhere; color: ${({ theme }) => theme.color.textMuted}; }
+  label { display: grid; gap: 4px; min-width: 0; }
+  select, button, input { max-width: 100%; }
+  select, button { padding: 8px; border: 1px solid ${({ theme }) => theme.color.border}; border-radius: 6px; color: ${({ theme }) => theme.color.text}; background: ${({ theme }) => theme.color.surface}; }
+  details { overflow-x: auto; min-width: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 6px; text-align: left; overflow-wrap: anywhere; border-bottom: 1px solid ${({ theme }) => theme.color.border}; }
+  a { text-decoration: underline; }
+`;
+const Controls = styled.div`display: flex; flex-wrap: wrap; gap: 12px; align-items: end;`;
