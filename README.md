@@ -82,6 +82,9 @@ The optimizer supports per-asset and group constraints. Backtests use trailing o
 
 ## Market data and q analytics
 
+The Markets page includes a separate published FX explorer using the free, keyless [Bank of Canada Valet API](https://www.bankofcanada.ca/valet-api-how-to/). Select USD/CAD, EUR/CAD or GBP/CAD and 30, 90 or 365 calendar days. The API validates observations, bounds requests, caches data per process for 15 minutes, and returns source, observation date, retrieval timestamp and age. Provider failure is explicit; no synthetic FX values replace real observations. Portfolio movers remain explicitly simulated. Rates are indicative daily observations, not live executable prices. No paid service or new dependency is required. Persistent ingestion and licensed public stock history are not part of this increment.
+
+
 An optional [local market-data lab](docs/market-data-lab.md) computes one-minute OHLCV, VWAP and trade counts using synthetic trades or a bounded, read-only Alpaca Basic IEX request. The default Python engine needs no additional dependencies. An optional KDB-X Community Edition / PyKX adapter runs a fixed q query and checks the result against independent Python calculations.
 
 ```bash

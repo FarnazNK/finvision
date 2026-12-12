@@ -23,6 +23,7 @@ from sqlalchemy import select
 from .demo_portfolio import is_demo_portfolio
 from .llm import generate_insight
 from .market_data import FinnhubClient, MarketDataError
+from .public_market_data import FxDays, FxSeries, PublicFxClient
 from .observability import RequestMetricsMiddleware, request_metrics
 from .persistence import HoldingRecord, SessionLocal, UserRecord
 from .rag import Document, InMemoryRetriever
@@ -68,6 +69,7 @@ from .schemas import (
 app = FastAPI(title="FinVision AI Service", version="1.1.0")
 retriever = InMemoryRetriever()
 market_client = FinnhubClient()
+public_fx_client = PublicFxClient()
 app.add_middleware(RequestMetricsMiddleware)
 
 allowed_origins = [
@@ -259,6 +261,19 @@ def create_holding(
 
 def _market_error(exc: MarketDataError) -> HTTPException:
     return HTTPException(status_code=503, detail=str(exc))
+
+
+@app.get("/api/markets/public-fx")
+def public_fx(
+    series: FxSeries = "FXUSDCAD",
+    days: FxDays = "90",
+    _: None = Depends(enforce_rate_limit),
+) -> dict:
+    """Published daily FX rates, with no synthetic fallback."""
+    try:
+        return public_fx_client.history(series, days)
+    except MarketDataError as exc:
+        raise HTTPException(status_code=503, detail="Public FX data unavailable") from exc
 
 
 @app.get("/api/markets/quote", response_model=MarketQuote)
