@@ -16,6 +16,7 @@ import { selectHoldings } from '@/features/portfolio/portfolioSlice';
 import { selectTransactions } from '@/features/transactions/transactionsSlice';
 import { redirectTo, startCheckout } from '@/services/billingClient';
 import { ProRequiredError, SignInRequiredError } from '@/services/errors';
+import { getAccessToken } from '@/services/authClient';
 import { askInsight } from '@/services/insightsClient';
 import { CitedAnswer } from './CitedAnswer';
 import { useInsightsStore } from './insightsStore';
@@ -101,12 +102,14 @@ export function InsightsPanel() {
     }
   }
 
+  const signedIn = Boolean(getAccessToken());
+  const suggestions = signedIn ? SUGGESTIONS.filter(q => q !== 'Summarize my recent activity.') : SUGGESTIONS;
   const recent = history.filter((q) => !SUGGESTIONS.includes(q));
 
   return (
     <Card
       title="Portfolio Insights"
-      description="Signed-in answers use saved account holdings and verified quotes; anonymous demo answers use simulated holdings. Account transaction history is not available."
+      description={signedIn ? 'Saved account holdings · verified quotes required · account transaction history unavailable.' : 'Simulated demo portfolio · USD · no brokerage connection.'}
     >
       <Row>
         <Field
@@ -122,7 +125,7 @@ export function InsightsPanel() {
       </Row>
 
       <Chips>
-        {SUGGESTIONS.map((s) => (
+        {suggestions.map((s) => (
           <Chip key={s} disabled={loading} onClick={() => run(s)}>
             {s}
           </Chip>

@@ -247,7 +247,10 @@ function pageName(path: string): string {
   const names: Record<string, string> = {
     '/app': 'Overview',
     '/holdings': 'Holdings',
-    '/markets': 'Markets',
+    '/markets': 'Market Explorer',
+    '/portfolio-lab': 'Portfolio Lab',
+    '/research': 'AI Research Analyst',
+    '/system-health': 'System Health',
     '/transactions': 'Transactions',
     '/watchlist': 'Watchlist',
   };

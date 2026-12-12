@@ -35,7 +35,7 @@ with sync_playwright() as playwright:
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Horizontal overflow: {width}/{mode}"
             assert page.locator("svg filter[id*=Glow]").count() == 0
             page.screenshot(path=str(out / f"overview-{width}-{mode}.png"), full_page=True, animations="disabled")
-        for path in ("/holdings", "/markets", "/transactions", "/watchlist"):
+        for path in ("/holdings", "/markets", "/transactions", "/watchlist", "/portfolio-lab", "/research", "/system-health"):
             page.goto(base + path)
             expect(page.locator("main h1").first).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Horizontal overflow: {width}/{path}"

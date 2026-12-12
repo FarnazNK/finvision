@@ -6,7 +6,7 @@
  * number came from, plus the raw value there. Anything the backend could not
  * verify never reaches this component: it retries or answers deterministically.
  */
-import { Fragment } from 'react';
+import { Fragment, useId } from 'react';
 import styled from 'styled-components';
 
 import type { Citation, InsightsResponse } from '@/services/schemas';
@@ -29,6 +29,13 @@ function escapeRegExp(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const SOURCE_NAMES: Record<string, string> = {
+  portfolio_snapshot: 'Portfolio input', get_portfolio_summary: 'Portfolio summary',
+  get_allocation: 'Asset allocation', get_concentration: 'Position concentration',
+  get_top_movers: 'Market movements', get_recent_activity: 'Recent activity',
+};
+export function sourceName(ref: string) { return SOURCE_NAMES[ref] ?? 'Calculation source'; }
+
 function formatSource(c: Figure) {
   const tool = c.ref === 'portfolio_snapshot' ? 'portfolio input' : c.ref;
   const value = c.value === null || c.value === undefined ? '' : ` = ${c.value}`;
@@ -41,6 +48,7 @@ export function guardrailLabel(guardrail?: string | null) {
 }
 
 export function CitedAnswer({ result }: { result: InsightsResponse }) {
+  const id = useId();
   const figures = result.citations.filter(
     (c): c is Figure => c.kind === 'figure' && !!c.text,
   );
@@ -70,7 +78,7 @@ export function CitedAnswer({ result }: { result: InsightsResponse }) {
             <Fig key={i} title={formatSource(figures[n])}>
               {part}
               <sup>
-                <a href={`#insight-src-${n + 1}`} aria-label={`source ${n + 1}`}>
+                <a href={`#${id}-insight-src-${n + 1}`} aria-label={`source ${n + 1}`}>
                   {n + 1}
                 </a>
               </sup>
@@ -82,8 +90,9 @@ export function CitedAnswer({ result }: { result: InsightsResponse }) {
       {figures.length > 0 && (
         <Sources aria-label="Sources for each figure">
           {figures.map((f, i) => (
-            <li key={f.text} id={`insight-src-${i + 1}`}>
-              <strong>{f.text}</strong> <code>{formatSource(f)}</code>
+            <li key={f.text} id={`${id}-insight-src-${i + 1}`}>
+              <strong>{f.text}</strong> · {sourceName(f.ref)}
+              <details><summary>Technical source</summary><code>{formatSource(f)}</code></details>
             </li>
           ))}
         </Sources>
@@ -91,7 +100,7 @@ export function CitedAnswer({ result }: { result: InsightsResponse }) {
 
       <Meta>
         model: {result.model}
-        {tools.length > 0 && ` · grounded in ${tools.join(', ')}`}
+        {tools.length > 0 && ` · grounded in ${tools.map(sourceName).join(', ')}`}
       </Meta>
     </Wrap>
   );

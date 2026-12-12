@@ -39,7 +39,7 @@ describe('InsightsPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
 
     expect(await screen.findByText('Tech is 48% of the portfolio.')).toBeInTheDocument();
-    expect(screen.getByText(/grounded in get_concentration/)).toBeInTheDocument();
+    expect(screen.getByText(/grounded in Position concentration/)).toBeInTheDocument();
     expect(useInsightsStore.getState().history).toEqual(['Too much tech?']);
     expect(screen.getByRole('button', { name: 'Too much tech?' })).toBeInTheDocument();
   });
@@ -64,7 +64,7 @@ describe('InsightsPanel', () => {
     const sources = await screen.findByRole('list', { name: 'Sources for each figure' });
     expect(sources).toHaveTextContent('get_concentration → [VTI].marketValue = 34946.2');
     expect(sources).toHaveTextContent('get_concentration → [VTI].weight = 0.4538');
-    expect(screen.getByRole('link', { name: 'source 2' })).toHaveAttribute('href', '#insight-src-2');
+    expect(screen.getByRole('link', { name: 'source 2' }).getAttribute('href')).toMatch(/-insight-src-2$/);
     expect(screen.getByTitle('get_concentration → [VTI].weight = 0.4538')).toHaveTextContent('45.4%');
   });
 

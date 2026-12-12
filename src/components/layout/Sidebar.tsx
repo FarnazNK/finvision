@@ -14,9 +14,12 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
+  { to: '/markets', label: 'Market Explorer', icon: iconChart() },
+  { to: '/portfolio-lab', label: 'Portfolio Lab', icon: iconBriefcase() },
+  { to: '/research', label: 'AI Research Analyst', icon: <span>◇</span> },
+  { to: '/system-health', label: 'System Health', icon: <span>◉</span> },
   { to: '/app', label: 'Overview', icon: iconHome() },
   { to: '/holdings', label: 'Holdings', icon: iconBriefcase() },
-  { to: '/markets', label: 'Markets', icon: iconChart() },
   { to: '/transactions', label: 'Transactions', icon: iconReceipt() },
   { to: '/watchlist', label: 'Watchlist', icon: iconStar() },
 ];
@@ -33,9 +36,10 @@ export function Sidebar() {
 
       <Nav id="primary-nav">
         <ul>
+          {!collapsed && <GroupLabel>Investment research</GroupLabel>}
           {NAV.map((item) => (
             <li key={item.to}>
-              <NavItemLink to={item.to} end={item.to === '/app'}>
+              <NavItemLink to={item.to} aria-label={item.label} end={item.to === '/app'}>
                 <span aria-hidden="true">{item.icon}</span>
                 {!collapsed && <span>{item.label}</span>}
               </NavItemLink>
@@ -43,6 +47,7 @@ export function Sidebar() {
           ))}
         </ul>
       </Nav>
+      {!collapsed && <Footer><GroupLabel as="p">Demo workspace</GroupLabel><p>Illustrative portfolio data</p><NavLink to="/">Home / Help</NavLink></Footer>}
 
       <CollapseBtn
         type="button"
@@ -60,17 +65,19 @@ export function Sidebar() {
 const Aside = styled.aside<{ $collapsed: boolean }>`
   ${glass}
   position: sticky;
-  top: 12px;
-  height: calc(100vh - 24px);
-  margin: 12px 0 12px 12px;
-  border-radius: ${({ theme }) => theme.radius.xl};
+  top: 0;
+  height: 100vh;
+  margin: 0;
+  border-radius: 0;
+  border-top: 3px solid ${({ theme }) => theme.color.primary};
+  overflow-y: auto;
   width: ${({ theme, $collapsed }) =>
     $collapsed ? '72px' : theme.layout.sidebarWidth};
   flex-shrink: 0;
   display: none;
   flex-direction: column;
   padding: ${({ theme }) => `${theme.space[5]} ${theme.space[3]}`};
-  gap: ${({ theme }) => theme.space[6]};
+  gap: ${({ theme }) => theme.space[5]};
   transition: width ${({ theme }) => theme.motion.base};
 
   ${media.md`display: flex;`}
@@ -128,14 +135,8 @@ const NavItemLink = styled(NavLink)`
 
   &.active {
     color: ${({ theme }) => theme.color.text};
-    background: linear-gradient(
-      100deg,
-      color-mix(in srgb, ${({ theme }) => theme.color.primary} 26%, transparent),
-      color-mix(in srgb, ${({ theme }) => theme.color.accent} 10%, transparent)
-    );
-    box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, ${({ theme }) => theme.color.primary} 35%, transparent),
-      0 8px 24px -10px color-mix(in srgb, ${({ theme }) => theme.color.primary} 70%, transparent);
+    background: ${({ theme }) => theme.color.surfaceAlt};
+    box-shadow: inset 3px 0 0 ${({ theme }) => theme.color.primary};
   }
 
   &.active svg {
@@ -203,3 +204,6 @@ function iconStar() {
     </svg>
   );
 }
+
+const GroupLabel = styled.li`list-style: none; color: ${({ theme }) => theme.color.textMuted}; text-transform: uppercase; font-size: 11px; font-weight: 600; padding: 0 8px 8px;`;
+const Footer = styled.div`border-top: 1px solid ${({ theme }) => theme.color.border}; padding: 12px 4px; font-size: 12px; color: ${({ theme }) => theme.color.textMuted}; p { margin-bottom: 10px; }`;

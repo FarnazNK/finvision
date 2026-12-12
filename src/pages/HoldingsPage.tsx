@@ -55,7 +55,7 @@ export function HoldingsPage() {
         <div>
           <Eyebrow>Holdings</Eyebrow>
           <Title>{holdings.length} positions</Title>
-          <Subtitle>{formatMoney(totalValue, { currency })} total market value</Subtitle>
+          <Subtitle>Simulated demo portfolio · {formatMoney(totalValue, { currency })} total market value</Subtitle>
         </div>
       </PageHeader>
 
@@ -66,9 +66,16 @@ export function HoldingsPage() {
       </SummaryGrid>
       <SearchBar>
         <SearchLabel htmlFor="holding-search" className="sr-only">Find an asset</SearchLabel>
-        <SearchInput id="holding-search" type="search" placeholder="Search holdings by name, symbol or class" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <SearchInput id="holding-search" type="search" placeholder="Search holdings" value={query} onChange={(e) => setQuery(e.target.value)} />
         <ResultCount aria-live="polite">{sorted.length} of {holdings.length} positions</ResultCount>
       </SearchBar>
+      <MobileSort>
+        <label htmlFor="holdings-sort">Sort by</label>
+        <select id="holdings-sort" value={sort.key} onChange={e => setSort(s => ({...s, key: e.target.value as SortKey}))}>
+          <option value="value">Market value</option><option value="name">Name</option><option value="assetClass">Asset class</option><option value="quantity">Quantity</option><option value="price">Price</option><option value="gain">Total gain</option><option value="dayChangePct">Day change</option>
+        </select>
+        <button type="button" onClick={() => setSort(s => ({...s, dir: s.dir === 'asc' ? 'desc' : 'asc'}))}>{sort.dir === 'asc' ? 'Ascending' : 'Descending'}</button>
+      </MobileSort>
       <MobileList aria-label="Holdings">
         {sorted.length === 0 && <EmptyNote>No holdings match your search.</EmptyNote>}
         {sorted.map((h) => {
@@ -91,6 +98,7 @@ export function HoldingsPage() {
                 <Pct $positive={gain >= 0}>
                   {formatMoney(gain, { currency, signed: true, compact: true })} ({formatPercent(gainPct)})
                 </Pct>
+                <Pct $positive={h.dayChangePct >= 0}>Day: {formatPercent(h.dayChangePct)}</Pct>
               </MobileFigures>
             </MobileItem>
           );
@@ -507,4 +515,10 @@ const ResultCount = styled.span`
   margin-left: auto;
   color: ${({ theme }) => theme.color.textMuted};
   font-size: ${({ theme }) => theme.fontSize.sm};
+`;
+
+const MobileSort = styled.div`
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px;
+  select, button { min-height: 44px; min-width: 0; background: ${({ theme }) => theme.color.surface}; color: ${({ theme }) => theme.color.text}; border: 1px solid ${({ theme }) => theme.color.border}; border-radius: 4px; padding: 6px; }
+  ${media.md`display: none;`}
 `;
