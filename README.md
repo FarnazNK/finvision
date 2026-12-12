@@ -7,17 +7,16 @@
 [![Deploy](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml)
 [![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-FinVision is an open-source, full-stack investment analytics and financial AI platform. It combines numerical risk models, constrained optimization, statistical backtesting, market-data adapters and cash-flow-aware performance measurement with tool-calling LLMs, privacy controls and deterministic verification. A separate LangGraph/Ollama software factory orchestrates architecture, implementation, security review and QA with independent validation.
+FinVision is an open-source investment analytics and financial AI platform built around a deterministic Python, NumPy and SciPy quantitative engine. It implements numerical risk models, constrained portfolio optimization, out-of-sample backtesting and cash-flow-aware performance measurement, with market-data adapters, a full-stack dashboard and governed tool-calling AI. Financial calculations are performed by code, not by the language model. A separate LangGraph/Ollama software factory orchestrates architecture, implementation, security review and QA with independent validation.
 
 **[Live demo](https://farnaznk.github.io/finvision/) · [Open dashboard](https://farnaznk.github.io/finvision/app) · [Explore API](https://finvision-api.vercel.app/docs)**
-
-![FinVision portfolio dashboard](docs/screenshots/dashboard.png)
 
 ## Engineering at a glance
 
 | Domain | Implementation and source |
 | --- | --- |
-| Quantitative research | [Risk engine](ai-service/app/risk_engine.py), [constrained optimization](ai-service/app/portfolio_optimizer.py), [statistical backtesting](ai-service/app/risk_backtesting.py), [FX valuation](ai-service/app/fx_valuation.py), [investment review and TWR/XIRR](ai-service/app/investment_process.py) |
+| Statistical risk and portfolio construction | [NumPy risk engine](ai-service/app/risk_engine.py): custom Ledoit–Wolf shrinkage, EWMA, VaR/CVaR and Euler risk decomposition; [SciPy optimizer](ai-service/app/portfolio_optimizer.py): constrained Markowitz optimization, SLSQP, analytic gradients, feasibility checks and efficient frontiers. |
+| Out-of-sample research and performance | [Walk-forward backtesting](ai-service/app/risk_backtesting.py): trailing-window estimation, weight drift, rebalancing costs and Kupiec/Christoffersen tests; [FX valuation](ai-service/app/fx_valuation.py), [investment review and TWR/XIRR](ai-service/app/investment_process.py). |
 | Market data | [Finnhub quotes, candles and search](ai-service/app/market_data.py), [Alpaca IEX historical trades](market_lab/alpaca.py), [KDB-X/PyKX q analytics](market_lab/kx_engine.py), [reproducible price simulation](src/services/priceModel.ts) |
 | Financial AI | [Anthropic tool calling](ai-service/app/llm.py), [placeholder-based privacy masking](ai-service/app/privacy.py), [numerical verification and refusal](ai-service/app/guardrails.py), [MCP tools](ai-service/app/mcp_server.py), [read-only AWS Bedrock AgentCore adapter](ai-service/app/agentcore_client.py), [research retrieval](ai-service/app/rag.py) |
 | Agentic software engineering | [LangGraph multi-agent orchestration](scripts/factory_graph.py), [local Qwen/Ollama inference](scripts/factory_model.py), [isolated Git worktrees](scripts/factory_worktree.py), [opt-in Claude Code PR review](.github/workflows/ai-review.yml) |
@@ -25,6 +24,10 @@ FinVision is an open-source, full-stack investment analytics and financial AI pl
 | Infrastructure and validation | [CI](.github/workflows/ci.yml), [browser journeys](.github/workflows/ui-browser.yml), [security](.github/workflows/security.yml), [Docker publishing](.github/workflows/docker-publish.yml), [Kubernetes](k8s/README.md), [Prometheus/Grafana](k8s/MONITORING.md) |
 
 The public demo illustrates the investment workflow using reproducible simulated inputs; separate APIs accept supplied financial data and optional provider integrations. See [deployment boundaries](#architecture) and [limitations](#limitations-and-next-priorities) for what is and is not verified.
+
+**Numerical verification:** [Risk tests](ai-service/tests/test_risk_engine.py) compare the custom Ledoit–Wolf estimator with scikit-learn (when installed); [optimizer tests](ai-service/tests/test_portfolio_optimizer.py) compare against closed-form solutions and brute-force grids; [backtesting tests](ai-service/tests/test_risk_backtesting.py) check that changing future prices does not change earlier allocations or forecasts. The [earlier verified CI run](https://github.com/FarnazNK/finvision/actions/runs/47595659443) documents 79 quantitative tests within 371 passing application tests. See [quantitative methodology](docs/quantitative-finance.md) for assumptions and limitations.
+
+![FinVision portfolio dashboard](docs/screenshots/dashboard.png)
 
 ## Contents
 
