@@ -1,19 +1,29 @@
 # FinVision
 
-**Investment analytics, quantitative risk management and governed financial AI**
+**Quantitative finance · Investment analytics · Governed financial AI**
 
 [![CI](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml)
 [![Security](https://github.com/FarnazNK/finvision/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/security.yml)
 [![Deploy](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml)
 [![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-FinVision is an open-source investment analytics platform for portfolio monitoring, performance measurement, risk assessment and AI-assisted financial analysis. It combines reproducible quantitative models with numerical verification and human oversight.
+FinVision is an open-source, full-stack investment analytics and financial AI platform. It combines numerical risk models, constrained optimization, statistical backtesting, market-data adapters and cash-flow-aware performance measurement with tool-calling LLMs, privacy controls and deterministic verification.
 
 **[Live demo](https://farnaznk.github.io/finvision/) · [Open dashboard](https://farnaznk.github.io/finvision/app) · [Explore API](https://finvision-api.vercel.app/docs)**
 
 ![FinVision portfolio dashboard](docs/screenshots/dashboard.png)
 
-> **Scope:** The deployed dashboard uses simulated market data. A synthetic risk and optimization panel connects the dashboard to the quantitative API, with an efficient-frontier chart and deterministic, cited risk insights, plus a synthetic TWR/XIRR performance panel; backtesting and currency valuation remain API-only. FinVision is a reference project, not a brokerage, investment advisory service or production financial system.
+## Engineering at a glance
+
+| Domain | Implementation and source |
+| --- | --- |
+| Quantitative research | [Risk engine](ai-service/app/risk_engine.py), [constrained optimization](ai-service/app/portfolio_optimizer.py), [statistical backtesting](ai-service/app/risk_backtesting.py), [FX valuation](ai-service/app/fx_valuation.py), [investment review and TWR/XIRR](ai-service/app/investment_process.py) |
+| Market data | [Finnhub quotes, candles and search](ai-service/app/market_data.py), [Alpaca IEX historical trades](market_lab/alpaca.py), [KDB-X/PyKX q analytics](market_lab/kx_engine.py), [reproducible price simulation](src/services/priceModel.ts) |
+| Financial AI | [Anthropic tool calling](ai-service/app/llm.py), [placeholder-based privacy masking](ai-service/app/privacy.py), [numerical verification and refusal](ai-service/app/guardrails.py), [MCP tools](ai-service/app/mcp_server.py), [read-only AWS Bedrock AgentCore adapter](ai-service/app/agentcore_client.py), [research retrieval](ai-service/app/rag.py) |
+| Application and security | [React/TypeScript/Zustand state](src/app/store.ts), [FastAPI REST](ai-service/app/main.py), [authenticated read-only GraphQL](ai-service/app/graphql_portfolio.py), [SQLAlchemy persistence](ai-service/app/persistence.py), [Stripe subscriptions](ai-service/app/billing.py) |
+| Infrastructure and validation | [CI](.github/workflows/ci.yml), [browser journeys](.github/workflows/ui-browser.yml), [security](.github/workflows/security.yml), [Docker publishing](.github/workflows/docker-publish.yml), [Kubernetes](k8s/README.md), [Prometheus/Grafana](k8s/MONITORING.md) |
+
+The public demo illustrates the investment workflow using reproducible simulated inputs; separate APIs accept supplied financial data and optional provider integrations. See [deployment boundaries](#architecture) and [limitations](#limitations-and-next-priorities) for what is and is not verified.
 
 ## Contents
 
@@ -76,10 +86,13 @@ The optimizer supports per-asset and group constraints. Backtests use trailing o
 | `POST /api/portfolio/valuation` | Base-currency valuation and currency exposure |
 | `POST /api/investment/review` | Data quality, risk limits, scenarios and human-review report |
 | `POST /api/investment/performance` | TWR, XIRR and benchmark-relative return |
+| `POST /api/insights/risk` | Deterministic risk explanation with figure-level citations |
 
 [Quantitative methodology, assumptions and numerical validation](docs/quantitative-finance.md)
 
 ## Market data and q analytics
+
+The FastAPI [Finnhub adapter](ai-service/app/market_data.py) provides server-side quote, candle-history and symbol-search endpoints with bounded caching. Authenticated account insights retrieve saved holdings and provider quotes on the server; invalid or unavailable quotes fail explicitly rather than substituting demo prices.
 
 An optional [local market-data lab](docs/market-data-lab.md) computes one-minute OHLCV, VWAP and trade counts using synthetic trades or a bounded, read-only Alpaca Basic IEX request. The default Python engine needs no additional dependencies. An optional KDB-X Community Edition / PyKX adapter runs a fixed q query and checks the result against independent Python calculations.
 
@@ -94,7 +107,9 @@ KDB-X is proprietary and requires a free community license; no licensed runtime 
 
 **AI generates; deterministic software validates; humans govern.**
 
-FinVision's financial assistant uses five deterministic Python tools for portfolio summary, allocation, concentration, movers and recent activity. An optional language model explains the results; code checks figures against source values and attaches citations. Without a model key, the deterministic fallback remains available.
+FinVision's financial assistant uses five deterministic Python tools for portfolio summary, allocation, concentration, movers and recent activity. The [Anthropic integration](ai-service/app/llm.py) implements a bounded tool-call loop, per-request deadlines, figure-level citations, verification retries and deterministic fallbacks. In the default masked mode, the model receives placeholders rather than customer-derived numeric values; the application restores and validates the figures after generation. Without a configured model key, the deterministic assistant remains available.
+
+The [evaluation harness](ai-service/evals/run.py) supports deterministic offline evaluation, a configured Anthropic provider and local Ollama inference with Qwen2.5 7B. It checks expected tool selection, unsupported figures and refusal behavior independently of the assistant's own checks. These bounded tests measure specific behaviors, not general model accuracy.
 
 ```mermaid
 flowchart LR
@@ -122,6 +137,16 @@ Privacy masking is not anonymization: ticker symbols, ranks, asset classes and r
 
 The local read-only Model Context Protocol (MCP) server exposes the same deterministic portfolio analytics used by the assistant: summary, allocation, concentration, top movers and recent activity.
 
+### Authenticated financial AI and AWS Bedrock AgentCore
+
+- `POST /api/insights` answers questions over a supplied portfolio snapshot. The authenticated `POST /api/insights/account` path loads user-scoped holdings and validated USD quotes server-side, without trusting client-supplied marks or quantities.
+- `POST /api/agentcore/portfolio/ask` is a separate, feature-gated read-only AWS Bedrock AgentCore integration. It requires authentication, applies billing entitlement when enabled, selects only the caller's holdings, and sends a bounded list of asset symbols and names without balances, quantities or cost basis. The runtime ARN is server-configured; the client cannot select a runtime.
+- AgentCore is optional and disabled by default. The adapter and endpoint are implemented; live AWS runtime execution has not been independently verified. See [API implementation](ai-service/app/main.py) and [AgentCore adapter](ai-service/app/agentcore_client.py).
+
+### Research retrieval
+
+The [research service](ai-service/app/rag.py) implements overlapping document chunks, deterministic lexical ranking, optional symbol filtering and source excerpts. Service-key-protected ingestion (`POST /api/research/ingest`) and authenticated retrieval (`POST /api/research`) are implemented. This is an in-memory retrieval baseline with a pluggable retriever interface, not an embedding-based or persistent multi-tenant RAG system.
+
 [Assistant architecture, privacy details, MCP and evaluations](docs/financial-ai.md)
 
 ## Application experience
@@ -132,7 +157,19 @@ The React dashboard provides portfolio performance charts, allocation, sortable 
 | --- | --- |
 | ![Holdings and returns](docs/screenshots/holdings.png) | ![Cited financial insights](docs/screenshots/ai-insights.png) |
 
-The backend provides typed REST and read-only GraphQL APIs, authentication, an optional Finnhub market adapter, a document retrieval prototype and optional Stripe **test-mode** subscriptions.
+The frontend uses Zustand/Immer state slices, Zod-validated API responses and persisted user state, charting with Recharts, a three.js portfolio visualization, and Vite code splitting. The backend uses FastAPI/Pydantic, SQLAlchemy persistence and authenticated read-only GraphQL.
+
+### Application services and security
+
+| Capability | Implementation |
+| --- | --- |
+| Identity and accounts | Scrypt password hashing, short-lived JWTs, user-scoped holdings and server-side authentication |
+| REST and GraphQL | Typed REST endpoints plus authenticated, bounded read-only GraphQL; mutation, introspection and oversized query rejection |
+| Billing | Optional Stripe test-mode hosted checkout and customer portal, server-selected price, idempotency keys, signed webhook validation, event deduplication and subscription-state reconciliation |
+| Entitlements | Server-enforced Pro access when billing is enabled; cancellation and failed-renewal handling |
+| Observability | Request IDs, structured request logs, route-level counters and latency histograms |
+
+[Authentication](ai-service/app/security.py) · [GraphQL](ai-service/app/graphql_portfolio.py) · [Billing](ai-service/app/billing.py) · [Observability](ai-service/app/observability.py)
 
 ### Financial data
 
@@ -140,7 +177,7 @@ The backend provides typed REST and read-only GraphQL APIs, authentication, an o
 | --- | --- |
 | Seeded synthetic market history | Public demo, risk analysis and investment review |
 | User-supplied prices, FX rates and dated cash flows | Quantitative and performance APIs |
-| Finnhub | Optional market-data adapter; production quote requests returned HTTP 503 because its key was not configured during live testing |
+| Finnhub | Optional market-data adapter for quotes, candles and search; provider availability requires configuration |
 | Saved holdings | Authenticated account analysis; live valuation requires configured market quotes |
 
 The public demo is not a live brokerage account.
@@ -201,6 +238,8 @@ flowchart TD
     M -.-> MD["Finnhub · optional"]
     AG["External AI client"] --> MCP["Local read-only MCP server"]
     MCP --> F
+    C -.-> AC["Optional read-only AgentCore route"]
+    AC -.-> AR["Configured AWS AgentCore runtime"]
 ```
 
 | Architectural layer | Responsibility | Technology |
@@ -209,12 +248,16 @@ flowchart TD
 | Application services | Typed APIs, authentication, account isolation, validation and rate limiting | Python, FastAPI, Pydantic, JWT, read-only GraphQL |
 | Investment process | Input-quality gates, policy exceptions, vectorized scenario analysis, TWR and XIRR | [Investment workflow](docs/investment-process.md) |
 | Quantitative engine | Portfolio risk, covariance estimation, constrained optimization, backtesting and FX valuation | NumPy, SciPy |
-| Financial AI | Tool-based analysis, privacy masking, numerical citations and deterministic fallback | Python analytics, optional Anthropic model, local MCP |
+| Financial AI | Tool-based analysis, privacy masking, numerical citations and deterministic fallback; separate gated read-only agent | Python analytics, optional Anthropic model, local MCP, AWS Bedrock AgentCore |
 | Data and persistence | Synthetic demo history, submitted financial inputs, saved holdings and optional market quotes | PostgreSQL, Finnhub adapter |
 | Delivery and engineering | Automated tests, security checks and deployment | GitHub Actions, GitHub Pages, Vercel, Docker/GHCR |
 | Local infrastructure | Container orchestration and monitoring demonstrations | Kubernetes, Prometheus, Grafana; optional AWS AgentCore demonstration |
 
-**Deployment boundaries:** GitHub Pages hosts the frontend and Vercel hosts the API. The local MCP server is separate from the public application. The investment review uses synthetic or submitted inputs; its report is for human review, not trade execution or certified compliance. Optional market data and billing require configuration.
+**Deployment boundaries:** GitHub Pages hosts the frontend and Vercel hosts the API. The local MCP server and market-data lab are separate from the public application. The dashboard connects to risk, optimization, investment review and performance APIs; backtesting and currency valuation remain API-only. The investment review is for human decision support, not trade execution or certified compliance. Optional market-data providers, billing and AgentCore require configuration.
+
+### Infrastructure and delivery
+
+Docker Compose defines local web/API services; GitHub Actions builds and publishes images to GHCR. Local Kubernetes manifests and validators demonstrate deployment configuration, service exposure and security constraints. Prometheus/Grafana manifests provide a local monitoring setup; they are not evidence of a production cluster. GitHub Actions also runs browser journeys, dependency and CodeQL checks, and deployment workflows. See [Kubernetes](k8s/README.md), [monitoring](k8s/MONITORING.md) and [engineering details](docs/engineering.md).
 
 [Engineering details](docs/engineering.md) · [Quantitative methodology](docs/quantitative-finance.md) · [Financial AI](docs/financial-ai.md) · [API reference](https://finvision-api.vercel.app/docs)
 
@@ -222,7 +265,8 @@ flowchart TD
 
 | Evidence | What it establishes |
 | --- | --- |
-| 371 application tests | [Verified merged CI run](https://github.com/FarnazNK/finvision/actions/runs/47595659443): 119 frontend and 252 backend passed; 1 backend test skipped |
+| Earlier reviewed source commit | [Application CI](https://github.com/FarnazNK/finvision/actions/runs/48876909959), [security](https://github.com/FarnazNK/finvision/actions/runs/48876909927), [browser journeys](https://github.com/FarnazNK/finvision/actions/runs/48876909904), [Kubernetes manifest validation](https://github.com/FarnazNK/finvision/actions/runs/48876909909), [public demo deployment](https://github.com/FarnazNK/finvision/actions/runs/48876909898) and [Docker publishing](https://github.com/FarnazNK/finvision/actions/runs/48876909869) passed for commit `8990a06` |
+| 371 application tests (earlier merged run) | [Verified merged CI run](https://github.com/FarnazNK/finvision/actions/runs/47595659443): 119 frontend and 252 backend passed; 1 backend test skipped |
 | 79 quantitative tests (included in backend count) | Independent numerical references, analytical solutions, statistical checks and no-look-ahead tests |
 | 20/20 offline AI evaluations | Deterministic tool grounding and tested refusal cases |
 | 20/20 live local-model evaluations | [Verified Qwen2.5 7B run](https://github.com/FarnazNK/finvision/actions/runs/47593258181): 10/10 grounded cases and 10/10 code-enforced refusals; $0 model API charges |
@@ -261,7 +305,8 @@ No paid model key is required for deterministic assistant responses. Optional in
 - **Data and models:** Demo history is simulated, with constant parameters and static holdings. Historical mean return estimates are noisy; Gaussian VaR simplifies tail risk.
 - **AI and privacy:** The runner-local Qwen2.5 7B evaluation passed all 20 cases in the linked validation run; this is a bounded synthetic evaluation, not a production accuracy guarantee. Optional paid AI review requires explicit opt-in. Signed-in insights load saved holdings and verified USD quotes server-side; anonymous demo snapshots are browser-supplied. Free-text exposure and pattern-based screening limit assurance.
 - **Research:** In-memory retrieval prototype without persistent, user-isolated document storage.
-- **Engineering:** Dependency constraints are audited separately. Billing is optional test mode.
+- **External services:** Live AgentCore, licensed q and market-data provider execution require separately verified credentials and environments. The local market-data lab is bounded historical ingestion, not a live tick database. Numeric citation validation is not a proof of semantic correctness; backtesting excludes initial establishment costs.
+- **Engineering:** Optional Claude Code review remains opt-in; billing is optional test mode.
 
 [Full limitations and development priorities](docs/limitations.md)
 
@@ -272,7 +317,7 @@ No paid model key is required for deterministic assistant responses. Optional in
 | [Investment process](docs/investment-process.md) | Data quality, policy checks, scenario analysis and cash-flow returns |
 | [Quantitative finance](docs/quantitative-finance.md) | Model assumptions, methods, tests and API contracts |
 | [Financial AI](docs/financial-ai.md) | Assistant internals, privacy, MCP and evaluation design |
-| [Engineering](docs/engineering.md) | Architecture, agent harness, billing and evidence |
+| [Engineering](docs/engineering.md) | Architecture, validation, billing and evidence |
 | [Market data lab](docs/market-data-lab.md) | Local q analytics, free IEX feed and licensing boundaries |
 | [Setup](docs/setup.md) | Installation, integrations and test-mode billing |
 | [Limitations](docs/limitations.md) | Detailed constraints, local infrastructure and roadmap |
