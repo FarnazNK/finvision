@@ -82,3 +82,16 @@ def test_snapshot_count_and_body_limits():
     assert client.post("/api/insights", json=body).status_code == 422
     assert client.post("/api/insights", content=b"x"*1_000_001,
                        headers={"Content-Type": "application/json"}).status_code == 413
+
+
+def test_metrics_routes_are_distinct_and_protected(monkeypatch):
+    monkeypatch.setenv("FINVISION_API_KEY", "synthetic-metrics-key")
+    headers = {"Authorization": "Bearer synthetic-metrics-key"}
+    for path in ("/metrics", "/metrics/prometheus"):
+        assert client.get(path).status_code == 401
+        assert sum(getattr(route, "path", None) == path for route in app.routes) == 1
+    assert "requests_total" in client.get("/metrics", headers=headers).json()
+    response = client.get("/metrics/prometheus", headers=headers)
+    assert response.status_code == 200
+    assert "text/plain" in response.headers["content-type"]
+    assert "finvision_http_requests_total" in response.text

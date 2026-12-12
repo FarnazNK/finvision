@@ -156,3 +156,9 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [x] Risk scenario and policy use current displayed simulated marks; invested-only frontier excludes cash, shows current invested allocation, reserves axis label width and fixes policy punctuation.
 - [x] Remove unimplemented landing-page promises; these are copy corrections, not implementation of missing account/research functions.
 - [ ] Validate CI (previous c6873a9 frontend/browser jobs were still in progress when this follow-up was prepared); dedicated browser acceptance tests for this batch and account/security defects remain outstanding.
+
+### Defect hardening increment 6 (CI pending)
+- Commit 585856d: all 11 executed checks passed, optional review skipped; draft mergeable. [Checks](https://github.com/FarnazNK/finvision/commit/585856d4d28bd6926bfe72fa9a5c3af116801e61/checks).
+- [x] Resolve shadowed Prometheus handler at /metrics/prometheus; preserve existing JSON /metrics contract and its authorization policy for both formats. Synthetic regression covers unique routes, access rejection and exposition format. Scrape configuration changes require maintainer approval; no deployment changes made.
+- PR #82 (65a8d63) and #96 (8aa78eb): 11 successful checks each, mergeable drafts. Reviewed candidate diffs against issues #79 and #88: documentation-only and single-function unit selection respectively. Independent execution and factory provenance remain unverified.
+- [ ] Verify this commit's CI; remaining account and security changes require scoped approval.

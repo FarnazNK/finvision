@@ -685,7 +685,7 @@ async def agentcore_portfolio_ask(
 app.include_router(build_graphql_router(current_user, enforce_rate_limit), prefix="/api/graphql")
 app.include_router(build_billing_router(current_user, enforce_rate_limit))
 
-@app.get("/metrics", include_in_schema=False)
-def prometheus_metrics() -> Response:
-    """Prometheus exposition; bind cluster service to localhost only."""
+@app.get("/metrics/prometheus", include_in_schema=False)
+def prometheus_metrics(_: None = Depends(authorize)) -> Response:
+    """Prometheus exposition using the existing metrics authorization policy."""
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
