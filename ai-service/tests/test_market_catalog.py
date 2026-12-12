@@ -75,3 +75,32 @@ def test_public_dataset_fails_closed_and_preserves_archive(monkeypatch):
     assert response.status_code == 200
     assert response.json()["origin"] == "archive_fallback"
     assert response.json()["freshness"] == "older_than_expected"
+
+
+def test_scheduled_ingestion_round_trip_without_credentials(tmp_path, monkeypatch):
+    """Exercise the same scheduled entry point against an isolated SQLite archive."""
+    from app import market_ingest
+
+    archive = MarketArchive("sqlite:///" + str(tmp_path / "scheduled.db"))
+    archive.initialize()
+    monkeypatch.setattr(market_ingest.time, "sleep", lambda seconds: None)
+    calls = []
+
+    class Provider:
+        def fetch(self, series):
+            calls.append(series)
+            return {"series": series, "observations": [{"date": "2025-01-02", "value": 1.5}]}
+
+    assert market_ingest.ingest(archive, Provider(), include_sec=False) == 0
+    assert len(calls) == 6
+    assert archive.get("FXUSDCAD")["status"] == "success"
+    assert archive.get("SEC_AAPL") is None
+
+    class FailingProvider:
+        def fetch(self, series):
+            raise MarketDataError("synthetic outage")
+
+    assert market_ingest.ingest(archive, FailingProvider(), include_sec=False) == 6
+    saved = archive.get("FXUSDCAD")
+    assert saved["status"] == "failed"
+    assert saved["payload"]["observations"][0]["value"] == 1.5
