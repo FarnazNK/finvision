@@ -19,3 +19,6 @@ Scope: frontend only, existing landing page and public routes unchanged; market 
 - [ ] Research session isolation across account changes, richer trace and actual health telemetry.
 - [ ] Verify CI, accessibility and full interaction coverage.
 No deployment, paid service or AWS resources. No landing-page edits.
+
+## CI correction
+The first commit be2d367 failed TypeScript in both frontend and Chromium jobs: the nested ThemeProvider callback must accept an undefined parent theme. Default to the existing dark theme, preserve light mode and add regression tests. New commit validation pending.

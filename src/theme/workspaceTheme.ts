@@ -1,7 +1,7 @@
-import type { AppTheme } from './tokens';
+import { darkTheme, type AppTheme } from './tokens';
 
 // Figma workspace tokens, scoped to AppShell so the marketing page is unchanged.
-export function workspaceTheme(outer: AppTheme): AppTheme {
+export function workspaceTheme(outer: AppTheme = darkTheme): AppTheme {
   if (outer.name !== 'dark') return outer;
   return {
     ...outer,
