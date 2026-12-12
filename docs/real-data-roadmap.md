@@ -162,3 +162,8 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [x] Resolve shadowed Prometheus handler at /metrics/prometheus; preserve existing JSON /metrics contract and its authorization policy for both formats. Synthetic regression covers unique routes, access rejection and exposition format. Scrape configuration changes require maintainer approval; no deployment changes made.
 - PR #82 (65a8d63) and #96 (8aa78eb): 11 successful checks each, mergeable drafts. Reviewed candidate diffs against issues #79 and #88: documentation-only and single-function unit selection respectively. Independent execution and factory provenance remain unverified.
 - [ ] Verify this commit's CI; remaining account and security changes require scoped approval.
+
+### Defect hardening increment 7 (CI pending)
+- Commit c35b649: 11 executed checks passed, optional review skipped. PRs #82 and #96 remain green and mergeable at the previously recorded heads; independent acceptance execution remains pending.
+- [x] Top movers: separate strictly positive/negative displayed returns, omit flat rounded values, stable alphabetical tie ordering and independent limits. Offline answer handles empty sides without indexing errors. Synthetic regression covers signs, ties, rounding, reversed input and limits. No output schema or masking change.
+- [ ] Verify new commit CI and offline evals; no production evidence. Remaining defects stay open.

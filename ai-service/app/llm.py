@@ -171,11 +171,14 @@ def _describe(tool: str, out: Any, ccy: str) -> str:
         parts = "; ".join(f"{r['symbol']} {_pct(r['weight'])} ({r['marketValue']:,.2f} {ccy})" for r in out)
         return f"Largest positions by weight: {parts}."
     if tool == "get_top_movers":
-        if not out["gainers"]:
-            return "This portfolio has no holdings yet."
-        g, l = out["gainers"][0], out["losers"][0]
-        return (f"Today's best performer is {g['symbol']} at {g['dayChangePct'] * 100:+.2f}%, "
-                f"and the weakest is {l['symbol']} at {l['dayChangePct'] * 100:+.2f}%.")
+        parts = []
+        for side, label in (("gainers", "Largest gain"), ("losers", "Largest loss")):
+            if out[side]:
+                row = out[side][0]
+                parts.append(f"{label}: {row['symbol']} at {row['dayChangePct'] * 100:+.2f}%")
+            else:
+                parts.append(f"No {side} at displayed precision")
+        return "; ".join(parts) + "."
     if tool == "get_recent_activity":
         if not out:
             return "There are no transactions yet."
