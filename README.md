@@ -302,3 +302,8 @@ No paid model key is required for deterministic assistant responses. Optional in
 | [Security policy](SECURITY.md) | Security reporting |
 
 MIT licensed. Built by **Farnaz Nasehi** · [LinkedIn](https://www.linkedin.com/in/farnaz-nasehi/) · [GitHub](https://github.com/FarnazNK)
+
+
+### Offline AWS verification lab
+
+[Local AWS verification module](aws_verification/README.md): Lambda-compatible synthetic evidence verification, S3/DynamoDB SDK contract tests and structured logging. No AWS account, deployment or paid services required. Existing local Kubernetes and AgentCore demonstrations are retained.
