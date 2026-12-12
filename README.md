@@ -13,7 +13,7 @@ FinVision is an open-source investment analytics platform for portfolio monitori
 
 ![FinVision portfolio dashboard](docs/screenshots/dashboard.png)
 
-> **Scope:** The deployed dashboard uses simulated market data. A synthetic risk and optimization panel connects the dashboard to the quantitative API, with an efficient-frontier chart and deterministic, cited risk insights, plus a synthetic TWR/XIRR performance panel; backtesting and currency valuation remain API-only. FinVision is a reference project, not a brokerage, investment advisory service or production financial system.
+> **Scope:** FinVision combines official published daily exchange rates from the Bank of Canada with a separately labeled simulated investment portfolio. The Market Explorer supports published FX rates, Canadian benchmark bond yields, selected SEC annual company asset facts, provider-hosted stock/ETF charts and local historical CSV exploration. Official datasets include source attribution, dates and freshness checks; the new integrations are pending deployment verification. A synthetic risk and optimization panel connects the dashboard to the quantitative API, with an efficient-frontier chart and deterministic, cited risk insights, plus a synthetic TWR/XIRR performance panel; backtesting and currency valuation remain API-only. FinVision is a reference project, not a brokerage, investment advisory service or production financial system.
 
 ## Contents
 
@@ -82,6 +82,11 @@ The optimizer supports per-asset and group constraints. Backtests use trailing o
 
 ## Market data and q analytics
 
+See [public market data operations](docs/public-market-data.md) for setup, provenance, data health, limitations and verification.
+
+The Markets page includes a separate official dataset explorer using the free, keyless [Bank of Canada Valet API](https://www.bankofcanada.ca/valet-api-how-to/). Select USD/CAD, EUR/CAD or GBP/CAD and 30, 90 or 365 calendar days. The API validates observations, bounds requests, caches data per process for 15 minutes, and returns source, observation date, retrieval timestamp and age. Provider failure is explicit; no synthetic FX values replace real observations. Portfolio movers remain explicitly simulated. Rates are indicative daily observations, not live executable prices. No paid service or new dependency is required. A bounded public-data archive and scheduled ingestion workflow additionally support Canadian 2-, 5- and 10-year benchmark bond yields and annual SEC total-assets facts for a small fixed company universe. SEC requests require a free contact User-Agent; archive ingestion requires an explicitly configured PostgreSQL URL. Stock charts are opt-in TradingView embeds (exchange-dependent delay); user-provided historical closing prices can be explored locally via CSV. No stock feed is redistributed or extracted from widgets.
+
+
 An optional [local market-data lab](docs/market-data-lab.md) computes one-minute OHLCV, VWAP and trade counts using synthetic trades or a bounded, read-only Alpaca Basic IEX request. The default Python engine needs no additional dependencies. An optional KDB-X Community Edition / PyKX adapter runs a fixed q query and checks the result against independent Python calculations.
 
 ```bash
@@ -89,7 +94,7 @@ python -m market_lab
 python -m unittest market_lab.test_market_lab -v
 ```
 
-KDB-X is proprietary and requires a free community license; no licensed runtime is bundled or required by the public application. Actual market data requires locally configured provider credentials and is not redistributed through the public demo. The adapter is historical single-page ingestion, not a live streaming or persistent tick database. Licensed q execution and live provider access remain unverified.
+KDB-X is proprietary and requires a free community license; no licensed runtime is bundled or required by the public application. The optional Alpaca equity-data adapter requires locally configured provider credentials; its equity data is not redistributed through the public demo. This restriction is separate from the keyless Bank of Canada published FX explorer. The adapter is historical single-page ingestion, not a live streaming or persistent tick database. Licensed q execution and live provider access remain unverified.
 
 ## Financial AI and governance
 
@@ -211,11 +216,11 @@ flowchart TD
 | Investment process | Input-quality gates, policy exceptions, vectorized scenario analysis, TWR and XIRR | [Investment workflow](docs/investment-process.md) |
 | Quantitative engine | Portfolio risk, covariance estimation, constrained optimization, backtesting and FX valuation | NumPy, SciPy |
 | Financial AI | Tool-based analysis, privacy masking, numerical citations and deterministic fallback | Python analytics, optional Anthropic model, local MCP |
-| Data and persistence | Synthetic demo history, submitted financial inputs, saved holdings and optional market quotes | PostgreSQL, Finnhub adapter |
+| Data and persistence | Published daily FX observations, separate synthetic portfolio history, submitted financial inputs, saved holdings and optional market quotes | Bank of Canada Valet API, PostgreSQL, Finnhub adapter |
 | Delivery and engineering | Automated tests, security checks, deployment and separately governed software factory | GitHub Actions, GitHub Pages, Vercel, Docker/GHCR, LangGraph, Ollama, Git worktree |
 | Local infrastructure | Container orchestration and monitoring demonstrations | Kubernetes, Prometheus, Grafana; optional AWS AgentCore demonstration |
 
-**Deployment boundaries:** GitHub Pages hosts the frontend and Vercel hosts the API. The local MCP server and runner-local software factory are separate from the public application. The investment review uses synthetic or submitted inputs; its report is for human review, not trade execution or certified compliance. Optional market data and billing require configuration.
+**Deployment boundaries:** GitHub Pages hosts the frontend and Vercel hosts the API. The local MCP server and runner-local software factory are separate from the public application. The investment review uses synthetic or submitted inputs; its report is for human review, not trade execution or certified compliance. The published FX explorer requires no provider credentials; optional equity quotes and billing require configuration.
 
 [Engineering details](docs/engineering.md) · [Quantitative methodology](docs/quantitative-finance.md) · [Financial AI](docs/financial-ai.md) · [API reference](https://finvision-api.vercel.app/docs)
 
@@ -280,7 +285,7 @@ No paid model key is required for deterministic assistant responses. Optional in
 
 - **Financial correctness:** The legacy dashboard does not normalize mixed-currency holdings; the assistant rejects mixed-currency inputs rather than summing nominal amounts. Use the currency-aware API for valuation. Historical FX cost basis is not established. Cash-flow-aware returns are available through the performance API, not reconstructed from the account ledger.
 - **Product integration:** A synthetic risk and optimization panel is implemented; backtesting and currency valuation remain API-only. A synthetic TWR/XIRR performance panel uses the performance API; ledger-based returns, historical account reconciliation and attribution remain priorities.
-- **Data and models:** Demo history is simulated, with constant parameters and static holdings. Historical mean return estimates are noisy; Gaussian VaR simplifies tail risk.
+- **Data and models:** Portfolio demo history is simulated, with constant parameters and static holdings; published daily FX history is separate and does not yet drive portfolio valuation. The FX integration is not a real-time stock feed. Historical mean return estimates are noisy; Gaussian VaR simplifies tail risk.
 - **AI and privacy:** The runner-local Qwen2.5 7B evaluation passed all 20 cases in the linked validation run; this is a bounded synthetic evaluation, not a production accuracy guarantee. Optional paid AI review requires explicit opt-in. Signed-in insights load saved holdings and verified USD quotes server-side; anonymous demo snapshots are browser-supplied. Free-text exposure and pattern-based screening limit assurance.
 - **Research:** In-memory retrieval prototype without persistent, user-isolated document storage.
 - **Engineering:** Factory publication now stops at a validated branch and provides a manual PR link; updated dependency constraints are audited separately. A fully green factory run is still pending. Billing is optional test mode.

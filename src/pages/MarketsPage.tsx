@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import styled from 'styled-components';
 import { useAppStore } from '@/app/hooks';
 import { selectHoldings } from '@/features/portfolio/portfolioSlice';
@@ -7,7 +7,7 @@ import { Card, TickerBadge } from '@/components/primitives';
 import { Sparkline } from '@/components/charts/Sparkline';
 import { formatMoney, formatPercent } from '@/utils/format';
 import { media } from '@/utils/responsive';
-import { fetchQuote, type MarketQuote } from '@/services/marketClient';
+import { MarketDatasetPanel, MarketDataHealth, StockExplorer } from '@/features/markets/MarketDatasetPanel';
 
 interface Mover {
   symbol: string;
@@ -19,66 +19,12 @@ interface Mover {
 export function MarketsPage() {
   const holdings = useAppStore(selectHoldings);
   const history = useAppStore(selectMarketHistory);
-  const [quotes, setQuotes] = useState<Record<string, MarketQuote>>({});
-
-  // Simulated price ticks replace the holdings array frequently. Depend on the
-  // stable set of symbols instead so we do not refetch every quote on each tick.
-  const quoteSymbolsKey = useMemo(
-    () =>
-      [...new Set(
-        holdings
-          .filter((holding) => holding.assetClass !== 'cash')
-          .map((holding) => holding.symbol),
-      )]
-        .sort()
-        .join('|'),
-    [holdings],
-  );
-
-  useEffect(() => {
-    const symbols = quoteSymbolsKey ? quoteSymbolsKey.split('|') : [];
-    if (symbols.length === 0) {
-      setQuotes({});
-      return;
-    }
-
-    const controller = new AbortController();
-    void Promise.all(
-      symbols.map(async (symbol) => {
-        try {
-          return await fetchQuote(symbol, controller.signal);
-        } catch {
-          return null;
-        }
-      }),
-    ).then((results) => {
-      if (controller.signal.aborted) return;
-      setQuotes(
-        Object.fromEntries(
-          results.filter((quote): quote is MarketQuote => quote !== null).map((quote) => [
-            quote.symbol,
-            quote,
-          ]),
-        ),
-      );
-    });
-
-    return () => controller.abort();
-  }, [quoteSymbolsKey]);
-
+  // Demo prices and charts deliberately use the same simulated source.
   const movers: Mover[] = useMemo(
-    () =>
-      holdings
-        .filter((h) => h.assetClass !== 'cash')
-        .map((h) => ({
-          symbol: h.symbol,
-          name: h.name,
-          price: quotes[h.symbol]?.current ?? h.price,
-          changePct: quotes[h.symbol]?.changePercent
-            ? quotes[h.symbol].changePercent / 100
-            : h.dayChangePct,
-        })),
-    [holdings, quotes],
+    () => holdings.filter((h) => h.assetClass !== 'cash').map((h) => ({
+      symbol: h.symbol, name: h.name, price: h.price, changePct: h.dayChangePct,
+    })),
+    [holdings],
   );
 
   // Only symbols that actually moved in that direction belong in each list.
@@ -99,12 +45,16 @@ export function MarketsPage() {
       <PageHeader>
         <div>
           <Eyebrow>Markets</Eyebrow>
-          <Title>Market pulse</Title>
-          <Subtitle>How the symbols you hold are moving today.</Subtitle>
+          <Title>Market Explorer</Title>
+          <Subtitle>Explore official financial datasets and stock charts separately from the simulated portfolio.</Subtitle>
         </div>
       </PageHeader>
 
-      <Breadth aria-label="Today's market breadth">
+      <MarketDatasetPanel />
+      <StockExplorer />
+      <MarketDataHealth />
+      <div><h2>Simulated market data</h2><Subtitle>Illustrative portfolio movements only. Not exchange quotes.</Subtitle></div>
+      <Breadth aria-label="Simulated market breadth">
         <BreadthItem>
           <BreadthLabel>Up today</BreadthLabel>
           <BreadthValue $tone="positive">{upCount}</BreadthValue>
