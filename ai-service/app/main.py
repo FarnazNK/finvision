@@ -26,7 +26,7 @@ from .market_data import FinnhubClient, MarketDataError
 from .public_market_data import FxDays, FxSeries, PublicFxClient
 from .market_catalog import CATALOG, CatalogProvider, presentation
 from .market_archive import configured_archive
-from .market_quant import PublishedFxRiskRequest, cad_portfolio_risk, fx_basket_risk, yield_curve_report
+from .market_quant import PublishedFxRiskRequest, PublishedPortfolioResearchRequest, cad_portfolio_risk, cad_portfolio_research, fx_basket_risk, yield_curve_report
 from .market_catalog import today as market_today
 from sqlalchemy.exc import SQLAlchemyError
 from .observability import RequestMetricsMiddleware, request_metrics
@@ -345,6 +345,16 @@ def published_cad_risk(req: PublishedFxRiskRequest, _: None = Depends(enforce_ra
         raise HTTPException(status_code=503, detail="Reliable published FX data unavailable") from exc
     except (RiskInputError, OverflowError) as exc:
         raise HTTPException(status_code=422, detail="Invalid or insufficient aligned portfolio inputs") from exc
+
+
+@app.post("/api/analytics/cad-portfolio-research")
+def published_cad_research(req: PublishedPortfolioResearchRequest, _: None = Depends(enforce_rate_limit)) -> dict:
+    try:
+        return cad_portfolio_research(req, _quant_dataset, market_today())
+    except MarketDataError as exc:
+        raise HTTPException(status_code=503, detail="Reliable published FX data unavailable") from exc
+    except (RiskInputError, OptimizationError, OverflowError) as exc:
+        raise HTTPException(status_code=422, detail="Invalid, insufficient or infeasible research inputs") from exc
 
 
 @app.get("/api/markets/data-health")

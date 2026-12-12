@@ -34,6 +34,22 @@ yield-level ratios are never used as bond returns. The yield curve is a benchmar
 yield comparison, not a fitted zero-coupon curve. These are retrospective analytics
 on latest published data, not point-in-time backtesting or investment advice.
 
-Next: licensed dated equity histories or authorized CSV integration, portfolio
-optimization and walk-forward strategies over aligned datasets, UI contracts
-and independent evaluation. No new dependencies or paid providers.
+## Portfolio research
+
+POST /api/analytics/cad-portfolio-research extends the dated risk body with an
+optional benchmark (same DatedAsset structure, distinct symbol), lookback
+(20–250 observations, default 60), rebalance_every (10–90, default 21),
+cost_bps (0–100, default 10) and stress_periods (1–20, default 5).
+Requires two or more investable assets and at least 20 price observations
+from the first out-of-sample decision onward. Maximum 12 total series including
+benchmark. All prices use identical dates; benchmark is converted to CAD too,
+but never enters the optimized investment universe.
+
+Returns full-sample risk and optional benchmark comparison (alpha, beta,
+tracking error), long-only in-sample minimum variance/max Sharpe and 15-point
+frontier, separate trailing-window walk-forward strategies with turnover and
+transaction costs, and worst observed constant-weight historical window with
+per-asset cumulative changes. No initial establishment cost; no dividends
+unless present in supplied adjusted prices. Historical stress is not a forward
+scenario forecast. No free equity-feed redistribution is claimed; callers supply
+authorized dated prices. No UI or model changes. No new dependencies or paid providers.

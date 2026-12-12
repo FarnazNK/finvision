@@ -95,3 +95,52 @@ def test_api_uses_published_data_and_fails_closed(monkeypatch):
     assert client.get("/api/analytics/published-yield-curve?days=15").status_code == 400
     monkeypatch.setattr(main, "_quant_dataset", lambda s, d: {**dataset(s), "freshness": "older_than_expected"})
     assert client.get("/api/analytics/published-fx-risk").status_code == 503
+
+
+def research_request():
+    from app.market_quant import PublishedPortfolioResearchRequest
+    dates = [(date(2025, 1, 1)+timedelta(days=i)).isoformat()
+             for i in range(90) if (date(2025, 1, 1)+timedelta(days=i)).weekday() < 5]
+    return PublishedPortfolioResearchRequest(dates=dates, assets=[
+        {"symbol": "A", "currency": "CAD", "prices": [100*math.exp(.001*i+.012*math.sin(i)) for i in range(len(dates))]},
+        {"symbol": "B", "currency": "CAD", "prices": [100*math.exp(.0005*i+.008*math.cos(i)) for i in range(len(dates))]},
+    ], benchmark={"symbol": "INDEX", "currency": "CAD",
+                  "prices": [100*math.exp(.0007*i+.009*math.sin(i+.5)) for i in range(len(dates))]},
+       weights={"A": .5, "B": .5}, lookback=25, rebalance_every=10)
+
+
+def test_research_optimization_backtest_benchmark_and_stress():
+    from app.market_quant import cad_portfolio_research
+    req = research_request()
+    def forbidden(*args):
+        pytest.fail("CAD only must not call provider")
+    result = cad_portfolio_research(req, forbidden, date(2025, 4, 1))
+    assert result["risk"]["benchmark"]["trackingError"] > 0
+    assert result["optimization"]["inSample"] is True
+    assert result["optimization"]["symbols"] == ["A", "B"]
+    assert result["backtest"]["dates"][0] == req.dates[25].isoformat()
+    assert result["backtest"]["initialEstablishmentCostsIncluded"] is False
+    assert len(result["backtest"]["strategies"]["fixed"]["values"]) == len(req.dates)-25
+    assert result["historicalStress"]["windowsExamined"] == len(req.dates)-5
+    assert result["historicalStress"]["portfolioReturn"] < 0
+    assert result["historicalStress"]["startDate"] < result["historicalStress"]["endDate"]
+
+
+def test_research_future_prices_do_not_change_first_decision():
+    from app.market_quant import cad_portfolio_research
+    req = research_request()
+    original = cad_portfolio_research(req, lambda *args: pytest.fail("unexpected fetch"), date(2025, 4, 1))
+    req.assets[0].prices[-1] *= 1.1
+    changed = cad_portfolio_research(req, lambda *args: pytest.fail("unexpected fetch"), date(2025, 4, 1))
+    for strategy in ("min_variance", "max_sharpe", "fixed"):
+        assert original["backtest"]["strategies"][strategy]["weightsHistory"][0] == changed["backtest"]["strategies"][strategy]["weightsHistory"][0]
+
+
+def test_stress_matches_independent_compounding():
+    from app.market_quant import historical_stress
+    result = historical_stress({"A": [100, 110, 99, 99], "B": [100, 100, 90, 90]},
+                               ["2025-01-01", "2025-01-02", "2025-01-03", "2025-01-06"],
+                               {"A": .5, "B": .5}, 1)
+    assert result["portfolioReturn"] == pytest.approx(-.1)
+    assert result["startDate"] == "2025-01-02"
+    assert result["endDate"] == "2025-01-03"

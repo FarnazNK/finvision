@@ -17,7 +17,9 @@ from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
 from .fx_valuation import to_base_prices
 from .market_catalog import FX, YIELDS
 from .market_data import MarketDataError
-from .risk_engine import RiskInputError, risk_report
+from .risk_engine import RiskInputError, risk_report, returns_matrix, normalize_weights, portfolio_returns
+from .portfolio_optimizer import optimization_report
+from .risk_backtesting import walk_forward_backtest
 
 MIN_OBSERVATIONS = 20
 FX_IDS = tuple(FX)
@@ -136,7 +138,7 @@ def yield_curve_report(days: int, loader: DatasetLoader) -> dict:
     }
 
 
-def cad_portfolio_risk(req: PublishedFxRiskRequest, loader: DatasetLoader, as_of: date) -> dict:
+def _cad_inputs(req: PublishedFxRiskRequest, loader: DatasetLoader, as_of: date) -> tuple[dict, dict]:
     """Require exact date alignment; never use a future quote or forward fill."""
     dates = [d.isoformat() for d in req.dates]
     if dates != sorted(set(dates)) or req.dates[-1] > as_of:
@@ -163,10 +165,70 @@ def cad_portfolio_risk(req: PublishedFxRiskRequest, loader: DatasetLoader, as_of
         aligned[key] = {d: rows[d] for d in dates}
     rates = {key[2:5]: list(rows.values()) for key, rows in aligned.items()}
     converted = to_base_prices(prices, currencies, rates, "CAD")
-    return {
+    return converted, {
         "dataMode": "user_supplied_prices_with_published_fx" if required else "user_supplied_prices",
         "baseCurrency": "CAD", "dates": dates, "assetCurrencies": currencies,
         "provenance": _provenance(datasets, aligned),
         "methodology": "User-supplied prices are not independently verified. Exact same-date indicative FX conversion; constant-weight historical risk with 252 observation periods per year. Not a point-in-time backtest or executable valuation.",
-        "risk": risk_report(converted, req.weights, covariance_method=req.covariance_method),
     }
+
+
+def cad_portfolio_risk(req: PublishedFxRiskRequest, loader: DatasetLoader, as_of: date) -> dict:
+    converted, metadata = _cad_inputs(req, loader, as_of)
+    return {**metadata, "risk": risk_report(converted, req.weights, covariance_method=req.covariance_method)}
+
+
+class PublishedPortfolioResearchRequest(PublishedFxRiskRequest):
+    benchmark: DatedAsset | None = None
+    lookback: int = Field(default=60, ge=20, le=250)
+    rebalance_every: int = Field(default=21, ge=10, le=90)
+    cost_bps: FiniteFloat = Field(default=10, ge=0, le=100)
+    stress_periods: int = Field(default=5, ge=1, le=20)
+
+
+def historical_stress(prices: dict, dates: list[str], weights: dict | None, periods: int) -> dict:
+    """Replay the worst observed contiguous return window for fixed initial weights.
+
+    Constant-weight daily rebalancing, no costs; overlapping windows allowed.
+    This is descriptive sample selection, not a scenario forecast.
+    """
+    symbols, returns = returns_matrix(prices)
+    w = normalize_weights(symbols, weights)
+    portfolio = portfolio_returns(returns, w)
+    if not 1 <= periods <= len(portfolio):
+        raise RiskInputError("Stress window exceeds available observations")
+    windows = [(math.prod(1 + float(r) for r in portfolio[i:i+periods])-1, i)
+               for i in range(len(portfolio)-periods+1)]
+    loss, start = min(windows)
+    return {"startDate": dates[start], "endDate": dates[start+periods],
+            "periods": periods, "portfolioReturn": loss, "windowsExamined": len(windows),
+            "assetReturns": {symbol: math.prod(1+float(r) for r in returns[start:start+periods, j])-1
+                             for j, symbol in enumerate(symbols)},
+            "methodology": "Worst observed compounded constant-weight portfolio window, not a forecast; no trading costs."}
+
+
+def cad_portfolio_research(req: PublishedPortfolioResearchRequest, loader: DatasetLoader, as_of: date) -> dict:
+    if len(req.assets) < 2 or len(req.dates) - req.lookback < 20:
+        raise RiskInputError("Research needs two assets and at least twenty observations after lookback")
+    if len(req.assets) > 11 and req.benchmark is not None:
+        raise RiskInputError("At most eleven assets plus benchmark")
+    if req.benchmark and req.benchmark.symbol in {a.symbol for a in req.assets}:
+        raise RiskInputError("Benchmark needs a distinct symbol")
+    # Validate weights against the investable universe, not the benchmark.
+    normalize_weights([a.symbol for a in req.assets], req.weights)
+    combined = req.model_copy(update={"assets": req.assets + ([req.benchmark] if req.benchmark else [])})
+    prices, metadata = _cad_inputs(combined, loader, as_of)
+    benchmark = prices.pop(req.benchmark.symbol) if req.benchmark else None
+    risk = risk_report(prices, req.weights, benchmark=benchmark, covariance_method=req.covariance_method)
+    optimized = optimization_report(prices, current_weights=req.weights, covariance_method=req.covariance_method,
+                                    frontier_points=15)
+    strategies = ("equal_weight", "min_variance", "max_sharpe") + (("fixed",) if req.weights is not None else ())
+    backtest = walk_forward_backtest(prices, strategies=strategies, weights=req.weights, lookback=req.lookback,
+                                     rebalance_every=req.rebalance_every, cost_bps=req.cost_bps,
+                                     covariance_method=req.covariance_method)
+    backtest["dates"] = metadata["dates"][backtest["outOfSampleStartIndex"]:]
+    backtest["initialEstablishmentCostsIncluded"] = False
+    return {**metadata, "methodology": "User-supplied price histories, exact-date published FX where needed. In-sample optimization is separate from trailing-window walk-forward simulation. No initial establishment costs, no dividends unless reflected in input prices, no executable prices or advice.",
+            "benchmarkSymbol": req.benchmark.symbol if req.benchmark else None,
+            "risk": risk, "optimization": optimized, "backtest": backtest,
+            "historicalStress": historical_stress(prices, metadata["dates"], req.weights, req.stress_periods)}
