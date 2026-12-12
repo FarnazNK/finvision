@@ -140,3 +140,11 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [x] Synthetic regression tests added. CI pending; metrics routing, account flows, global body caps and credential changes still outstanding.
 
 - Commit 3ffc14b: backend CI reported 268 passed, one failed, one skipped. The redaction test used `short-secret`, which is exactly 12 characters and valid under the existing password policy. Corrected the synthetic fixture to a 10-character password; no change to authentication policy. Container checks were skipped downstream. Full revalidation pending.
+
+- Commit 40ea5d2: all 11 executed checks passed; optional review skipped. [Checks](https://github.com/FarnazNK/finvision/commit/40ea5d22b8bb1417c3bcba63da968163f9f496b8/checks). Input-validation and redaction regression tests now pass.
+
+### Defect hardening increment 4 (CI pending)
+- [x] Transactions summary counts settled external deposits and withdrawals only, respects visible filters, and refuses mixed currency totals without FX. Regression test covers pending/failed/trades and mixed currencies.
+- [x] Markets no longer requests quotes on initial page visit; explicit load, first-symbol probe before requesting remaining quotes, cap of 20 symbols, separate provider/demo values. Provider configuration discovery and dedicated UI browser coverage remain outstanding.
+- [x] Shorter transaction search placeholder.
+- [ ] Verify latest CI. Account workflows, credentials, other UI and numerical defects remain open.

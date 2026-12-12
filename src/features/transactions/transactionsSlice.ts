@@ -65,3 +65,15 @@ function newestFirst(items: Transaction[]): Transaction[] {
 
 export const makeSelectRecentTransactions = (n: number) =>
   createSelector([selectTransactions], (items) => newestFirst(items).slice(0, n));
+
+
+/** External settled cash flows only, never trades or unsettled activity. */
+export function externalCashFlows(items: readonly Transaction[], currency: string) {
+  const eligible = items.filter(tx => tx.status === 'settled' &&
+    (tx.type === 'deposit' || tx.type === 'withdrawal'));
+  if (eligible.some(tx => tx.currency !== currency)) return null;
+  return {
+    deposits: eligible.filter(tx => tx.type === 'deposit').reduce((sum, tx) => sum + Math.abs(tx.amount), 0),
+    withdrawals: eligible.filter(tx => tx.type === 'withdrawal').reduce((sum, tx) => sum + Math.abs(tx.amount), 0),
+  };
+}

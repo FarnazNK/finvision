@@ -3,6 +3,7 @@ import { useAppStore } from '@/app/hooks';
 import { selectCurrency } from '@/features/ui/uiSlice';
 import {
   selectFilteredTransactions,
+  externalCashFlows,
   selectTxFilter,
   selectTxSearch,
   type TxFilter,
@@ -30,6 +31,7 @@ export function TransactionsPage() {
   const filter = useAppStore(selectTxFilter);
   const search = useAppStore(selectTxSearch);
   const items = useAppStore(selectFilteredTransactions);
+  const flows = externalCashFlows(items, currency);
 
   return (
     <Page>
@@ -43,15 +45,15 @@ export function TransactionsPage() {
 
       <SummaryGrid>
         <SummaryCard><SummaryLabel>Visible activity</SummaryLabel><SummaryValue>{items.length}</SummaryValue></SummaryCard>
-        <SummaryCard><SummaryLabel>Incoming cash flow</SummaryLabel><SummaryValue>{formatMoney(items.filter((tx) => tx.amount > 0).reduce((sum, tx) => sum + tx.amount, 0), { currency })}</SummaryValue></SummaryCard>
-        <SummaryCard><SummaryLabel>Outgoing cash flow</SummaryLabel><SummaryValue>{formatMoney(items.filter((tx) => tx.amount < 0).reduce((sum, tx) => sum + Math.abs(tx.amount), 0), { currency })}</SummaryValue></SummaryCard>
+        <SummaryCard><SummaryLabel>Settled deposits (visible)</SummaryLabel><SummaryValue>{flows ? formatMoney(flows.deposits, { currency }) : "FX required"}</SummaryValue></SummaryCard>
+        <SummaryCard><SummaryLabel>Settled withdrawals (visible)</SummaryLabel><SummaryValue>{flows ? formatMoney(flows.withdrawals, { currency }) : "FX required"}</SummaryValue></SummaryCard>
       </SummaryGrid>
       <Toolbar>
         <SearchWrap>
           <Input
             label="Search transactions"
             hideLabel
-            placeholder="Search by symbol, type, or description"
+            placeholder="Search transactions"
             value={search}
             onChange={(e) => searchChanged(e.target.value)}
             iconStart={

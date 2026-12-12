@@ -20,6 +20,9 @@ export function MarketsPage() {
   const holdings = useAppStore(selectHoldings);
   const history = useAppStore(selectMarketHistory);
   const [quotes, setQuotes] = useState<Record<string, MarketQuote>>({});
+  const [request, setRequest] = useState(0);
+  const [quoteBusy, setQuoteBusy] = useState(false);
+  const [quoteMessage, setQuoteMessage] = useState('Provider quotes are loaded only on request.');
 
   // Simulated price ticks replace the holdings array frequently. Depend on the
   // stable set of symbols instead so we do not refetch every quote on each tick.
@@ -36,6 +39,7 @@ export function MarketsPage() {
   );
 
   useEffect(() => {
+    if (!request) return;
     const symbols = quoteSymbolsKey ? quoteSymbolsKey.split('|') : [];
     if (symbols.length === 0) {
       setQuotes({});
@@ -43,16 +47,24 @@ export function MarketsPage() {
     }
 
     const controller = new AbortController();
-    void Promise.all(
-      symbols.map(async (symbol) => {
-        try {
-          return await fetchQuote(symbol, controller.signal);
-        } catch {
-          return null;
-        }
-      }),
-    ).then((results) => {
+    setQuoteBusy(true);
+    setQuotes({});
+    setQuoteMessage('Loading provider quotes…');
+    // Try one symbol first. A disabled or unavailable provider must not trigger a burst.
+    void (async () => {
+      let first: MarketQuote;
+      try { first = await fetchQuote(symbols[0], controller.signal); }
+      catch { return []; }
+      if (controller.signal.aborted) return [];
+      const rest = await Promise.all(symbols.slice(1, 20).map(async symbol => {
+        try { return await fetchQuote(symbol, controller.signal); }
+        catch { return null; }
+      }));
+      return [first, ...rest];
+    })().then((results) => {
       if (controller.signal.aborted) return;
+      setQuoteBusy(false);
+      setQuoteMessage(results.length ? 'Provider quotes (not used for demo valuations).' : 'Provider unavailable or first symbol has no quote. No simulated substitution.');
       setQuotes(
         Object.fromEntries(
           results.filter((quote): quote is MarketQuote => quote !== null).map((quote) => [
@@ -64,7 +76,7 @@ export function MarketsPage() {
     });
 
     return () => controller.abort();
-  }, [quoteSymbolsKey]);
+  }, [quoteSymbolsKey, request]);
 
   const movers: Mover[] = useMemo(
     () =>
@@ -103,6 +115,8 @@ export function MarketsPage() {
       </PageHeader>
 
       <Card title="Provider quotes" description="Finnhub quotes, where configured. Missing quotes are not replaced with simulated values.">
+        <button type="button" disabled={quoteBusy || !quoteSymbolsKey} onClick={() => setRequest(n => n + 1)}>Load provider quotes</button>
+        <p role="status">{quoteMessage}</p>
         {Object.values(quotes).filter(q => q.current > 0 && q.timestamp > 0).length === 0
           ? <p>No verified provider quotes available.</p>
           : <List>{Object.values(quotes).filter(q => q.current > 0 && q.timestamp > 0).map(q =>
