@@ -156,7 +156,7 @@ export function StockExplorer() {
     <Panel>
       <p>TradingView data may be delayed. Loading the external chart shares your connection with TradingView; FinVision does not extract its prices.</p>
       <Controls>
-        <label>Symbol<select value={symbol} onChange={e => setSymbol(e.target.value)}>
+        <label htmlFor="stock-explorer-symbol">Symbol<select id="stock-explorer-symbol" aria-label="Symbol" value={symbol} onChange={e => setSymbol(e.target.value)}>
           {stocks.map(s => <option key={s}>{s}</option>)}
         </select></label>
         <button type="button" onClick={() => setEnabled(v => !v)}>{enabled ? 'Unload external chart' : 'Load external chart'}</button>

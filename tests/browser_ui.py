@@ -59,7 +59,10 @@ with sync_playwright() as playwright:
         expect(page.get_by_role("heading", name="Market Explorer", exact=True)).to_be_visible()
         expect(page.get_by_role("heading", name="Stock and ETF explorer")).to_be_visible()
         expect(page.get_by_role("list", name="Saved instruments")).to_be_visible()
-        page.get_by_label("Symbol", exact=True).select_option("NASDAQ:MSFT")
+        symbol_select = page.get_by_role("combobox", name="Symbol", exact=True)
+        expect(symbol_select).to_be_visible()
+        symbol_select.select_option("NASDAQ:MSFT")
+        expect(symbol_select).to_have_value("NASDAQ:MSFT")
         expect(page.get_by_text("MSFT · Price analysis", exact=True)).to_be_visible()
         assert page.locator("iframe[title='TradingView stock chart']").count() == 0
         page.evaluate("window.scrollTo(0, 0)")
