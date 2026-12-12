@@ -23,7 +23,6 @@ FinVision is an open-source investment analytics platform for portfolio monitori
 - [Financial AI and governance](#financial-ai-and-governance)
 - [Application experience](#application-experience)
 - [Architecture](#architecture)
-- [Agentic software factory](#agentic-software-factory)
 - [Validation and evidence](#validation-and-evidence)
 - [Run locally](#run-locally)
 - [Limitations and next priorities](#limitations-and-next-priorities)
@@ -212,33 +211,12 @@ flowchart TD
 | Quantitative engine | Portfolio risk, covariance estimation, constrained optimization, backtesting and FX valuation | NumPy, SciPy |
 | Financial AI | Tool-based analysis, privacy masking, numerical citations and deterministic fallback | Python analytics, optional Anthropic model, local MCP |
 | Data and persistence | Synthetic demo history, submitted financial inputs, saved holdings and optional market quotes | PostgreSQL, Finnhub adapter |
-| Delivery and engineering | Automated tests, security checks, deployment and separately governed software factory | GitHub Actions, GitHub Pages, Vercel, Docker/GHCR, LangGraph, Ollama, Git worktree |
+| Delivery and engineering | Automated tests, security checks and deployment | GitHub Actions, GitHub Pages, Vercel, Docker/GHCR |
 | Local infrastructure | Container orchestration and monitoring demonstrations | Kubernetes, Prometheus, Grafana; optional AWS AgentCore demonstration |
 
-**Deployment boundaries:** GitHub Pages hosts the frontend and Vercel hosts the API. The local MCP server and runner-local software factory are separate from the public application. The investment review uses synthetic or submitted inputs; its report is for human review, not trade execution or certified compliance. Optional market data and billing require configuration.
+**Deployment boundaries:** GitHub Pages hosts the frontend and Vercel hosts the API. The local MCP server is separate from the public application. The investment review uses synthetic or submitted inputs; its report is for human review, not trade execution or certified compliance. Optional market data and billing require configuration.
 
 [Engineering details](docs/engineering.md) · [Quantitative methodology](docs/quantitative-finance.md) · [Financial AI](docs/financial-ai.md) · [API reference](https://finvision-api.vercel.app/docs)
-
-## Agentic software factory
-
-A separate engineering subsystem proposes repository changes from scoped maintainer issues. LangGraph orchestrates architect, developer, security and QA roles using runner-local Qwen2.5-Coder 3B through Ollama.
-
-```mermaid
-flowchart LR
-    I["Approved issue and files"] --> P["Architect / developer"]
-    P --> R["Security + QA review"]
-    R --> T["Independent validation"]
-    T -->|Pass| B["Candidate branch"]
-    T -->|Fail| X["Bounded repair or stop"]
-    X --> T
-    B --> H["Human PR and merge review"]
-```
-
-Disposable Git worktrees isolate candidate validation and branch publication from the original checkout. The factory restricts writable files, checks base-file hashes, uses fixed validation commands and separates inference from write-enabled publication. Model review is not a hardened sandbox or a replacement for independent human review.
-
-**Demonstrated outcome:** [Issue #79](https://github.com/FarnazNK/finvision/issues/79) produced a reviewed and validated documentation-only change. The branch was pushed, but automatic PR creation was blocked by repository permissions. [PR #82](https://github.com/FarnazNK/finvision/pull/82) was created manually. The historical [factory run](https://github.com/FarnazNK/finvision/actions/runs/47464652043) remains unsuccessful; a fully green end-to-end execution is pending. Model API charges for that pilot were $0.
-
-[Factory operating procedure](docs/agentic-factory.md) · [Workflow](.github/workflows/factory-implementation.yml) · [Graph](scripts/factory_graph.py) · [Engineering evidence](docs/engineering.md)
 
 ## Validation and evidence
 
@@ -283,7 +261,7 @@ No paid model key is required for deterministic assistant responses. Optional in
 - **Data and models:** Demo history is simulated, with constant parameters and static holdings. Historical mean return estimates are noisy; Gaussian VaR simplifies tail risk.
 - **AI and privacy:** The runner-local Qwen2.5 7B evaluation passed all 20 cases in the linked validation run; this is a bounded synthetic evaluation, not a production accuracy guarantee. Optional paid AI review requires explicit opt-in. Signed-in insights load saved holdings and verified USD quotes server-side; anonymous demo snapshots are browser-supplied. Free-text exposure and pattern-based screening limit assurance.
 - **Research:** In-memory retrieval prototype without persistent, user-isolated document storage.
-- **Engineering:** Factory publication now stops at a validated branch and provides a manual PR link; updated dependency constraints are audited separately. A fully green factory run is still pending. Billing is optional test mode.
+- **Engineering:** Dependency constraints are audited separately. Billing is optional test mode.
 
 [Full limitations and development priorities](docs/limitations.md)
 
@@ -294,8 +272,7 @@ No paid model key is required for deterministic assistant responses. Optional in
 | [Investment process](docs/investment-process.md) | Data quality, policy checks, scenario analysis and cash-flow returns |
 | [Quantitative finance](docs/quantitative-finance.md) | Model assumptions, methods, tests and API contracts |
 | [Financial AI](docs/financial-ai.md) | Assistant internals, privacy, MCP and evaluation design |
-| [Engineering](docs/engineering.md) | Architecture, agent harness, factory controls, billing and evidence |
-| [Factory operating procedure](docs/agentic-factory.md) | Workflow, scope and trust boundaries |
+| [Engineering](docs/engineering.md) | Architecture, agent harness, billing and evidence |
 | [Market data lab](docs/market-data-lab.md) | Local q analytics, free IEX feed and licensing boundaries |
 | [Setup](docs/setup.md) | Installation, integrations and test-mode billing |
 | [Limitations](docs/limitations.md) | Detailed constraints, local infrastructure and roadmap |

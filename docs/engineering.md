@@ -2,64 +2,6 @@
 
 [Back to FinVision](../README.md)
 
-## Agentic Software Factory
-
-**Goal:** automate a scoped engineering task from a GitHub issue to a tested code proposal, without granting the AI unrestricted repository access or authority to merge.
-
-The factory runs on a standard GitHub-hosted CPU runner in this public repository. It uses LangGraph for stateful orchestration, Ollama for runner-local inference and Qwen2.5-Coder 3B as the coding model. The architect, developer and reviewer roles are separate model calls using the same model, not separately trained agents.
-
-```mermaid
-flowchart TD
-    A["Maintainer issue + 1–4 approved files"] --> B["Architect: plan and acceptance criteria"]
-    B --> C["Developer: structured replacement files"]
-    C --> D["Security / privacy reviewer"]
-    C --> E["Correctness / QA reviewer"]
-    D --> F{"Both approve?"}
-    E --> F
-    F -->|First rejection| R["Bounded review-driven repair"]
-    R --> D
-    R --> E
-    F -->|Rejected again| X["Stop: no publication"]
-    F -->|Approved| G["Independent CI validation"]
-    G -->|Failed| H["Clean runner: repair and review"]
-    H --> I["Independent revalidation"]
-    I -->|Failed| X
-    G -->|Passed| J["Publish candidate branch"]
-    I -->|Passed| J
-    J --> K["Human PR review and merge decision"]
-```
-
-### Agent responsibilities and tooling
-
-| Component | Responsibility |
-| --- | --- |
-| Architect | Reads the issue, source files and project rules; generates a plan and acceptance criteria. |
-| Developer | Produces structured JSON containing replacement content for approved files only. |
-| Security / privacy reviewer | Looks for unsafe changes and weakened privacy or security guarantees. |
-| Correctness / QA reviewer | Reviews the implementation against the requirement and expected behavior. |
-| Repair developer | Receives review findings or failed check names and attempts a bounded correction. |
-| LangGraph | Coordinates shared state, parallel reviewer nodes, conditional routing and repair. |
-| GitHub Actions | Separates proposal, validation, repair, revalidation and publishing into jobs. |
-| Ollama + Qwen2.5-Coder 3B | Runs the coding model on the runner CPU without paid inference or hosted model API keys. |
-
-### Engineering controls
-
-- **Scope:** open maintainer-associated issues, one to four explicitly approved existing files, bounded file sizes, SHA-256 base-file checks and an allowlist that excludes tests, workflows, dependencies and sensitive financial/authentication/privacy modules.
-- **Validation:** fixed commands for TypeScript checking, linting, Jest, production build, npm dependency audit, pytest and offline assistant evaluations. The model does not choose shell commands.
-- **Separation of duties:** inference and validation run separately from the write-enabled publishing job. A failed revalidation blocks publishing. Model review is not a substitute for tests or human review, and the validation runner is not a hardened sandbox.
-- **Human governance:** no autonomous merge or deployment. Maintainers approve scope, review the branch/PR and require normal CI before merging.
-- **Observability:** run summaries capture per-role duration, token usage, estimated model API cost, review findings and validation artifacts.
-
-### Demonstrated execution
-
-[Issue #79](https://github.com/FarnazNK/finvision/issues/79) asked the factory to improve documentation in an existing responsive utility without altering behavior. In [workflow run #4](https://github.com/FarnazNK/finvision/actions/runs/47464652043), proposal generation, AI review, independent validation and branch push succeeded. Automatic PR creation was blocked by repository permissions, making the overall workflow unsuccessful; [PR #82](https://github.com/FarnazNK/finvision/pull/82) was created manually and was open at the documented demonstration.
-
-This is evidence of the core pipeline working on a small synthetic task, not proof of autonomous feature development. A fully green end-to-end run is still pending. The current workflow attempts automatic PR creation; the intended follow-up is to remove that command and retain manual PR creation/approval. Updating vulnerable LangGraph dependencies is also outstanding.
-
-**Cost:** zero model API charges for the pilot, subject to standard public-repository GitHub runner and artifact usage terms. The factory is not a continuously hosted service.
-
-[Planning workflow](https://github.com/FarnazNK/finvision/actions/workflows/factory-plan.yml) · [Implementation workflow](https://github.com/FarnazNK/finvision/actions/workflows/factory-implementation.yml) · [Operating procedure](agentic-factory.md) · [Orchestrator](../scripts/factory_orchestrator.py) · [LangGraph implementation](../scripts/factory_graph.py) · [Validation checks](../scripts/factory_checks.py) · [Factory tests](../scripts/test_factory_orchestrator.py)
-
 ## AI Harness — Claude Code, MCP, skills and hooks
 
 The repository ships its own coding-agent setup, so an agent keeps the product's guarantees without being reminded:
@@ -81,7 +23,6 @@ The setup is tested ([`ai-service/tests/test_claude_setup.py`](../ai-service/tes
 
 | Claim | Inspect the implementation or test |
 | --- | --- |
-| Agentic software factory (partial live demonstration) | [Workflow run #4](https://github.com/FarnazNK/finvision/actions/runs/47464652043), [manual PR #82](https://github.com/FarnazNK/finvision/pull/82), [graph](../scripts/factory_graph.py); automatic PR creation blocked, full green run pending |
 | Claude Code harness, skills, hooks and reviewer subagents | [Project rules](../CLAUDE.md), [settings](../.claude/settings.json), [agents](../.claude/agents/), [skills](../.claude/skills/), [harness tests](../ai-service/tests/test_claude_setup.py) |
 | MCP tools with deterministic portfolio analytics | [Configuration](../.mcp.json), [server](../ai-service/app/mcp_server.py), [MCP tests](../ai-service/tests/test_mcp_server.py) |
 | Stripe subscriptions, signed/idempotent webhook and server-side entitlement | [Billing implementation](../ai-service/app/billing.py), [billing tests](../ai-service/tests/test_billing.py), [test-mode setup](setup.md#turn-on-stripe-billing-test-mode) |
