@@ -8,6 +8,7 @@ import { Sparkline } from '@/components/charts/Sparkline';
 import { formatMoney, formatPercent } from '@/utils/format';
 import { media } from '@/utils/responsive';
 import { PublicFxPanel } from '@/features/markets/PublicFxPanel';
+import { MarketDatasetPanel, MarketDataHealth, StockExplorer } from '@/features/markets/MarketDatasetPanel';
 
 interface Mover {
   symbol: string;
@@ -51,6 +52,9 @@ export function MarketsPage() {
       </PageHeader>
 
       <PublicFxPanel />
+      <MarketDatasetPanel />
+      <StockExplorer />
+      <MarketDataHealth />
       <div><h2>Simulated market data</h2><Subtitle>Illustrative portfolio movements only. Not exchange quotes.</Subtitle></div>
       <Breadth aria-label="Simulated market breadth">
         <BreadthItem>

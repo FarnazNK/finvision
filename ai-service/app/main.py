@@ -24,6 +24,9 @@ from .demo_portfolio import is_demo_portfolio
 from .llm import generate_insight
 from .market_data import FinnhubClient, MarketDataError
 from .public_market_data import FxDays, FxSeries, PublicFxClient
+from .market_catalog import CATALOG, CatalogProvider, presentation
+from .market_archive import configured_archive
+from sqlalchemy.exc import SQLAlchemyError
 from .observability import RequestMetricsMiddleware, request_metrics
 from .persistence import HoldingRecord, SessionLocal, UserRecord
 from .rag import Document, InMemoryRetriever
@@ -70,6 +73,8 @@ app = FastAPI(title="FinVision AI Service", version="1.1.0")
 retriever = InMemoryRetriever()
 market_client = FinnhubClient()
 public_fx_client = PublicFxClient()
+catalog_provider = CatalogProvider()
+market_archive = configured_archive()
 app.add_middleware(RequestMetricsMiddleware)
 
 allowed_origins = [
@@ -261,6 +266,63 @@ def create_holding(
 
 def _market_error(exc: MarketDataError) -> HTTPException:
     return HTTPException(status_code=503, detail=str(exc))
+
+
+def _archive_entry(series: str) -> dict | None:
+    if market_archive is None:
+        return None
+    try:
+        return market_archive.get(series)
+    except SQLAlchemyError:
+        # Archive is optional; no production credentials or exception details are exposed.
+        return None
+
+
+@app.get("/api/markets/catalog")
+def public_catalog(_: None = Depends(enforce_rate_limit)) -> dict:
+    return {"series": [{"id": key, "label": label} for key, label in CATALOG.items()]}
+
+
+@app.get("/api/markets/dataset")
+def public_dataset(series: str, days: int = 90, _: None = Depends(enforce_rate_limit)) -> dict:
+    if series not in CATALOG or days not in (30, 90, 365):
+        raise HTTPException(status_code=400, detail="Unsupported dataset or range")
+    stored = _archive_entry(series)
+    if stored and stored["payload"]:
+        try:
+            result = presentation(stored["payload"], days, origin="archive",
+                                  last_attempt=stored["last_attempt"], status=stored["status"])
+            if result["freshness"] == "recent" and stored["status"] == "success":
+                return result
+        except MarketDataError:
+            pass
+    try:
+        return presentation(catalog_provider.fetch(series), days, origin="provider",
+                            last_attempt=stored["last_attempt"] if stored else None,
+                            status=stored["status"] if stored else None)
+    except MarketDataError as exc:
+        if stored and stored["payload"]:
+            try:
+                return presentation(stored["payload"], days, origin="archive_fallback",
+                                    last_attempt=stored["last_attempt"], status=stored["status"])
+            except MarketDataError:
+                pass
+        raise HTTPException(status_code=503, detail="Published dataset unavailable") from exc
+
+
+@app.get("/api/markets/data-health")
+def public_data_health(_: None = Depends(enforce_rate_limit)) -> dict:
+    rows = []
+    for key, label in CATALOG.items():
+        entry = _archive_entry(key)
+        data = entry["payload"] if entry else None
+        rows.append({"series": key, "label": label,
+                     "status": entry["status"] if entry else "not_recorded",
+                     "lastAttempt": entry["last_attempt"] if entry else None,
+                     "asOf": data["observations"][-1]["date"] if data else None,
+                     "count": len(data["observations"]) if data else 0,
+                     "missing": data["missing"] if data else None})
+    return {"archiveConfigured": market_archive is not None, "series": rows}
 
 
 @app.get("/api/markets/public-fx")
