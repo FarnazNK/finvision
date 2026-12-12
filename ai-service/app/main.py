@@ -10,7 +10,8 @@ from threading import BoundedSemaphore, Lock
 
 import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
+from fastapi.exceptions import RequestValidationError
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -26,6 +27,7 @@ from .demo_portfolio import is_demo_portfolio
 from .llm import generate_insight
 from .market_data import FinnhubClient, MarketDataError
 from .observability import RequestMetricsMiddleware, request_metrics
+from .request_limits import BoundedJsonBody
 from .persistence import HoldingRecord, SessionLocal, UserRecord
 from .rag import Document, InMemoryRetriever
 from .fx_valuation import FxRates, rates_from_quotes, to_base_prices, value_portfolio
@@ -55,6 +57,7 @@ from .schemas import (
     MarketSearchResponse,
     AuthResponse,
     HoldingCreate,
+    ValidatedHoldingCreate,
     HoldingResponse,
     LoginRequest,
     RegisterRequest,
@@ -68,9 +71,21 @@ from .schemas import (
 )
 
 app = FastAPI(title="FinVision AI Service", version="1.1.0")
+
+
+@app.exception_handler(RequestValidationError)
+async def safe_validation_error(request: Request, exc: RequestValidationError):
+    # Do not echo input, context, raw JSON, passwords or non-finite numbers.
+    auth = request.url.path.startswith("/api/auth/")
+    errors = [{"loc": list(e["loc"]), "type": e["type"],
+               "msg": "Invalid authentication input" if auth else e["msg"]}
+              for e in exc.errors()[:20]]
+    return JSONResponse(status_code=422, content={"detail": errors})
+
 retriever = InMemoryRetriever()
 market_client = FinnhubClient()
 app.add_middleware(RequestMetricsMiddleware)
+app.add_middleware(BoundedJsonBody)
 
 allowed_origins = [
     origin.strip()
@@ -248,7 +263,7 @@ def list_holdings(user: UserRecord = Depends(current_user)) -> list[HoldingRespo
 
 @app.post("/api/portfolio/holdings", response_model=HoldingResponse, status_code=201)
 def create_holding(
-    req: HoldingCreate,
+    req: ValidatedHoldingCreate,
     user: UserRecord = Depends(current_user),
 ) -> HoldingResponse:
     record = HoldingRecord(

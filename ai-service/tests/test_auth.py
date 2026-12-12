@@ -60,3 +60,24 @@ def test_blank_holding_rejected_before_persistence():
     holding["name"] = "  Synthetic asset  "
     created = client.post("/api/portfolio/holdings", headers=headers, json=holding)
     assert created.status_code == 201 and created.json()["name"] == "Synthetic asset"
+
+
+def test_invalid_registration_and_password_redaction():
+    for route in ("/api/auth/register", "/api/auth/login"):
+        response = client.post(route, json={"email": "synthetic@example.com", "password": "short-secret"})
+        assert response.status_code == 422
+        assert "short-secret" not in response.text
+        assert all("input" not in e for e in response.json()["detail"])
+    response = client.post("/api/auth/register", json={"email": "notanemail",
+                          "password": "correct horse battery staple"})
+    assert response.status_code == 422
+
+
+def test_new_holding_symbol_and_currency_validation():
+    from app.schemas import ValidatedHoldingCreate
+    from pydantic import ValidationError
+    import pytest
+    base = {"symbol": "AAA", "name": "Synthetic asset", "quantity": 1, "costBasis": 10}
+    for invalid in ({"symbol": "<script>"}, {"currency": "ZZZ"}):
+        with pytest.raises(ValidationError):
+            ValidatedHoldingCreate.model_validate({**base, **invalid})

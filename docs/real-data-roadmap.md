@@ -128,3 +128,13 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [x] Daily portfolio return denominator corrected to previous value; +10% regression case.
 - [x] Synthetic rejection/concurrency/cache tests added.
 - [ ] Verify CI and benchmark accepted worst-case latency. Distributed throttling remains unresolved; process-local limits are not a global serverless quota.
+
+- Commit 70ef70d: all 11 executed checks passed; optional review skipped. [Checks](https://github.com/FarnazNK/finvision/commit/70ef70dfabf82a89182646f9c6031bcb00998392/checks). Distributed limiting and worst-case latency benchmark remain outstanding.
+
+### Defect hardening increment 3 (CI pending)
+- [x] Reject negative/non-finite snapshot values and bound holdings/transactions/text fields; use explicit supported currencies and safe ticker syntax.
+- [x] Validate new holding symbol/currency without changing legacy holding response contract.
+- [x] Validate new registration email syntax; preserve existing login behavior for legacy accounts.
+- [x] Redact validation error input/context, including passwords; avoid non-finite JSON serialization failures.
+- [x] Enforce 1 MB streamed body limit on insights and valuation before parsing, including requests without content length.
+- [x] Synthetic regression tests added. CI pending; metrics routing, account flows, global body caps and credential changes still outstanding.

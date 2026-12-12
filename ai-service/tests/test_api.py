@@ -61,3 +61,24 @@ def test_recent_activity_full_timestamp_and_verification_failure(monkeypatch):
         PortfolioSnapshot.model_validate(portfolio), guardrail=None)
     assert rejected.guardrail == "refused:unverified_numbers"
     assert not rejected.citations and "1234" not in rejected.answer
+
+
+def test_invalid_snapshot_values_are_rejected_without_echo(monkeypatch):
+    import json
+    monkeypatch.setenv("FINVISION_API_KEY", "test-api-key")
+    headers = {"Authorization": "Bearer test-api-key", "Content-Type": "application/json"}
+    for field, value in [("price", -100), ("price", float("nan")), ("quantity", float("inf")),
+                         ("symbol", "<script>"), ("currency", "ZZZ")]:
+        holding = {**PAYLOAD["portfolio"]["holdings"][0], field: value}
+        payload = {**PAYLOAD, "portfolio": {**PAYLOAD["portfolio"], "holdings": [holding]}}
+        r = client.post("/api/insights", content=json.dumps(payload), headers=headers)
+        assert r.status_code == 422
+        assert all("input" not in e for e in r.json()["detail"])
+
+
+def test_snapshot_count_and_body_limits():
+    holding = PAYLOAD["portfolio"]["holdings"][0]
+    body = {**PAYLOAD, "portfolio": {**PAYLOAD["portfolio"], "holdings": [holding]*501}}
+    assert client.post("/api/insights", json=body).status_code == 422
+    assert client.post("/api/insights", content=b"x"*1_000_001,
+                       headers={"Content-Type": "application/json"}).status_code == 413

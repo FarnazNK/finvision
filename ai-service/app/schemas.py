@@ -5,7 +5,10 @@ stable contracts for the document-grounded Research Assistant.
 """
 from __future__ import annotations
 
-from typing import Literal, Optional
+import re
+from typing import Annotated, Literal, Optional
+
+from pydantic import BeforeValidator
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -14,35 +17,59 @@ TxnType = Literal["buy", "sell", "dividend", "deposit", "withdrawal", "fee"]
 TxnStatus = Literal["settled", "pending", "failed"]
 
 
+# Explicit supported currencies for portfolio inputs. Do not silently treat an
+# unknown three-letter string as a currency. Extend with a reviewed FX contract.
+SUPPORTED_CURRENCIES = frozenset(
+    "USD CAD EUR GBP JPY CHF AUD NZD CNY HKD SGD INR SEK NOK DKK MXN BRL ZAR KRW PLN "
+    "CZK HUF ILS AED SAR TWD THB IDR MYR PHP TRY CLP COP PEN ARS ISK".split()
+)
+
+
+def _currency(value):
+    if not isinstance(value, str) or value.strip().upper() not in SUPPORTED_CURRENCIES:
+        raise ValueError("Unsupported portfolio currency")
+    return value.strip().upper()
+
+
+def _symbol(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Z0-9][A-Z0-9.:-]{0,19}", value.strip().upper(), flags=re.ASCII):
+        raise ValueError("Invalid portfolio symbol")
+    return value.strip().upper()
+
+
+CurrencyCode = Annotated[str, BeforeValidator(_currency)]
+TickerSymbol = Annotated[str, BeforeValidator(_symbol)]
+
+
 class Holding(BaseModel):
-    id: str
-    symbol: str
-    name: str
+    id: str = Field(max_length=100)
+    symbol: TickerSymbol
+    name: str = Field(max_length=200)
     assetClass: AssetClass
-    quantity: float
-    costBasis: float
-    price: float
-    dayChangePct: float
-    currency: str = "USD"
+    quantity: float = Field(ge=0, le=1e12, allow_inf_nan=False)
+    costBasis: float = Field(ge=0, le=1e12, allow_inf_nan=False)
+    price: float = Field(ge=0, le=1e12, allow_inf_nan=False)
+    dayChangePct: float = Field(ge=-1, le=1e6, allow_inf_nan=False)
+    currency: CurrencyCode = "USD"
 
 
 class Transaction(BaseModel):
-    id: str
-    date: str
+    id: str = Field(max_length=100)
+    date: str = Field(max_length=40)
     type: TxnType
-    symbol: Optional[str] = None
-    description: str
-    amount: float
-    currency: str = "USD"
+    symbol: Optional[TickerSymbol] = None
+    description: str = Field(max_length=500)
+    amount: float = Field(ge=-1e18, le=1e18, allow_inf_nan=False)
+    currency: CurrencyCode = "USD"
     status: TxnStatus
 
 
 class PortfolioSnapshot(BaseModel):
     """The context the client sends so answers are grounded in this account."""
 
-    holdings: list[Holding] = Field(default_factory=list)
-    transactions: list[Transaction] = Field(default_factory=list)
-    baseCurrency: str = "USD"
+    holdings: list[Holding] = Field(default_factory=list, max_length=500)
+    transactions: list[Transaction] = Field(default_factory=list, max_length=2000)
+    baseCurrency: CurrencyCode = "USD"
 
 
 class InsightsRequest(BaseModel):
@@ -152,12 +179,26 @@ class MarketSearchResponse(BaseModel):
 
 
 class RegisterRequest(BaseModel):
-    email: str = Field(..., min_length=5, max_length=320)
+    email: str = Field(..., min_length=5, max_length=254)
     password: str = Field(..., min_length=12, max_length=128)
 
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, value):
+        value = value.strip().lower()
+        local, sep, domain = value.rpartition("@")
+        if (not sep or not 1 <= len(local) <= 64
+                or not re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+", local)
+                or local.startswith(".") or local.endswith(".") or ".." in local
+                or not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", domain)):
+            raise ValueError("Enter a valid email address")
+        return value
 
-class LoginRequest(RegisterRequest):
-    pass
+
+class LoginRequest(BaseModel):
+    # Keep existing accounts able to sign in; stricter registration applies to new accounts.
+    email: str = Field(..., min_length=5, max_length=320)
+    password: str = Field(..., min_length=12, max_length=128)
 
 
 class AuthResponse(BaseModel):
@@ -189,6 +230,12 @@ class HoldingCreate(BaseModel):
 
 class HoldingResponse(HoldingCreate):
     id: int
+
+
+class ValidatedHoldingCreate(HoldingCreate):
+    """Validate new writes without making old stored symbols/currencies unreadable."""
+    symbol: TickerSymbol
+    currency: CurrencyCode = "USD"
 
 MAX_RISK_SYMBOLS = 20
 MAX_RISK_PERIODS = 2520  # ten years of daily closes
