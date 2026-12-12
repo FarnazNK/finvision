@@ -15,6 +15,7 @@ const pct = (v: number) => (v * 100).toFixed(2) + '%';
 export function InvestmentReviewPanel() {
   const [report, setReport] = useState<z.infer<typeof schema>>();
   const [raw, setRaw] = useState<unknown>();
+  const [reportDate, setReportDate] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [limit, setLimit] = useState(30);
@@ -33,7 +34,7 @@ export function InvestmentReviewPanel() {
           scenarios: [{ name: 'Equity shock −20%', shocks: equity }, { name: 'Bond price shock −10%', shocks: bond }, { name: 'Combined shock', shocks: { ...equity, ...bond } }] }) });
       if (!response.ok) throw new Error('Review failed');
       const result: unknown = await response.json();
-      setReport(schema.parse(result)); setRaw(result);
+      setReport(schema.parse(result)); setRaw(result); setReportDate(dates[dates.length - 1]);
     } catch { setError('Review unavailable. No substitute results have been generated.'); }
     finally { setBusy(false); }
   }
@@ -41,9 +42,25 @@ export function InvestmentReviewPanel() {
     const url = URL.createObjectURL(new Blob([JSON.stringify(raw, null, 2)], { type: 'application/json' }));
     const link = document.createElement('a'); link.href = url; link.download = 'finvision-synthetic-review.json'; link.click(); URL.revokeObjectURL(url);
   }
+  function downloadSummary() {
+    if (!report) return;
+    const text = [
+      'FINVISION | INVESTMENT COMMITTEE REVIEW', 'Fixed synthetic USD example; not the edited Portfolio Lab allocation.',
+      'Data through: ' + reportDate, 'Status: ' + report.status.replace(/_/g, ' '),
+      'Data quality: ' + (report.quality.passed ? 'Passed input checks' : 'Blocked') + ' | ' + report.quality.assets + ' assets | ' + report.quality.observations + ' observations',
+      ...report.quality.errors.map(e=>'Error: '+e), ...report.quality.warnings.map(w=>'Warning: '+w),
+      '', 'POLICY CHECKS', ...report.policy.map(p=>p.rule.replace(/_/g,' ') + ': observed ' + pct(p.observed) + '; limit ' + pct(p.limit) + '; ' + (p.passed?'Pass':'Exception')),
+      '', 'SCENARIOS', ...report.scenarios.map(s=>s.name + ': ' + pct(s.portfolioReturn)),
+      '', 'Approval status: ' + report.approval.replace(/_/g,' '), 'Human review required. No trades authorized. Not investment advice.',
+      'Input fingerprint: ' + report.inputHash,
+    ].join('\n');
+    const url = URL.createObjectURL(new Blob([text], {type:'text/plain;charset=utf-8'}));
+    const link = document.createElement('a'); link.href=url; link.download='finvision-synthetic-review.txt'; link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
   return <Card title="Investment committee review" description="Synthetic USD example · data quality, policy exceptions and scenarios · human approval required">
     <Content>
-      <label>Position limit: {limit}% <input type="range" min="5" max="100" value={limit} onChange={e => setLimit(Number(e.target.value))} /></label>
+      <label>Position limit: {limit}% <input type="range" min="5" max="100" value={limit} disabled={busy} onChange={e => {setLimit(Number(e.target.value));setReport(undefined);setRaw(undefined);}} /></label>
       <Button disabled={busy} onClick={() => { void run(); }}>{busy ? 'Running review…' : 'Run investment review'}</Button>
       {error && <p role="alert">{error}</p>}
       {report && <>
@@ -55,6 +72,7 @@ export function InvestmentReviewPanel() {
         <h3>Scenario results</h3>{report.scenarios.map(s => <p key={s.name}>{s.name}: <strong>{pct(s.portfolioReturn)}</strong></p>)}
         <p>Approval: human review required. No orders or trades are authorized.</p>
         <details><summary>Reproducibility fingerprint</summary><code>{report.inputHash}</code></details>
+        <Button onClick={downloadSummary}>Export readable review (TXT)</Button>
         <Button onClick={download}>Export review report (JSON)</Button>
       </>}
     </Content>
@@ -68,6 +86,6 @@ const Content = styled.div`
   p { font-size: 14px; color: ${({ theme }) => theme.color.textMuted}; }
 `;
 const Button = styled.button`
-  justify-self: start; padding: 10px 16px; background: ${({ theme }) => theme.color.accent}; color: white; border: 0; border-radius: 8px; cursor: pointer;
+  justify-self: start; padding: 10px 16px; background: ${({ theme }) => theme.color.primary}; color: ${({ theme }) => theme.color.primaryText}; border: 0; border-radius: 8px; cursor: pointer;
   &:disabled { opacity: .6; cursor: wait; }
 `;

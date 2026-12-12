@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { hypotheticalPortfolioSchema, savedHypotheticalPortfoliosSchema, type HypotheticalPortfolio } from '@/app/persistedSchema';
 import { Link } from 'react-router-dom';
 import { z } from 'zod';
 import { Card } from '@/components/primitives';
@@ -11,13 +12,35 @@ import { InvestmentReviewPanel } from '@/features/risk/InvestmentReviewPanel';
 import { PerformancePanel } from '@/features/performance/PerformancePanel';
 import { Workspace, WorkspaceHeader, Eyebrow, TwoColumns, Controls, Action, Field, Select, Form, TableScroll, Muted, Warning } from '@/components/layout/ResearchWorkspace';
 
-const assets = ['AAPL', 'MSFT', 'VTI', 'BND', 'GLD'].map(symbol => seedHoldings.find(h => h.symbol === symbol)!);
+const catalog = seedHoldings.filter(h => h.assetClass !== 'cash');
+const initialSymbols = ['AAPL', 'MSFT', 'VTI', 'BND', 'GLD'];
 const initialWeights = ['30', '25', '20', '15', '10'];
+const storageKey = 'finvision:hypothetical-portfolios:v1';
+function readSaved(): HypotheticalPortfolio[] {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw || raw.length > 32000) return [];
+    return savedHypotheticalPortfoliosSchema.parse(JSON.parse(raw));
+  } catch { return []; }
+}
+function downloadModel(value: unknown) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], {type:'application/json'}));
+  const link = document.createElement('a');
+  link.href = url; link.download = 'finvision-hypothetical-portfolio.json'; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 const metrics = z.object({totalReturn: z.number(), annualizedVolatility: z.number(), maxDrawdown: z.number(), sharpeRatio: z.number().nullable()});
 const schema = z.object({walkForward: z.object({outOfSampleStartIndex: z.number(), strategies: z.object({fixed: z.object({metrics, costs: z.number()}), equal_weight: z.object({metrics})})})});
 
 export function PortfolioLabPage() {
   const [weights, setWeights] = useState(initialWeights);
+  const [symbols, setSymbols] = useState(initialSymbols);
+  const [saved, setSaved] = useState(readSaved);
+  const [selected, setSelected] = useState('');
+  const [name, setName] = useState('Sample portfolio');
+  const [saveMessage, setSaveMessage] = useState('');
+  const [addSymbol, setAddSymbol] = useState('');
+  const assets = symbols.map(symbol => catalog.find(h => h.symbol === symbol)!);
   const [capital, setCapital] = useState('100000');
   const [rebalance, setRebalance] = useState('63');
   const [period, setPeriod] = useState('252');
@@ -26,9 +49,49 @@ export function PortfolioLabPage() {
   const [error, setError] = useState('');
   const [result, setResult] = useState<{data: z.infer<typeof schema>; label: string; capital: number}>();
   const sum = weights.reduce((s, v) => s + Number(v), 0);
-  const valid = weights.every(v => v.trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100) &&
+  const valid = symbols.length >= 2 && weights.length === symbols.length && weights.every(v => v.trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100) &&
     Math.abs(sum - 100) < 1e-6 && Number(capital) > 0 && Number(capital) <= 1e9 && cost.trim() !== '' && Number(cost) >= 0 && Number(cost) <= 500;
-  function reset() { setWeights(initialWeights); setCapital('100000'); setRebalance('63'); setPeriod('252'); setCost('10'); setResult(undefined); setError(''); }
+  function reset() { setSymbols(initialSymbols); setWeights(initialWeights); setCapital('100000'); setRebalance('63'); setPeriod('252'); setCost('10'); setSelected(''); setName('Sample portfolio'); setResult(undefined); setError(''); setSaveMessage(''); }
+  function model(id: string, title: string): HypotheticalPortfolio {
+    return hypotheticalPortfolioSchema.parse({id, name:title.trim(), symbols, weights:weights.map(Number), capital:Number(capital), period:Number(period), rebalance:Number(rebalance), cost:Number(cost)});
+  }
+  function writeSaved(next: HypotheticalPortfolio[], message: string) {
+    try {
+      const checked = savedHypotheticalPortfoliosSchema.parse(next);
+      localStorage.setItem(storageKey, JSON.stringify(checked));
+      setSaved(checked); setSaveMessage(message); return true;
+    } catch { setSaveMessage('Could not save in this browser. No saved model was changed.'); return false; }
+  }
+  function save(duplicate = false) {
+    if (!valid || !name.trim() || busy) return;
+    try {
+      const id = !duplicate && selected ? selected : (globalThis.crypto?.randomUUID?.() ?? String(Date.now()) + '-' + Math.random().toString(36).slice(2));
+      const title = duplicate ? (name.trim().slice(0, 74) + ' copy') : name.trim();
+      const record = model(id, title);
+      const next = [...saved.filter(item => item.id !== id), record];
+      if (writeSaved(next, 'Saved locally in this browser.')) { setSelected(id); setName(title); }
+    } catch { setSaveMessage('Invalid model. Check weights and settings.'); }
+  }
+  function load(id: string) {
+    if (!id) { reset(); return; }
+    const record = saved.find(item => item.id === id);
+    if (!record) return;
+    setSelected(id); setName(record.name); setSymbols(record.symbols); setWeights(record.weights.map(String));
+    setCapital(String(record.capital)); setPeriod(String(record.period)); setRebalance(String(record.rebalance)); setCost(String(record.cost)); setResult(undefined); setError(''); setSaveMessage('Loaded saved hypothetical portfolio.');
+  }
+  function removeSaved() {
+    if (selected && writeSaved(saved.filter(item => item.id !== selected), 'Deleted saved hypothetical portfolio.')) {
+      setSelected(''); setSaveMessage('Deleted saved copy. Current unsaved model retained.');
+    }
+  }
+  function addAsset() {
+    if (!catalog.some(h=>h.symbol===addSymbol) || symbols.includes(addSymbol)) return;
+    setSymbols(old=>[...old,addSymbol]); setWeights(old=>[...old,'0']); setAddSymbol(''); setResult(undefined); setSaveMessage('');
+  }
+  function removeAsset(index: number) {
+    if (symbols.length <= 2) return;
+    setSymbols(old=>old.filter((_,i)=>i!==index)); setWeights(old=>old.filter((_,i)=>i!==index)); setResult(undefined); setSaveMessage('');
+  }
   async function run() {
     if (!valid || busy) return;
     setBusy(true); setError(''); setResult(undefined);
@@ -48,21 +111,30 @@ export function PortfolioLabPage() {
   const fixed = result?.data.walkForward.strategies.fixed;
   const reference = result?.data.walkForward.strategies.equal_weight;
   return <Workspace>
-    <WorkspaceHeader><div><Eyebrow>Portfolio Lab</Eyebrow><h1>Portfolio construction</h1><p>Hypothetical allocation · USD · not connected to an account</p></div><Controls><Action variant="secondary" disabled={busy} onClick={reset}>Reset sample</Action><Link to="/holdings">View demo holdings</Link></Controls></WorkspaceHeader>
-    <Warning>All changes are hypothetical and session-only. No trades or account changes.</Warning>
+    <WorkspaceHeader><div><Eyebrow>Portfolio Lab</Eyebrow><h1>Portfolio construction</h1><p>Hypothetical allocation · USD · not connected to an account</p></div><Controls><Action variant="secondary" disabled={busy} onClick={reset}>Reset sample</Action><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>save(true)}>Duplicate</Action><Action disabled={busy || !valid || !name.trim()} onClick={()=>save()}>Save changes</Action><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>downloadModel({mode:'synthetic',currency:'USD',portfolio:model(selected || 'export',name),backtest:result ?? null})}>Export</Action><Link to="/holdings">View demo holdings</Link></Controls></WorkspaceHeader>
+    <Warning>All changes are hypothetical. Saved models stay in this browser, not in an account. No trades or account changes.</Warning>
+    <Card title="Sample portfolio" description="Choose a saved hypothetical model, or edit the current model.">
+      <Form>
+        <div><label htmlFor="saved-model">Saved portfolios</label><Select id="saved-model" disabled={busy} value={selected} onChange={e=>load(e.target.value)}><option value="">Sample / unsaved</option>{saved.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</Select></div>
+        <div><label htmlFor="model-name">Portfolio name</label><Field id="model-name" maxLength={80} value={name} disabled={busy} onChange={e=>setName(e.target.value)}/></div>
+        {selected && <Action variant="secondary" disabled={busy} onClick={removeSaved}>Delete saved portfolio</Action>}
+        {saveMessage && <p role="status">{saveMessage}</p>}
+      </Form>
+    </Card>
     <TwoColumns>
       <Card title="Holdings & weights" description="Set target weights for this simulation.">
-        <TableScroll><table><thead><tr><th>Asset</th><th>Asset class</th><th>Target weight (%)</th><th>Model value</th></tr></thead>
-          <tbody>{assets.map((asset,i) => <tr key={asset.symbol}><td><strong>{asset.symbol}</strong><Muted>{asset.name}</Muted></td><td>{ASSET_CLASS_LABEL[asset.assetClass]}</td><td><Field aria-label={asset.symbol + ' weight (%)'} type="number" min="0" max="100" step="0.1" disabled={busy} value={weights[i]} onChange={e => {setWeights(old => old.map((v,j) => i === j ? e.target.value : v)); setResult(undefined);}} /></td><td>{valid ? formatMoney(Number(capital)*Number(weights[i])/100,{currency:'USD'}) : '—'}</td></tr>)}</tbody>
-          <tfoot><tr><th>Total weight</th><td></td><td>{Number.isFinite(sum) ? sum.toFixed(1) + '%' : 'Invalid'}</td><td>{valid ? formatMoney(Number(capital),{currency:'USD'}) : '—'}</td></tr></tfoot></table></TableScroll>
+        <Controls><Select aria-label="Asset to add" value={addSymbol} disabled={busy} onChange={e=>setAddSymbol(e.target.value)}><option value="">Select a synthetic asset</option>{catalog.filter(h=>!symbols.includes(h.symbol)).map(h=><option key={h.symbol} value={h.symbol}>{h.symbol} · {h.name}</option>)}</Select><Action variant="secondary" disabled={busy || !addSymbol || symbols.includes(addSymbol)} onClick={addAsset}>Add asset</Action></Controls>
+        <TableScroll><table><thead><tr><th>Asset</th><th>Asset class</th><th>Target weight (%)</th><th>Model value</th><th>Remove</th></tr></thead>
+          <tbody>{assets.map((asset,i) => <tr key={asset.symbol}><td><strong>{asset.symbol}</strong><Muted>{asset.name}</Muted></td><td>{ASSET_CLASS_LABEL[asset.assetClass]}</td><td><Field aria-label={asset.symbol + ' weight (%)'} type="number" min="0" max="100" step="0.1" disabled={busy} value={weights[i]} onChange={e => {setWeights(old => old.map((v,j) => i === j ? e.target.value : v)); setResult(undefined);}} /></td><td>{valid ? formatMoney(Number(capital)*Number(weights[i])/100,{currency:'USD'}) : '—'}</td><td><Action variant="secondary" size="sm" aria-label={'Remove '+asset.symbol} disabled={busy || symbols.length<=2} onClick={()=>removeAsset(i)}>×</Action></td></tr>)}</tbody>
+          <tfoot><tr><th>Total weight</th><td></td><td>{Number.isFinite(sum) ? sum.toFixed(1) + '%' : 'Invalid'}</td><td>{valid ? formatMoney(Number(capital),{currency:'USD'}) : '—'}</td><td></td></tr></tfoot></table></TableScroll>
         <Muted>{valid ? 'Weights add to 100%.' : 'Enter valid nonnegative weights totaling 100%, capital and transaction costs.'}</Muted>
       </Card>
       <Card title="Analysis settings" description="Configure before running the backtest.">
         <Form>
-          <label>Initial investment (USD)<Field type="number" min="1" max="1000000000" value={capital} disabled={busy} onChange={e=>{setCapital(e.target.value);setResult(undefined);}} /></label>
-          <label>Backtest period<Select value={period} disabled={busy} onChange={e=>{setPeriod(e.target.value);setResult(undefined);}}><option value="126">126 trading periods</option><option value="252">252 trading periods</option></Select></label>
-          <label>Rebalancing<Select value={rebalance} disabled={busy} onChange={e=>{setRebalance(e.target.value);setResult(undefined);}}><option value="21">Every 21 trading periods</option><option value="63">Every 63 trading periods</option></Select></label>
-          <label>Transaction cost (basis points)<Field type="number" min="0" max="500" value={cost} disabled={busy} onChange={e=>{setCost(e.target.value);setResult(undefined);}} /></label>
+          <label htmlFor="lab-capital">Initial investment (USD)<Field id="lab-capital" type="number" min="1" max="1000000000" value={capital} disabled={busy} onChange={e=>{setCapital(e.target.value);setResult(undefined);}} /></label>
+          <label htmlFor="lab-period">Backtest period<Select id="lab-period" value={period} disabled={busy} onChange={e=>{setPeriod(e.target.value);setResult(undefined);}}><option value="126">126 trading periods</option><option value="252">252 trading periods</option></Select></label>
+          <label htmlFor="lab-rebalance">Rebalancing<Select id="lab-rebalance" value={rebalance} disabled={busy} onChange={e=>{setRebalance(e.target.value);setResult(undefined);}}><option value="21">Every 21 trading periods</option><option value="63">Every 63 trading periods</option></Select></label>
+          <label htmlFor="lab-cost">Transaction cost (basis points)<Field id="lab-cost" type="number" min="0" max="500" value={cost} disabled={busy} onChange={e=>{setCost(e.target.value);setResult(undefined);}} /></label>
           <Muted>Reference: equal-weight strategy, same synthetic data and costs. 63-period warm-up.</Muted>
           <Action disabled={!valid || busy} onClick={()=>void run()}>{busy?'Running backtest…':'Run backtest'}</Action>
           {error && <p role="alert">{error}</p>}

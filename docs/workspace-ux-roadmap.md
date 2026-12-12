@@ -15,10 +15,14 @@ Scope: frontend only, existing landing page and public routes unchanged; market 
 - [ ] Visual comparison of rendered implementation with Figma at desktop and mobile sizes.
 - [ ] Integrate PR #99 Market Explorer without duplicating provider work.
 - [ ] Integrate PR #95 workbench and replace separate fixed synthetic examples with explicit selected-portfolio inputs.
-- [ ] Human-readable review export; local hypothetical portfolio persistence, duplicate/add/remove, benchmark selection.
+- [x] Human-readable review TXT and JSON export; local hypothetical portfolio persistence, duplicate/add/remove; bounded validated local models.
+- [ ] Benchmark selection beyond the existing equal-weight reference.
 - [ ] Research session isolation across account changes, richer trace and actual health telemetry.
 - [ ] Verify CI, accessibility and full interaction coverage.
 No deployment, paid service or AWS resources. No landing-page edits.
 
 ## CI correction
 The first commit be2d367 failed TypeScript in both frontend and Chromium jobs: the nested ThemeProvider callback must accept an undefined parent theme. Default to the existing dark theme, preserve light mode and add regression tests. New commit validation pending.
+
+## Second increment
+Prior commit 4b3812f: Chromium passed; frontend lint failed on four custom control labels. Explicit htmlFor/id associations added. Local synthetic-only persistence, save/duplicate/delete, add/remove assets, export and readable committee report added with browser regression journeys. New checks pending. No market data changes.
