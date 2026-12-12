@@ -167,3 +167,8 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - Commit c35b649: 11 executed checks passed, optional review skipped. PRs #82 and #96 remain green and mergeable at the previously recorded heads; independent acceptance execution remains pending.
 - [x] Top movers: separate strictly positive/negative displayed returns, omit flat rounded values, stable alphabetical tie ordering and independent limits. Offline answer handles empty sides without indexing errors. Synthetic regression covers signs, ties, rounding, reversed input and limits. No output schema or masking change.
 - [ ] Verify new commit CI and offline evals; no production evidence. Remaining defects stay open.
+
+### Defect hardening increment 8 (CI pending)
+- Commit eb5219c: 11 executed checks passed, optional review skipped; PRs #82 and #96 remain green at 65a8d63 and 8aa78eb respectively. All three drafts mergeable.
+- [x] Hide unsupported recent-activity suggestion for signed-in accounts, including the exact canned prompt in recent history; retain demo suggestion and free-text input. Use existing token-presence routing criterion, no authentication or privacy change. Correct assistant primary button theme contrast.
+- [x] Synthetic component regression for demo versus signed-in suggestions. CI pending; account transaction support and session lifecycle remain outstanding. Independent factory acceptance execution not verified.
