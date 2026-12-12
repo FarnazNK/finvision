@@ -6,6 +6,8 @@ import { ProRequiredError, SignInRequiredError } from '@/services/errors';
 import { InsightsPanel } from './InsightsPanel';
 import { useInsightsStore } from './insightsStore';
 
+jest.mock('@/services/authClient', () => ({ getAccessToken: jest.fn(() => null) }));
+
 jest.mock('@/services/insightsClient', () => ({
   askInsight: jest.fn(),
 }));

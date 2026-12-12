@@ -108,3 +108,32 @@ export function parseResponse<T>(schema: z.ZodType<T>, data: unknown, endpoint: 
 export function firstIssue(error: z.ZodError): string {
   return error.issues[0]?.message ?? 'Check the form and try again.';
 }
+
+export const publicFxSchema = z.object({
+  series: z.enum(['FXUSDCAD', 'FXEURCAD', 'FXGBPCAD']),
+  baseCurrency: z.enum(['USD', 'EUR', 'GBP']),
+  quoteCurrency: z.literal('CAD'),
+  source: z.literal('Bank of Canada'),
+  sourceUrl: z.literal('https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/'),
+  frequency: z.literal('daily'),
+  dataMode: z.literal('published'),
+  asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  fetchedAt: z.string().datetime({ offset: true }),
+  ageDays: z.number().int().nonnegative(),
+  freshness: z.enum(['recent', 'older_than_4_days']),
+  cacheHit: z.boolean(),
+  missingInFullFetch: z.number().int().nonnegative(),
+  observations: z.array(z.object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    value: z.number().finite().positive(),
+  })).min(1).max(366),
+}).superRefine((data, ctx) => {
+  if (data.series !== 'FX' + data.baseCurrency + 'CAD' ||
+      data.asOf !== data.observations[data.observations.length - 1]?.date ||
+      data.observations.some((row, i) => i > 0 && row.date <= data.observations[i - 1].date) ||
+      (data.ageDays > 4) !== (data.freshness === 'older_than_4_days')) {
+    ctx.addIssue({ code: 'custom', message: 'Inconsistent FX provenance or observations' });
+  }
+});
+export type PublicFxHistory = z.infer<typeof publicFxSchema>;
+export type PublicFxSeries = PublicFxHistory['series'];

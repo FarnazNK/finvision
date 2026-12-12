@@ -39,6 +39,28 @@ with sync_playwright() as playwright:
             page.goto(base + path)
             expect(page.locator("main h1").first).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Horizontal overflow: {width}/{path}"
+        # The browser test uses synthetic health responses, never a provider or account.
+        page.route("**/api/markets/data-health", lambda route: route.fulfill(json={
+            "archiveConfigured": True,
+            "series": [{"series": "FXUSDCAD", "label": "Synthetic USD/CAD health fixture",
+                        "status": "failed", "lastAttempt": "2025-12-31T12:00:00Z",
+                        "asOf": "2025-12-30", "count": 12, "missing": 1}]
+        }))
+        page.route("**/health", lambda route: route.fulfill(json={"status": "ok"}))
+        page.goto(base + "/system-health")
+        page.get_by_role("button", name="Refresh", exact=True).click()
+        expect(page.get_by_text("Synthetic USD/CAD health fixture")).to_be_visible()
+        expect(page.get_by_text("Responded", exact=True)).to_be_visible()
+        expect(page.get_by_text("failed", exact=True)).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Health overflow: {width}"
+        page.screenshot(path=str(out / f"system-health-{width}.png"), full_page=True, animations="disabled")
+        page.goto(base + "/markets")
+        expect(page.get_by_role("heading", name="Market Explorer", exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name="Stock and ETF explorer")).to_be_visible()
+        page.screenshot(path=str(out / f"market-explorer-{width}.png"), full_page=True, animations="disabled")
+        page.goto(base + "/research")
+        expect(page.get_by_role("heading", name="Portfolio research")).to_be_visible()
+        page.screenshot(path=str(out / f"research-{width}.png"), full_page=True, animations="disabled")
         page.goto(base + "/portfolio-lab")
         expect(page.get_by_role("heading", name="Portfolio construction")).to_be_visible()
         page.get_by_label("Portfolio name", exact=True).fill("Browser model")
@@ -58,6 +80,7 @@ with sync_playwright() as playwright:
         expect(page.get_by_label("VXUS weight (%)")).to_have_value("0")
         page.get_by_role("button", name="Remove VXUS").click()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Portfolio editor overflow: {width}"
+        page.screenshot(path=str(out / f"portfolio-lab-{width}.png"), full_page=True, animations="disabled")
         page.goto(base + "/transactions")
         filters = page.get_by_role("radiogroup", name="Filter by type")
         expect(filters).to_be_visible()

@@ -13,7 +13,7 @@ Scope: frontend only, existing landing page and public routes unchanged; market 
 - [x] System Health uses real manual API health probe; explicitly unavailable pipeline and trace metrics.
 - [x] Add browser route regression coverage; adjust existing citation test expectations.
 - [ ] Visual comparison of rendered implementation with Figma at desktop and mobile sizes.
-- [ ] Integrate PR #99 Market Explorer without duplicating provider work.
+- [x] Bring merged PR #99 into the workspace branch: existing Market Explorer is accessible through redesigned navigation and shared theme; ingestion code unchanged.
 - [ ] Integrate PR #95 workbench and replace separate fixed synthetic examples with explicit selected-portfolio inputs.
 - [x] Human-readable review TXT and JSON export; local hypothetical portfolio persistence, duplicate/add/remove; bounded validated local models.
 - [ ] Benchmark selection beyond the existing equal-weight reference.
@@ -26,3 +26,6 @@ The first commit be2d367 failed TypeScript in both frontend and Chromium jobs: t
 
 ## Second increment
 Prior commit 4b3812f: Chromium passed; frontend lint failed on four custom control labels. Explicit htmlFor/id associations added. Local synthetic-only persistence, save/duplicate/delete, add/remove assets, export and readable committee report added with browser regression journeys. New checks pending. No market data changes.
+
+## Third increment
+Merged current main (6d107e2) into the feature branch, preserving its public data integration and other changes. System Health consumes validated fetchDataHealth responses, shows recorded failures/attempts/observation dates, and explicitly labels missing runtime metrics. Added synthetic browser health fixture and all four screen captures at existing viewport sizes; capture is not yet visual approval. Fixed the frontend Jest import.meta failure by mocking the auth client. CI pending. No landing page changes or deployment.
