@@ -6,6 +6,8 @@ import { ProRequiredError, SignInRequiredError } from '@/services/errors';
 import { InsightsPanel } from './InsightsPanel';
 import { useInsightsStore } from './insightsStore';
 
+jest.mock('@/services/apiConfig', () => ({ API_BASE_URL: 'http://localhost:8000' }));
+
 jest.mock('@/services/insightsClient', () => ({
   askInsight: jest.fn(),
 }));
