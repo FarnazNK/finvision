@@ -148,3 +148,11 @@ Checked items indicate source-level implementation in this branch, **not** succe
 - [x] Markets no longer requests quotes on initial page visit; explicit load, first-symbol probe before requesting remaining quotes, cap of 20 symbols, separate provider/demo values. Provider configuration discovery and dedicated UI browser coverage remain outstanding.
 - [x] Shorter transaction search placeholder.
 - [ ] Verify latest CI. Account workflows, credentials, other UI and numerical defects remain open.
+
+### Defect hardening increment 5 (CI pending)
+- [x] Remove browser service-key fallback and Docker build injection; no credential values touched. Existing exposed keys require owner rotation before release.
+- [x] Remove unused Compose Redis and data mount; correct unrelated-project deployment copy.
+- [x] Route-specific browser titles, theme-appropriate foreground/background for primary and risk/performance buttons, visible mobile demo status and wrapping holding names.
+- [x] Risk scenario and policy use current displayed simulated marks; invested-only frontier excludes cash, shows current invested allocation, reserves axis label width and fixes policy punctuation.
+- [x] Remove unimplemented landing-page promises; these are copy corrections, not implementation of missing account/research functions.
+- [ ] Validate CI (previous c6873a9 frontend/browser jobs were still in progress when this follow-up was prepared); dedicated browser acceptance tests for this batch and account/security defects remain outstanding.

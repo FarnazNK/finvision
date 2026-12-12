@@ -5,7 +5,8 @@ import { insightsResponseSchema, type InsightsResponse } from '@/services/schema
 import { CitedAnswer } from '@/features/insights/CitedAnswer';
 import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Card } from '@/components/primitives';
-import { seedHoldings } from '@/services/seed';
+import { useAppStore } from '@/app/hooks';
+import { selectHoldings } from '@/features/portfolio/portfolioSlice';
 import { simulateHistory } from '@/services/priceModel';
 import { API_BASE_URL } from '@/services/apiConfig';
 
@@ -19,7 +20,7 @@ const riskSchema = z.object({
   riskContributions: z.object({ percent: z.record(z.string(), z.number()) }),
 });
 const point = z.object({ expectedReturn: z.number(), volatility: z.number() });
-const optimizeSchema = z.object({ minVariance: point, maxSharpe: point, frontier: z.array(point) });
+const optimizeSchema = z.object({ minVariance: point, maxSharpe: point, frontier: z.array(point), current: point.nullable().optional() });
 const percent = (v: number) => (v * 100).toFixed(2) + '%';
 const money = (v: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(v);
 
@@ -31,31 +32,39 @@ export function RiskDecisionPanel() {
   const [error, setError] = useState('');
   const [shock, setShock] = useState(-20);
   const [limit, setLimit] = useState(30);
-  const total = seedHoldings.reduce((s, h) => s + h.quantity * h.price, 0);
-  const equity = seedHoldings.filter(h => h.assetClass === 'equity').reduce((s, h) => s + h.quantity * h.price, 0);
-  const breaches = seedHoldings.filter(h => h.quantity * h.price / total > limit / 100);
+  const holdings = useAppStore(selectHoldings);
+  const total = holdings.reduce((s, h) => s + h.quantity * h.price, 0);
+  const equity = holdings.filter(h => h.assetClass === 'equity').reduce((s, h) => s + h.quantity * h.price, 0);
+  const breaches = holdings.filter(h => h.quantity * h.price / total > limit / 100);
   async function calculate() {
     setBusy(true); setError(''); setRisk(undefined); setOptimization(undefined); setExplanation(undefined);
     try {
-      const history = simulateHistory(seedHoldings);
-      const prices = Object.fromEntries(seedHoldings.map((h, i) => [h.symbol, history.prices.map(row => row[i])]));
-      const weights = Object.fromEntries(seedHoldings.map(h => [h.symbol, h.quantity * h.price / total]));
-      const request = async (route: string) => {
+      if (total <= 0 || !holdings.length) throw new Error('No holdings');
+      const history = simulateHistory(holdings);
+      const prices = Object.fromEntries(holdings.map((h, i) => [h.symbol, history.prices.map(row => row[i])]));
+      const weights = Object.fromEntries(holdings.map(h => [h.symbol, h.quantity * h.price / total]));
+      const request = async (route: string, series = prices, allocation = weights) => {
         const res = await fetch(API_BASE_URL + route, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prices, weights, baseCurrency: 'USD' }),
+          body: JSON.stringify({ prices: series, weights: allocation, baseCurrency: 'USD' }),
         });
         if (!res.ok) throw new Error('Analytics request failed');
         return res.json();
       };
       setRisk(riskSchema.parse(await request('/api/analytics/risk')));
-      setOptimization(optimizeSchema.parse(await request('/api/analytics/optimize')));
+      const invested = holdings.filter(h => h.assetClass !== 'cash');
+      const investedValue = invested.reduce((sum, h) => sum + h.quantity * h.price, 0);
+      if (invested.length >= 2 && investedValue > 0) {
+        const investedPrices = Object.fromEntries(invested.map(h => [h.symbol, prices[h.symbol]]));
+        const investedWeights = Object.fromEntries(invested.map(h => [h.symbol, h.quantity * h.price / investedValue]));
+        setOptimization(optimizeSchema.parse(await request('/api/analytics/optimize', investedPrices, investedWeights)));
+      }
       setExplanation(insightsResponseSchema.parse(await request('/api/insights/risk')));
     } catch {
       setError('Some analytics are unavailable. Try again; no results are estimated in their place.');
     } finally { setBusy(false); }
   }
-  return <Card title="Investment risk and decision support" description="Fixed synthetic USD portfolio · simulated prices · not investment advice">
+  return <Card title="Investment risk and decision support" description="Demo USD holdings at current simulated marks · historical paths are simulated · not investment advice">
     <Panel>
     <RunButton type="button" disabled={busy} onClick={() => { void calculate(); }}>{busy ? 'Calculating…' : 'Calculate risk and efficient frontier'}</RunButton>
     {error && <p role="alert">{error}</p>}
@@ -64,18 +73,18 @@ export function RiskDecisionPanel() {
       <h3>Share of modeled volatility by position</h3>
       <ul>{Object.entries(risk.riskContributions.percent).map(([symbol, value]) => <li key={symbol}>{symbol}: {percent(value)}</li>)}</ul>
     </>}
-    {optimization && <><h3>In-sample optimization (not a recommendation)</h3>
+    {optimization && <><h3>Invested assets only — in-sample optimization</h3><p>Cash is excluded and invested weights are normalized for this frontier. Full portfolio risk includes cash. Results reflect marks at calculation time.</p>
       <p>Minimum variance: {percent(optimization.minVariance.volatility)} modeled volatility; maximum Sharpe: {percent(optimization.maxSharpe.volatility)} modeled volatility.</p>
-      <ChartArea aria-label="Efficient frontier chart"><ResponsiveContainer width="100%" height={260}><ScatterChart margin={{ top: 12, right: 20, bottom: 20, left: 0 }}><CartesianGrid strokeDasharray="3 3" /><XAxis type="number" dataKey="volatility" name="Volatility" tickFormatter={percent} label={{ value: 'Risk (volatility)', position: 'insideBottom', offset: -12 }} /><YAxis type="number" dataKey="expectedReturn" name="Expected return" tickFormatter={percent} /><Tooltip formatter={(value: number) => percent(value)} /><Scatter name="Efficient frontier" data={optimization.frontier} fill="#169b76" line /><Scatter name="Minimum variance" data={[optimization.minVariance]} fill="#3479f6" /><Scatter name="Maximum Sharpe" data={[optimization.maxSharpe]} fill="#e5a43d" /></ScatterChart></ResponsiveContainer></ChartArea>
+      <ChartArea aria-label="Efficient frontier chart"><ResponsiveContainer width="100%" height={260}><ScatterChart margin={{ top: 12, right: 20, bottom: 20, left: 0 }}><CartesianGrid strokeDasharray="3 3" /><XAxis type="number" dataKey="volatility" name="Volatility" tickFormatter={percent} label={{ value: 'Risk (volatility)', position: 'insideBottom', offset: -12 }} /><YAxis type="number" dataKey="expectedReturn" name="Expected return" tickFormatter={percent} width={82} /><Tooltip formatter={(value: number) => percent(value)} /><Scatter name="Efficient frontier" data={optimization.frontier} fill="#169b76" line /><Scatter name="Minimum variance" data={[optimization.minVariance]} fill="#3479f6" /><Scatter name="Maximum Sharpe" data={[optimization.maxSharpe]} fill="#e5a43d" />{optimization.current && <Scatter name="Current invested allocation" data={[optimization.current]} fill="#8b5cf6" />}</ScatterChart></ResponsiveContainer></ChartArea>
       <details><summary>Efficient frontier points</summary><table><thead><tr><th>Modeled return</th><th>Volatility</th></tr></thead><tbody>{optimization.frontier.map((p, i) => <tr key={i}><td>{percent(p.expectedReturn)}</td><td>{percent(p.volatility)}</td></tr>)}</tbody></table></details>
     </>}
     {explanation && <><h3>Portfolio risk insights</h3><p>Deterministic explanation, with cited quantitative results.</p><CitedAnswer result={explanation} /></>}
     <h3>Equity market stress scenario</h3>
     <label>Equity price shock (%) <input type="range" min="-50" max="0" value={shock} onChange={e => setShock(Number(e.target.value))} /> {shock}%</label>
-    <p>Estimated immediate change: {money(equity * shock / 100)} ({percent(equity * shock / 100 / total)}). Other prices and FX held constant.</p>
+    <p>Estimated immediate change: {money(equity * shock / 100)} ({percent(total > 0 ? equity * shock / 100 / total : 0)}). Other prices and FX held constant.</p>
     <h3>Illustrative investment policy</h3>
     <label>Maximum individual position weight (%) <input type="range" min="5" max="100" value={limit} onChange={e => setLimit(Number(e.target.value))} /> {limit}%</label>
-    <p>{breaches.length ? 'Above threshold: ' + breaches.map(h => h.symbol).join(', ') : 'No positions above threshold.'} Illustrative policy, not a regulatory test.</p>
+    <p>{breaches.length ? 'Above threshold: ' + breaches.map(h => h.symbol).join(', ') + '.' : 'No positions above threshold.'} Illustrative policy, not a regulatory test.</p>
     </Panel>
   </Card>;
 }
@@ -99,8 +108,8 @@ const Metrics = styled.dl`
 `;
 const RunButton = styled.button`
   justify-self: start;
-  background: ${({ theme }) => theme.color.accent};
-  color: white;
+  background: ${({ theme }) => theme.color.primary};
+  color: ${({ theme }) => theme.color.primaryText};
   padding: 10px 16px;
   border: 0;
   border-radius: 8px;

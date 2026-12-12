@@ -193,10 +193,9 @@ const LiveStatus = styled.button`
 `;
 
 const LiveLabel = styled.span`
-  /* On phones the pulsing dot alone carries the state; the button keeps its aria-label. */
+  /* Keep the simulation status visible on phones as well. */
   white-space: nowrap;
   display: inline-flex;
-  @media (max-width: 520px) { display: none; }
   align-items: baseline;
   gap: ${({ theme }) => theme.space[2]};
   font-weight: ${({ theme }) => theme.fontWeight.medium};
@@ -250,6 +249,7 @@ function pageName(path: string): string {
     '/markets': 'Markets',
     '/transactions': 'Transactions',
     '/watchlist': 'Watchlist',
+    '/quant-lab': 'Quant Lab',
   };
   return names[path] ?? '';
 }

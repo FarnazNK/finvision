@@ -69,8 +69,8 @@ export function LandingPage() {
               See your whole portfolio <Gradient>in one clear view.</Gradient>
             </Title>
             <Subtitle>
-              Track holdings, allocation and performance, follow the markets, and ask
-              AI questions that are answered from your own data, with sources you can check.
+              Explore a simulated portfolio, allocation and performance, follow illustrative market movements, and ask
+              AI questions with sources you can check.
             </Subtitle>
             <Actions>
               <ButtonLink to="/auth?mode=register" $size="lg">
@@ -138,17 +138,17 @@ export function LandingPage() {
             <Feature
               icon={<path d="M3 17l5-5 4 4 8-9M15 7h5v5" />}
               title="Market monitoring"
-              text="Quotes, price history and symbol search, with a watchlist for what you're following."
+              text="Explore simulated market movements and a watchlist. Provider quotes are optional and shown separately."
             />
             <Feature
               icon={<><path d="M4 5h16v11H8l-4 4z" /><path d="M8 9h8M8 12h5" /></>}
               title="AI that shows its work"
-              text="Ask about your portfolio or a company. Every answer lists the tools and sources it used."
+              text="Ask about the demo portfolio. Calculated answers cite the analytics tools and figures used."
             />
             <Feature
               icon={<><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 9h8M8 13h8M8 17h5" /></>}
               title="Transactions"
-              text="A searchable history of buys, sells and dividends that feeds straight into your returns."
+              text="Explore searchable illustrative buys, sells, dividends and cash transfers. Return calculations use a separate illustrative scenario."
             />
             <Feature
               icon={<><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></>}
@@ -178,8 +178,8 @@ export function LandingPage() {
             </Step>
             <Step>
               <StepNum>2</StepNum>
-              <StepTitle>Add your holdings</StepTitle>
-              <StepText>Enter your positions and transactions. FinVision does the math for you.</StepText>
+              <StepTitle>Explore the demo portfolio</StepTitle>
+              <StepText>Review simulated positions and transactions. Account editing is not yet available in the dashboard.</StepText>
             </Step>
             <Step>
               <StepNum>3</StepNum>

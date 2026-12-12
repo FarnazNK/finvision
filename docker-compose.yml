@@ -21,13 +21,9 @@ services:
       - FINNHUB_API_KEY=${FINNHUB_API_KEY:-}
       - FINVISION_RATE_LIMIT=${FINVISION_RATE_LIMIT:-30}
       - FINVISION_REQUEST_TIMEOUT=${FINVISION_REQUEST_TIMEOUT:-20}
-    volumes:
-      - finvision-data:/app/data
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_started
 
   web:
     build:
@@ -35,7 +31,6 @@ services:
       dockerfile: Dockerfile.web
       args:
         VITE_AI_SERVICE_URL: ${VITE_AI_SERVICE_URL:-http://localhost:8000}
-        VITE_AI_SERVICE_API_KEY: ${FINVISION_API_KEY:-}
     ports:
       - "8080:80"
     depends_on:
@@ -55,9 +50,5 @@ services:
       timeout: 5s
       retries: 10
 
-  redis:
-    image: redis:7-alpine
-
 volumes:
-  finvision-data:
   postgres-data:

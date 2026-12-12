@@ -430,9 +430,8 @@ const NameStack = styled.div`
 const NameMain = styled.div`
   font-weight: ${({ theme }) => theme.fontWeight.medium};
   color: ${({ theme }) => theme.color.text};
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   max-width: 220px;
 `;
 
