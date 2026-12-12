@@ -92,6 +92,8 @@ The optimizer supports per-asset and group constraints. Backtests use trailing o
 
 ## Market data and q analytics
 
+[Published market-data quantitative integration](docs/market-quant-integration.md) adds deterministic FX-basket risk, Canadian benchmark yield spreads and historical CAD risk analysis of user-supplied dated prices converted using same-date published FX observations. The APIs share the existing risk and currency-valuation engines, reject unavailable or stale published inputs, and return aligned observation provenance. These backend features are pending deployment verification.
+
 The [official dataset catalog](ai-service/app/market_catalog.py) supports USD/CAD, EUR/CAD, GBP/CAD, Canadian 2-, 5- and 10-year benchmark bond yields, and annual SEC EDGAR total assets for AAPL, MSFT and NVDA. The Market Explorer exposes historical charts, source attribution, observation dates, freshness and ingestion status. Validated observations are cached and can be archived in PostgreSQL with a weekday GitHub Actions workflow, atomic upserts and explicit last-good fallback. The FX and bond adapters require no API keys; SEC requires a valid contact User-Agent, and scheduled archiving requires a database URL. The archive stores bounded snapshots, not an append-only tick warehouse. Opt-in TradingView charts remain provider-hosted; authorized historical closing prices can be explored locally from CSV. No synthetic prices replace unavailable published data. See [public market data operations](docs/public-market-data.md).
 
 The FastAPI [Finnhub adapter](ai-service/app/market_data.py) provides server-side quote, candle-history and symbol-search endpoints with bounded caching. Authenticated account insights retrieve saved holdings and provider quotes on the server; invalid or unavailable quotes fail explicitly rather than substituting demo prices.
@@ -326,6 +328,7 @@ No paid model key is required for deterministic assistant responses. Optional in
 | [Quantitative finance](docs/quantitative-finance.md) | Model assumptions, methods, tests and API contracts |
 | [Financial AI](docs/financial-ai.md) | Assistant internals, privacy, MCP and evaluation design |
 | [Engineering](docs/engineering.md) | Architecture, validation, billing and evidence |
+| [Market-data quantitative integration](docs/market-quant-integration.md) | Published FX risk, benchmark yield spreads and dated CAD portfolio risk |
 | [Public market data operations](docs/public-market-data.md) | Dataset provenance, scheduling, archive and data health |
 | [Market data lab](docs/market-data-lab.md) | Local q analytics, free IEX feed and licensing boundaries |
 | [Setup](docs/setup.md) | Installation, integrations and test-mode billing |
