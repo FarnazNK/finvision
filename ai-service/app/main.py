@@ -26,6 +26,8 @@ from .market_data import FinnhubClient, MarketDataError
 from .public_market_data import FxDays, FxSeries, PublicFxClient
 from .market_catalog import CATALOG, CatalogProvider, presentation
 from .market_archive import configured_archive
+from .market_quant import PublishedFxRiskRequest, PublishedPortfolioResearchRequest, cad_portfolio_risk, cad_portfolio_research, fx_basket_risk, yield_curve_report
+from .market_catalog import today as market_today
 from sqlalchemy.exc import SQLAlchemyError
 from .observability import RequestMetricsMiddleware, request_metrics
 from .persistence import HoldingRecord, SessionLocal, UserRecord
@@ -308,6 +310,51 @@ def public_dataset(series: str, days: int = 90, _: None = Depends(enforce_rate_l
             except MarketDataError:
                 pass
         raise HTTPException(status_code=503, detail="Published dataset unavailable") from exc
+
+
+def _quant_dataset(series: str, days: int) -> dict:
+    # Share the existing published provider/archive path without duplicating fetching logic.
+    return public_dataset(series, days, None)
+
+
+@app.get("/api/analytics/published-fx-risk")
+def published_fx_risk(days: int = 90, _: None = Depends(enforce_rate_limit)) -> dict:
+    if days not in (30, 90, 365):
+        raise HTTPException(status_code=400, detail="Unsupported range")
+    try:
+        return fx_basket_risk(days, _quant_dataset)
+    except (MarketDataError, RiskInputError, OverflowError) as exc:
+        raise HTTPException(status_code=503, detail="Insufficient reliable published FX data") from exc
+
+
+@app.get("/api/analytics/published-yield-curve")
+def published_yield_curve(days: int = 90, _: None = Depends(enforce_rate_limit)) -> dict:
+    if days not in (30, 90, 365):
+        raise HTTPException(status_code=400, detail="Unsupported range")
+    try:
+        return yield_curve_report(days, _quant_dataset)
+    except MarketDataError as exc:
+        raise HTTPException(status_code=503, detail="Insufficient reliable published yields") from exc
+
+
+@app.post("/api/analytics/cad-portfolio-risk")
+def published_cad_risk(req: PublishedFxRiskRequest, _: None = Depends(enforce_rate_limit)) -> dict:
+    try:
+        return cad_portfolio_risk(req, _quant_dataset, market_today())
+    except MarketDataError as exc:
+        raise HTTPException(status_code=503, detail="Reliable published FX data unavailable") from exc
+    except (RiskInputError, OverflowError) as exc:
+        raise HTTPException(status_code=422, detail="Invalid or insufficient aligned portfolio inputs") from exc
+
+
+@app.post("/api/analytics/cad-portfolio-research")
+def published_cad_research(req: PublishedPortfolioResearchRequest, _: None = Depends(enforce_rate_limit)) -> dict:
+    try:
+        return cad_portfolio_research(req, _quant_dataset, market_today())
+    except MarketDataError as exc:
+        raise HTTPException(status_code=503, detail="Reliable published FX data unavailable") from exc
+    except (RiskInputError, OptimizationError, OverflowError) as exc:
+        raise HTTPException(status_code=422, detail="Invalid, insufficient or infeasible research inputs") from exc
 
 
 @app.get("/api/markets/data-health")
