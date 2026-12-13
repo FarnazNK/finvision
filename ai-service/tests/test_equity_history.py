@@ -110,3 +110,14 @@ def test_archive_rejects_regressing_provider(monkeypatch, tmp_path):
     result = main.public_dataset("FXUSDCAD", 30, None)
     assert result["origin"] == "archive_fallback" and result["lastStatus"] == "failed"
     assert archive.get("FXUSDCAD")["payload"] == previous
+
+def test_daily_archive_does_not_hide_new_publication():
+    from datetime import datetime
+    from app.main import _archive_reusable
+
+    payload = {"frequency": "daily", "fetchedAt": "2025-01-07T14:00:00+00:00",
+               "observations": [{"date": "2025-01-06", "value": 1.4}]}
+    assert _archive_reusable(payload, now=datetime.fromisoformat("2025-01-07T16:00:00+00:00"))
+    assert not _archive_reusable(payload, now=datetime.fromisoformat("2025-01-07T22:01:00+00:00"))
+    payload["fetchedAt"] = "2025-01-07T22:00:00+00:00"
+    assert _archive_reusable(payload, now=datetime.fromisoformat("2025-01-07T22:01:00+00:00"))
