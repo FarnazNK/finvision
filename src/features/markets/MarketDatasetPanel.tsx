@@ -13,7 +13,7 @@ const options = [
   ['V39055', 'Canada 10-year bond yield'], ['SEC_AAPL', 'AAPL annual total assets'],
   ['SEC_MSFT', 'MSFT annual total assets'], ['SEC_NVDA', 'NVDA annual total assets'],
 ];
-const stocks = ['NASDAQ:AAPL', 'NASDAQ:MSFT', 'NASDAQ:NVDA', 'AMEX:SPY', 'AMEX:VTI'] as const;
+const stocks = ['NASDAQ:AAPL', 'NASDAQ:MSFT', 'NASDAQ:NVDA', 'AMEX:SPY', 'AMEX:VTI', 'NASDAQ:BND', 'NASDAQ:TSLA', 'NASDAQ:GOOGL', 'NYSE:BRK.B'] as const;
 type StockSymbol = typeof stocks[number];
 function isStockSymbol(value: string): value is StockSymbol {
   return stocks.some(stock => stock === value);
@@ -125,6 +125,10 @@ const chartDocuments = {
   'NASDAQ:NVDA': {light:widgetDocument('NASDAQ:NVDA','light'),dark:widgetDocument('NASDAQ:NVDA','dark')},
   'AMEX:SPY': {light:widgetDocument('AMEX:SPY','light'),dark:widgetDocument('AMEX:SPY','dark')},
   'AMEX:VTI': {light:widgetDocument('AMEX:VTI','light'),dark:widgetDocument('AMEX:VTI','dark')},
+  'NASDAQ:BND': {light:widgetDocument('NASDAQ:BND','light'),dark:widgetDocument('NASDAQ:BND','dark')},
+  'NASDAQ:TSLA': {light:widgetDocument('NASDAQ:TSLA','light'),dark:widgetDocument('NASDAQ:TSLA','dark')},
+  'NASDAQ:GOOGL': {light:widgetDocument('NASDAQ:GOOGL','light'),dark:widgetDocument('NASDAQ:GOOGL','dark')},
+  'NYSE:BRK.B': {light:widgetDocument('NYSE:BRK.B','light'),dark:widgetDocument('NYSE:BRK.B','dark')},
 } as const;
 // A fixed, provider-hosted quote tape; no user or portfolio inputs enter its HTML.
 const tickerTape = {
@@ -137,6 +141,34 @@ const chartLinks: Record<StockSymbol, string> = {
   'NASDAQ:NVDA':'https://www.tradingview.com/symbols/NASDAQ-NVDA/',
   'AMEX:SPY':'https://www.tradingview.com/symbols/AMEX-SPY/',
   'AMEX:VTI':'https://www.tradingview.com/symbols/AMEX-VTI/',
+  'NASDAQ:BND':'https://www.tradingview.com/symbols/NASDAQ-BND/',
+  'NASDAQ:TSLA':'https://www.tradingview.com/symbols/NASDAQ-TSLA/',
+  'NASDAQ:GOOGL':'https://www.tradingview.com/symbols/NASDAQ-GOOGL/',
+  'NYSE:BRK.B':'https://www.tradingview.com/symbols/NYSE-BRK.B/',
+};
+
+// Provider-owned data widgets. Build only from the fixed instrument catalog,
+// not user-controlled HTML or arbitrary script paths.
+type DetailTheme = 'light' | 'dark';
+type DetailKind = 'symbol-info' | 'financials' | 'market-overview';
+function detailDocument(kind: DetailKind, symbol: StockSymbol, colorTheme: DetailTheme) {
+  const settings = kind === 'market-overview' ? {
+    colorTheme, locale:'en', width:'100%', height:400, showChart:false,
+    showSymbolLogo:true, tabs:[{title:'US stocks and ETFs', symbols:stocks.map(s=>({s}))}],
+  } : {
+    symbol, colorTheme, locale:'en', width:'100%', isTransparent:false,
+    ...(kind === 'financials' ? {height:500,displayMode:'regular'} : {}),
+  };
+  const json = JSON.stringify(settings).replace(/</g, '\\u003c');
+  return '<!doctype html><html><body style="margin:0"><div class="tradingview-widget-container" style="width:100%"><div class="tradingview-widget-container__widget"></div><div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">Market data by TradingView</a></div><script src="https://s3.tradingview.com/external-embedding/embed-widget-'+kind+'.js" async>'+json+'</script></div></body></html>';
+}
+const detailDocuments = Object.fromEntries(stocks.map(symbol => [symbol, {
+  light:{info:detailDocument('symbol-info',symbol,'light'), financials:detailDocument('financials',symbol,'light')},
+  dark:{info:detailDocument('symbol-info',symbol,'dark'), financials:detailDocument('financials',symbol,'dark')},
+}])) as Record<StockSymbol, Record<DetailTheme, {info:string;financials:string}>>;
+const snapshotDocuments = {
+  light:detailDocument('market-overview','NASDAQ:AAPL','light'),
+  dark:detailDocument('market-overview','NASDAQ:AAPL','dark'),
 };
 
 export function StockExplorer() {
@@ -147,6 +179,7 @@ export function StockExplorer() {
   const ticker = symbol.split(':')[1];
   const alreadySaved = watchlist.some(item => item.symbol === ticker);
   const [enabled, setEnabled] = useState(false);
+  const colorTheme = theme.name === 'dark' ? 'dark' : 'light';
   const [rows, setRows] = useState<{ date: string; value: number }[]>([]);
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState('');
@@ -189,9 +222,17 @@ export function StockExplorer() {
         <button type="button" disabled={alreadySaved} onClick={()=>add({symbol:ticker,name:ticker})}>{alreadySaved?'Saved to watchlist':'Add to watchlist'}</button>
       </Controls>
       {enabled && <iframe title="TradingView market quote ticker" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={tickerTape[theme.name === 'dark' ? 'dark' : 'light']} style={{ width: '100%', height: 110, border: 0 }} />}
+      {enabled && <iframe title="TradingView selected instrument quote and summary" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={detailDocuments[symbol][colorTheme].info} style={{width:'100%',height:230,border:0}} />}
       {enabled && <iframe title="TradingView stock chart" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={chartDocuments[symbol][theme.name === 'dark' ? 'dark' : 'light']} style={{ width: '100%', height: 510, border: 0 }} />}
       {!enabled && <ChartEmpty><strong>{ticker} · Price analysis</strong><p>Select Load external chart to view real provider quotes and charts. US equity quotes may be delayed; no fabricated prices appear here.</p></ChartEmpty>}
       <p><a href={chartLinks[symbol]} target="_blank" rel="noreferrer">Open chart on TradingView</a> if the embed is blocked.</p>
+      {enabled && <>
+        <h3>Market snapshot</h3>
+        <iframe title="TradingView market snapshot" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={snapshotDocuments[colorTheme]} style={{width:'100%',height:440,border:0}} />
+        <h3>Company fundamentals</h3>
+        <p>Financial metrics are provider-reported and may not apply to ETFs. Missing values are not estimated.</p>
+        <iframe title="TradingView company fundamentals" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={detailDocuments[symbol][colorTheme].financials} style={{width:'100%',height:540,border:0}} />
+      </>}
       <h3>Historical closing prices (local CSV)</h3>
       <p>Use a dataset you are authorized to use. Header: date,close. ISO dates, positive prices, max 5,000 unique rows and 512 KiB. No server upload.</p>
       <label>Choose price CSV<input type="file" accept=".csv,text/csv" onChange={e => { void load(e.target.files?.[0]); }} /></label>
