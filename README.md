@@ -347,3 +347,5 @@ On phones, the portfolio snapshot uses two columns, the performance chart comes 
 ### Watchlist quote availability
 
 The Watchlist requests existing Finnhub quotes through the FinVision API, independently of the demo simulator, showing provider observation time and percentage change only for validated nonzero quotes. A server-side FINNHUB_API_KEY and appropriate data permissions are required; a missing key or failed request is shown as unavailable, with a direct TradingView link per symbol. No simulation is substituted. Manual refresh is bounded to the first 20 watchlist symbols.
+
+The Market Explorer's opt-in TradingView displays include a selected-instrument quote/summary, price chart, multi-instrument market snapshot and company fundamentals for a fixed catalog including the default watchlist. These are provider-hosted displays, not a native historical price or fundamentals feed. Availability, delays and applicable terms remain provider-dependent. Finnhub data must only be used within the account's applicable data permissions; its personal-use free plan does not itself authorize public redistribution.
