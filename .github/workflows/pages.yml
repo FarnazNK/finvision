@@ -20,6 +20,7 @@ jobs:
   build:
     name: Build GitHub Pages demo
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -77,4 +78,6 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
         with:
+          # The previous deployment was still syncing at the default 10-minute limit.
+          timeout: 1200000
           artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
