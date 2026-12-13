@@ -8,6 +8,7 @@ import os
 import time
 from collections import defaultdict, deque
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -305,13 +306,31 @@ def _archive_record(series: str, payload: dict | None, attempted: str) -> bool:
 
 
 def _fetched_today(payload: dict) -> bool:
-    from zoneinfo import ZoneInfo
     try:
         timestamp = datetime.fromisoformat(payload["fetchedAt"])
         if timestamp.tzinfo is None or timestamp > datetime.now(timezone.utc):
             return False
         return timestamp.astimezone(ZoneInfo("America/Toronto")).date() == market_today()
     except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+
+
+def _archive_reusable(payload: dict, *, now: datetime | None = None) -> bool:
+    """Do not hold a morning snapshot past the daily publication window."""
+    zone = ZoneInfo("America/Toronto")
+    current = (now or datetime.now(timezone.utc)).astimezone(zone)
+    try:
+        stamp = datetime.fromisoformat(payload["fetchedAt"])
+        if stamp.tzinfo is None:
+            return False
+        local = stamp.astimezone(zone)
+        if local > current or local.date() != current.date():
+            return False
+        if payload["frequency"] == "annual" or current.weekday() >= 5:
+            return True
+        # Recheck after 17:00 ET on weekdays even when morning data was recent.
+        return current.hour < 17 or local.hour >= 17 or payload["observations"][-1]["date"] == current.date().isoformat()
+    except (KeyError, TypeError, ValueError, OverflowError, IndexError):
         return False
 
 
@@ -327,7 +346,7 @@ def public_dataset(series: str, days: int = 90, _: None = Depends(enforce_rate_l
                                     last_attempt=stored["last_attempt"], status=stored["status"])
             # Refresh daily rather than trusting a four-day-old archive all week.
             if (fallback["freshness"] == "recent" and stored["status"] == "success" and
-                    _fetched_today(stored["payload"])):
+                    _archive_reusable(stored["payload"])):
                 return {**fallback, "origin": "archive"}
         except MarketDataError:
             pass
@@ -338,7 +357,9 @@ def public_dataset(series: str, days: int = 90, _: None = Depends(enforce_rate_l
                               status=stored["status"] if stored else None)
         if fallback and result["asOf"] < fallback["asOf"]:
             raise MarketDataError("Provider observation regressed")
-        if result["freshness"] == "recent" and _fetched_today(payload):
+        if (result["freshness"] == "recent" and _fetched_today(payload) and
+                (not stored or not stored["payload"] or stored["status"] != "success" or
+                 stored["payload"].get("fetchedAt") != payload.get("fetchedAt"))):
             attempted = utc_now()
             if _archive_record(series, payload, attempted):
                 result.update(lastAttempt=attempted, lastStatus="success")
