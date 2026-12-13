@@ -35,10 +35,63 @@ with sync_playwright() as playwright:
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Horizontal overflow: {width}/{mode}"
             assert page.locator("svg filter[id*=Glow]").count() == 0
             page.screenshot(path=str(out / f"overview-{width}-{mode}.png"), full_page=True, animations="disabled")
-        for path in ("/holdings", "/markets", "/transactions", "/watchlist"):
+        for path in ("/holdings", "/markets", "/transactions", "/watchlist", "/portfolio-lab", "/research", "/system-health"):
             page.goto(base + path)
             expect(page.locator("main h1").first).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Horizontal overflow: {width}/{path}"
+        # The browser test uses synthetic health responses, never a provider or account.
+        page.route("**/api/markets/data-health", lambda route: route.fulfill(json={
+            "archiveConfigured": True,
+            "series": [{"series": "FXUSDCAD", "label": "Synthetic USD/CAD health fixture",
+                        "status": "failed", "lastAttempt": "2025-12-31T12:00:00Z",
+                        "asOf": "2025-12-30", "count": 12, "missing": 1}]
+        }))
+        page.route("**/health", lambda route: route.fulfill(json={"status": "ok"}))
+        page.goto(base + "/system-health")
+        page.get_by_role("button", name="Refresh", exact=True).click()
+        expect(page.get_by_text("Synthetic USD/CAD health fixture")).to_be_visible()
+        expect(page.get_by_text("Responded", exact=True)).to_be_visible()
+        expect(page.get_by_text("failed", exact=True)).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Health overflow: {width}"
+        page.evaluate("window.scrollTo(0, 0)")
+        page.screenshot(path=str(out / f"system-health-{width}.png"), full_page=True, animations="disabled")
+        page.goto(base + "/markets")
+        expect(page.get_by_role("heading", name="Market Explorer", exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name="Stock and ETF explorer")).to_be_visible()
+        expect(page.get_by_role("list", name="Saved instruments")).to_be_visible()
+        symbol_select = page.get_by_role("combobox", name="Symbol", exact=True)
+        expect(symbol_select).to_be_visible()
+        symbol_select.select_option("NASDAQ:MSFT")
+        expect(symbol_select).to_have_value("NASDAQ:MSFT")
+        expect(page.get_by_text("MSFT · Price analysis", exact=True)).to_be_visible()
+        assert page.locator("iframe[title='TradingView stock chart']").count() == 0
+        page.evaluate("window.scrollTo(0, 0)")
+        page.screenshot(path=str(out / f"market-explorer-{width}.png"), full_page=True, animations="disabled")
+        page.goto(base + "/research")
+        expect(page.get_by_role("heading", name="Portfolio research")).to_be_visible()
+        page.screenshot(path=str(out / f"research-{width}.png"), full_page=True, animations="disabled")
+        page.goto(base + "/portfolio-lab")
+        expect(page.get_by_role("heading", name="Portfolio construction")).to_be_visible()
+        page.get_by_label("Portfolio name", exact=True).fill("Browser model")
+        page.get_by_role("button", name="Save changes").click()
+        expect(page.get_by_text("Saved locally in this browser.")).to_be_visible()
+        page.reload()
+        page.get_by_label("Saved portfolios").select_option(label="Browser model")
+        expect(page.get_by_label("Portfolio name", exact=True)).to_have_value("Browser model")
+        page.get_by_label("AAPL weight (%)").fill("31")
+        expect(page.get_by_role("button", name="Run backtest")).to_be_disabled()
+        page.get_by_label("AAPL weight (%)").fill("30")
+        page.get_by_role("button", name="Duplicate", exact=True).click()
+        expect(page.get_by_label("Portfolio name", exact=True)).to_have_value("Browser model copy")
+        page.get_by_role("button", name="Delete saved portfolio").click()
+        page.get_by_label("Asset to add").select_option("VXUS")
+        page.get_by_role("button", name="Add asset", exact=True).click()
+        expect(page.get_by_label("VXUS weight (%)")).to_have_value("0")
+        page.get_by_role("button", name="Remove VXUS").click()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Portfolio editor overflow: {width}"
+        page.get_by_role("button", name="Reset sample").click()
+        page.evaluate("window.scrollTo(0, 0)")
+        page.screenshot(path=str(out / f"portfolio-lab-{width}.png"), full_page=True, animations="disabled")
         page.goto(base + "/transactions")
         filters = page.get_by_role("radiogroup", name="Filter by type")
         expect(filters).to_be_visible()

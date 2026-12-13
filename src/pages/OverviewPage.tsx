@@ -18,10 +18,6 @@ import { Badge, Card, KpiTile, SegmentedControl, TickerBadge } from '@/component
 import { makeSelectRecentTransactions } from '@/features/transactions/transactionsSlice';
 import { PortfolioCurveChart } from '@/components/charts/PortfolioCurveChart';
 import { AllocationDonut } from '@/components/charts/AllocationDonut';
-import { InvestmentReviewPanel } from '@/features/risk/InvestmentReviewPanel';
-import { RiskDecisionPanel } from '@/features/risk/RiskDecisionPanel';
-import { PerformancePanel } from '@/features/performance/PerformancePanel';
-import { InsightsPanel } from '@/features/insights/InsightsPanel';
 import { ASSET_CLASS_LABEL, formatDate, formatMoney, formatPercent } from '@/utils/format';
 import { media } from '@/utils/responsive';
 
@@ -69,11 +65,12 @@ export function OverviewPage() {
           <Title>
             Portfolio overview
           </Title>
-          <Subtitle>Portfolio value, allocation, risk and investment activity.</Subtitle>
+          <Subtitle>Simulated demo portfolio only. Saved account holdings are not displayed here.</Subtitle>
         </div>
         <QuickNav aria-label="Quick links">
           <QuickLink to="/holdings">Holdings</QuickLink>
-          <QuickLink to="/markets">Markets</QuickLink>
+          <QuickLink to="/markets">Market Explorer</QuickLink>
+          <QuickLink to="/portfolio-lab">Portfolio Lab</QuickLink>
           <QuickLink to="/watchlist">Watchlist</QuickLink>
         </QuickNav>
       </PageHeader>
@@ -113,6 +110,7 @@ export function OverviewPage() {
         </Card>
       </KpiGrid>
 
+      <Card title="Research your portfolio" description="The analyst clearly identifies whether answers use demo or saved account holdings." actions={<QuickLink to="/research">Open AI Research</QuickLink>} />
       <SectionLabel>Performance &amp; allocation</SectionLabel>
       <Grid>
         <Card
@@ -196,14 +194,7 @@ export function OverviewPage() {
           </HoldingList>
         </Card>
       </Grid>
-      <SectionLabel>Investment risk</SectionLabel>
-      <RiskDecisionPanel />
-      <InvestmentReviewPanel />
-      <PerformancePanel />
-      <SectionLabel>Intelligence</SectionLabel>
-      <FullWidth>
-        <InsightsPanel />
-      </FullWidth>
+      <Card title="Risk and performance analysis" description="Use the hypothetical Portfolio Lab for backtesting, risk and investment review." actions={<QuickLink to="/portfolio-lab">Open Portfolio Lab</QuickLink>} />
     </Page>
   );
 }
@@ -249,9 +240,6 @@ const Subtitle = styled.p`
   font-size: ${({ theme }) => theme.fontSize.sm};
 `;
 
-const FullWidth = styled.div`
-  margin-bottom: 20px;
-`;
 
 const KpiGrid = styled.div`
   display: grid;

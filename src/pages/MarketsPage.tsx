@@ -44,14 +44,14 @@ export function MarketsPage() {
     <Page>
       <PageHeader>
         <div>
-          <Eyebrow>Markets</Eyebrow>
+          <Eyebrow>Investment research</Eyebrow>
           <Title>Market Explorer</Title>
           <Subtitle>Explore official financial datasets and stock charts separately from the simulated portfolio.</Subtitle>
         </div>
       </PageHeader>
 
-      <MarketDatasetPanel />
       <StockExplorer />
+      <MarketDatasetPanel />
       <MarketDataHealth />
       <div><h2>Simulated market data</h2><Subtitle>Illustrative portfolio movements only. Not exchange quotes.</Subtitle></div>
       <Breadth aria-label="Simulated market breadth">

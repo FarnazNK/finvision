@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
-import styled from 'styled-components';
+import styled, { ThemeProvider } from 'styled-components';
+import { workspaceTheme } from '@/theme/workspaceTheme';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { media } from '@/utils/responsive';
@@ -12,6 +13,7 @@ interface Props {
 
 export function AppShell({ children }: Props) {
   return (
+    <ThemeProvider theme={workspaceTheme}>
     <Root>
       <SkipLink href="#main-content">Skip to main content</SkipLink>
       <Sidebar />
@@ -24,18 +26,24 @@ export function AppShell({ children }: Props) {
           <MobileNavLink to="/app" end>Overview</MobileNavLink>
           <MobileNavLink to="/holdings">Holdings</MobileNavLink>
           <MobileNavLink to="/markets">Markets</MobileNavLink>
+          <MobileNavLink to="/portfolio-lab">Portfolio Lab</MobileNavLink>
+          <MobileNavLink to="/research">AI Research</MobileNavLink>
+          <MobileNavLink to="/system-health">System Health</MobileNavLink>
           <MobileNavLink to="/transactions">Activity</MobileNavLink>
           <MobileNavLink to="/watchlist">Watchlist</MobileNavLink>
         </MobileNav>
       </Stack>
     </Root>
+    </ThemeProvider>
   );
 }
 
 const Root = styled.div`
   display: flex;
   min-height: 100vh;
-  background: transparent;
+  background: ${({ theme }) => theme.color.bg};
+  color: ${({ theme }) => theme.color.text};
+  color-scheme: ${({ theme }) => theme.name};
 `;
 
 const Stack = styled.div`
@@ -56,12 +64,12 @@ const Main = styled.main`
     outline: none;
   }
 
-  ${media.md`padding: ${({ theme }) => `${theme.space[6]} ${theme.space[8]}`};`}
+  ${media.md`padding: 22px 28px 32px;`}
 `;
 
 const MobileNav = styled.nav`
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: ${({ theme }) => theme.space[1]};
   ${glass}
   position: sticky;

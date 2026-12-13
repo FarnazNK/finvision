@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import styled from 'styled-components';
+import styled, { useTheme } from 'styled-components';
+import { Link } from 'react-router-dom';
+import { useAppStore } from '@/app/hooks';
+import { selectWatchlist } from '@/features/watchlist/watchlistSlice';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Card } from '@/components/primitives';
 import { fetchDataset, fetchDataHealth, parseClosingPrices, type Dataset, type DataHealth } from '@/services/marketDatasets';
@@ -10,7 +13,11 @@ const options = [
   ['V39055', 'Canada 10-year bond yield'], ['SEC_AAPL', 'AAPL annual total assets'],
   ['SEC_MSFT', 'MSFT annual total assets'], ['SEC_NVDA', 'NVDA annual total assets'],
 ];
-const stocks = ['NASDAQ:AAPL', 'NASDAQ:MSFT', 'NASDAQ:NVDA', 'AMEX:SPY', 'AMEX:VTI'];
+const stocks = ['NASDAQ:AAPL', 'NASDAQ:MSFT', 'NASDAQ:NVDA', 'AMEX:SPY', 'AMEX:VTI'] as const;
+type StockSymbol = typeof stocks[number];
+function isStockSymbol(value: string): value is StockSymbol {
+  return stocks.some(stock => stock === value);
+}
 
 function HistoryChart({ rows, unit }: { rows: { date: string; value: number }[]; unit: string }) {
   return <div style={{ width: '100%', minWidth: 0 }}>
@@ -100,18 +107,40 @@ export function MarketDataHealth() {
   </Card>;
 }
 
-function widgetDocument(symbol: string) {
-  // The symbol is selected only from the fixed list. No user text is interpolated.
-  const settings = JSON.stringify({ symbol, interval: 'D', timezone: 'Etc/UTC', theme: 'light',
-    style: '1', locale: 'en', allow_symbol_change: true, hide_side_toolbar: false, withdateranges: true, autosize: true });
+function widgetDocument(symbol: StockSymbol, theme: 'light' | 'dark') {
+  // Build only from fixed catalog entries, never DOM or persisted user text.
+  const settings = JSON.stringify({ symbol, interval: 'D', timezone: 'Etc/UTC', theme,
+    style: '1', locale: 'en', allow_symbol_change: true, hide_side_toolbar: false, withdateranges: true, autosize: true }).replace(/</g, '\\u003c');
   return '<!doctype html><html><body style="margin:0"><div class="tradingview-widget-container" style="height:480px;width:100%">' +
     '<div class="tradingview-widget-container__widget" style="height:calc(100% - 32px);width:100%"></div>' +
     '<div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">Chart by TradingView</a></div>' +
     '<script src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>' + settings + '</script></div></body></html>';
 }
 
+// Prebuild documents from literals. A DOM value can only select an existing
+// document; it cannot contribute text to an HTML script or external URL.
+const chartDocuments = {
+  'NASDAQ:AAPL': {light:widgetDocument('NASDAQ:AAPL','light'),dark:widgetDocument('NASDAQ:AAPL','dark')},
+  'NASDAQ:MSFT': {light:widgetDocument('NASDAQ:MSFT','light'),dark:widgetDocument('NASDAQ:MSFT','dark')},
+  'NASDAQ:NVDA': {light:widgetDocument('NASDAQ:NVDA','light'),dark:widgetDocument('NASDAQ:NVDA','dark')},
+  'AMEX:SPY': {light:widgetDocument('AMEX:SPY','light'),dark:widgetDocument('AMEX:SPY','dark')},
+  'AMEX:VTI': {light:widgetDocument('AMEX:VTI','light'),dark:widgetDocument('AMEX:VTI','dark')},
+} as const;
+const chartLinks: Record<StockSymbol, string> = {
+  'NASDAQ:AAPL':'https://www.tradingview.com/symbols/NASDAQ-AAPL/',
+  'NASDAQ:MSFT':'https://www.tradingview.com/symbols/NASDAQ-MSFT/',
+  'NASDAQ:NVDA':'https://www.tradingview.com/symbols/NASDAQ-NVDA/',
+  'AMEX:SPY':'https://www.tradingview.com/symbols/AMEX-SPY/',
+  'AMEX:VTI':'https://www.tradingview.com/symbols/AMEX-VTI/',
+};
+
 export function StockExplorer() {
-  const [symbol, setSymbol] = useState(stocks[0]);
+  const [symbol, setSymbol] = useState<StockSymbol>(stocks[0]);
+  const theme = useTheme();
+  const watchlist = useAppStore(selectWatchlist);
+  const add = useAppStore(s => s.watchlistItemAdded);
+  const ticker = symbol.split(':')[1];
+  const alreadySaved = watchlist.some(item => item.symbol === ticker);
   const [enabled, setEnabled] = useState(false);
   const [rows, setRows] = useState<{ date: string; value: number }[]>([]);
   const [fileName, setFileName] = useState('');
@@ -129,17 +158,34 @@ export function StockExplorer() {
       if (id === generation.current) setError(e instanceof Error ? e.message : 'Invalid file');
     }
   }
-  return <Card title="Stock and ETF explorer" description="Provider-hosted charts and your own licensed historical prices.">
+  return <ExplorerGrid>
+    <Card title="Watchlist" description="Saved in this browser; not live quotes" actions={<Link to="/watchlist">Edit</Link>}>
+      <Panel>
+        <InstrumentList aria-label="Saved instruments">
+          {watchlist.length === 0 && <li>No saved instruments.</li>}
+          {watchlist.map(item => {
+            const supported = stocks.find(s => s.split(':')[1] === item.symbol);
+            return <li key={item.symbol}>
+              {supported ? <InstrumentButton type="button" aria-pressed={symbol === supported} onClick={()=>setSymbol(supported)}><strong>{item.symbol}</strong><span>{item.name}</span></InstrumentButton> : <><strong>{item.symbol}</strong><p>{item.name} · Chart selection unavailable</p></>}
+            </li>;
+          })}
+        </InstrumentList>
+        <p>Chart selection is limited to the supported symbols in the explorer. No prices are inferred from the watchlist.</p>
+      </Panel>
+    </Card>
+    <Card title="Stock and ETF explorer" description="Provider-hosted charts and your own licensed historical prices.">
     <Panel>
       <p>TradingView data may be delayed. Loading the external chart shares your connection with TradingView; FinVision does not extract its prices.</p>
       <Controls>
-        <label>Symbol<select value={symbol} onChange={e => setSymbol(e.target.value)}>
+        <label htmlFor="stock-explorer-symbol">Symbol<select id="stock-explorer-symbol" aria-label="Symbol" value={symbol} onChange={e => { const value = e.target.value; if (isStockSymbol(value)) setSymbol(value); }}>
           {stocks.map(s => <option key={s}>{s}</option>)}
         </select></label>
         <button type="button" onClick={() => setEnabled(v => !v)}>{enabled ? 'Unload external chart' : 'Load external chart'}</button>
+        <button type="button" disabled={alreadySaved} onClick={()=>add({symbol:ticker,name:ticker})}>{alreadySaved?'Saved to watchlist':'Add to watchlist'}</button>
       </Controls>
-      {enabled && <iframe title="TradingView stock chart" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={widgetDocument(symbol)} style={{ width: '100%', height: 510, border: 0 }} />}
-      <p><a href={'https://www.tradingview.com/symbols/' + symbol.replace(':', '-') + '/'} target="_blank" rel="noreferrer">Open chart on TradingView</a> if the embed is blocked.</p>
+      {enabled && <iframe title="TradingView stock chart" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={chartDocuments[symbol][theme.name === 'dark' ? 'dark' : 'light']} style={{ width: '100%', height: 510, border: 0 }} />}
+      {!enabled && <ChartEmpty><strong>{ticker} · Price analysis</strong><p>Load the external chart to view provider data. No live quote or price history is available in this workspace until a source is selected.</p></ChartEmpty>}
+      <p><a href={chartLinks[symbol]} target="_blank" rel="noreferrer">Open chart on TradingView</a> if the embed is blocked.</p>
       <h3>Historical closing prices (local CSV)</h3>
       <p>Use a dataset you are authorized to use. Header: date,close. ISO dates, positive prices, max 5,000 unique rows and 512 KiB. No server upload.</p>
       <label>Choose price CSV<input type="file" accept=".csv,text/csv" onChange={e => { void load(e.target.files?.[0]); }} /></label>
@@ -149,7 +195,7 @@ export function StockExplorer() {
         <HistoryChart rows={rows} unit="Close (user supplied)" />
       </>}
     </Panel>
-  </Card>;
+  </Card></ExplorerGrid>;
 }
 
 const Panel = styled.div`
@@ -169,4 +215,22 @@ const Panel = styled.div`
 const Controls = styled.div`display: flex; flex-wrap: wrap; gap: 12px; align-items: end; min-width: 0;
   > label { flex: 1 1 140px; min-width: 0; max-width: 100%; }
   > button { flex: 0 1 auto; max-width: 100%; white-space: normal; }
+`;
+
+const ExplorerGrid = styled.div`
+  display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-items:start;
+  @media(min-width:1100px){grid-template-columns:minmax(200px,1fr) minmax(0,3.3fr);}
+`;
+const InstrumentList = styled.ul`
+  list-style:none; padding:0; margin:0;
+  li {border-bottom:1px solid ${({theme})=>theme.color.border}; padding:8px 0; overflow-wrap:anywhere;}
+`;
+const InstrumentButton = styled.button`
+  display:grid; width:100%; text-align:left; gap:4px; min-height:44px;
+  span {font-size:12px; color:${({theme})=>theme.color.textMuted};}
+  &[aria-pressed='true'] {border-color:${({theme})=>theme.color.primary}; background:${({theme})=>theme.color.surfaceAlt};}
+`;
+const ChartEmpty = styled.div`
+  min-height:180px; display:grid; align-content:center; gap:10px; text-align:center; padding:18px;
+  border:1px solid ${({theme})=>theme.color.border}; border-radius:4px; background:${({theme})=>theme.color.bg};
 `;

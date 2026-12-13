@@ -61,3 +61,18 @@ export function validatePersisted(parsed: unknown): Partial<AppData> {
   }
   return out as Partial<AppData>;
 }
+
+
+// Only fixed synthetic symbols; account and imported data are never saved here.
+export const hypotheticalPortfolioSchema = z.object({
+  id: z.string().min(1).max(100),
+  name: z.string().trim().min(1).max(80),
+  symbols: z.array(z.enum(['AAPL','MSFT','VTI','VXUS','BND','GLD'])).min(2).max(6),
+  weights: z.array(z.number().min(0).max(100)).min(2).max(6),
+  capital: z.number().positive().max(1e9),
+  period: z.union([z.literal(126),z.literal(252)]),
+  rebalance: z.union([z.literal(21),z.literal(63)]),
+  cost: z.number().min(0).max(500),
+}).refine(m => new Set(m.symbols).size === m.symbols.length && m.weights.length === m.symbols.length && Math.abs(m.weights.reduce((a,b)=>a+b,0)-100)<1e-6, 'Invalid allocation');
+export type HypotheticalPortfolio = z.infer<typeof hypotheticalPortfolioSchema>;
+export const savedHypotheticalPortfoliosSchema = z.array(hypotheticalPortfolioSchema).max(20).refine(items=>new Set(items.map(i=>i.id)).size===items.length,'Duplicate model IDs');
