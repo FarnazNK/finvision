@@ -32,6 +32,14 @@ TREASURY_CSV = "https://home.treasury.gov/resource-center/data-chart-center/inte
 SEC_URL = "https://www.sec.gov/search-filings/edgar-application-programming-interfaces"
 
 
+def series_source(series: str) -> str:
+    if series in FX:
+        return "Bank of Canada"
+    if series in YIELDS:
+        return "Statistics Canada"
+    return "U.S. Treasury" if series in US_YIELDS else "SEC EDGAR"
+
+
 def today() -> date:
     return datetime.now(ZoneInfo("America/Toronto")).date()
 
