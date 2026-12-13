@@ -338,3 +338,6 @@ No paid model key is required for deterministic assistant responses. Optional in
 | [Security policy](SECURITY.md) | Security reporting |
 
 MIT licensed. Built by **Farnaz Nasehi** · [LinkedIn](https://www.linkedin.com/in/farnaz-nasehi/) · [GitHub](https://github.com/FarnazNK)
+
+### Mobile dashboard
+On phones, the portfolio snapshot uses two columns, the performance chart comes before secondary research shortcuts, and a single-row navigation bar exposes Overview, Markets, Portfolio and Research, with Holdings, Activity, Watchlist and System Health under More. The header scrolls with the page; bottom content has safe-area clearance. Desktop navigation and the public landing page are unchanged.

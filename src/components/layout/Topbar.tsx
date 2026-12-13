@@ -34,7 +34,7 @@ export function Topbar() {
   return (
     <Bar role="banner">
       <MobileBrand>
-        <BrandLogo size={28} />
+        <BrandLogo size={24} />
       </MobileBrand>
       <PageName>{pageName(location.pathname)}</PageName>
 
@@ -90,8 +90,8 @@ export function Topbar() {
 }
 
 const Bar = styled.header`
-  position: sticky;
-  top: 0;
+  position: relative;
+  ${media.md`position: sticky; top: 0;`}
   z-index: ${({ theme }) => theme.z.sticky};
   background: ${({ theme }) => theme.color.surfaceSolid};
   -webkit-backdrop-filter: ${({ theme }) => theme.glass.blur};
@@ -101,8 +101,10 @@ const Bar = styled.header`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.space[2]};
-  flex-wrap: wrap;
-  padding: 4px ${({ theme }) => theme.space[3]};
+  flex-wrap: nowrap;
+  min-height: 56px;
+  padding: 4px 10px;
+  ${media.md`flex-wrap: wrap; min-height: ${({ theme }) => theme.layout.headerHeight};`}
 
   ${media.sm`gap: ${({ theme }) => theme.space[4]}; padding: 0 ${({ theme }) => theme.space[4]};`}
   ${media.md`padding: 0 ${({ theme }) => theme.space[8]};`}
@@ -110,6 +112,8 @@ const Bar = styled.header`
 
 const MobileBrand = styled.div`
   display: flex;
+  flex-shrink: 0;
+  @media (max-width: 360px) { a > span:last-child:not([aria-hidden]) { font-size: 13px; } }
   ${media.md`display: none;`}
 `;
 
@@ -140,6 +144,7 @@ const SearchTrigger = styled.button`
     color: ${({ theme }) => theme.color.textMuted};
   }
 
+  @media (max-width: 767px) { width: 44px; padding: 0; justify-content: center; flex-shrink: 0; }
   ${media.md`min-width: 160px; margin-left: ${({ theme }) => theme.space[4]};`}
 `;
 
@@ -161,7 +166,9 @@ const Right = styled.div`
   align-items: center;
   gap: ${({ theme }) => theme.space[2]};
   margin-left: auto;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  gap: 4px;
+  ${media.md`flex-wrap: wrap; gap: ${({ theme }) => theme.space[2]};`}
 `;
 
 const Dot = styled.span<{ $live: boolean }>`
@@ -190,20 +197,21 @@ const LiveStatus = styled.button`
   color: ${({ theme }) => theme.color.text};
   font-size: ${({ theme }) => theme.fontSize.xs};
   cursor: pointer;
+  @media (max-width: 767px) { width: 44px; padding: 0; justify-content: center; }
 `;
 
 const LiveLabel = styled.span`
   /* On phones the pulsing dot alone carries the state; the button keeps its aria-label. */
   white-space: nowrap;
   display: inline-flex;
-  @media (max-width: 520px) { display: none; }
+  @media (max-width: 767px) { display: none; }
   align-items: baseline;
   gap: ${({ theme }) => theme.space[2]};
   font-weight: ${({ theme }) => theme.fontWeight.medium};
 `;
 
 const LiveSub = styled.span`
-  @media (max-width: 520px) { display: none; }
+  @media (max-width: 767px) { display: none; }
   color: ${({ theme }) => theme.color.textMuted};
   font-weight: ${({ theme }) => theme.fontWeight.regular};
 `;
@@ -227,7 +235,11 @@ const ThemeToggle = styled.button`
 
 const SignInLink = styled(Link)`
   white-space: nowrap;
-  padding: 6px ${({ theme }) => theme.space[3]};
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 8px;
+  ${media.md`min-height: 0; padding: 6px ${({ theme }) => theme.space[3]};`}
   border-radius: ${({ theme }) => theme.radius.md};
   background: ${({ theme }) => theme.color.primary};
   color: ${({ theme }) => theme.color.primaryText};
@@ -241,7 +253,7 @@ const SignInLink = styled(Link)`
   }
 `;
 
-const CurrencyLabel = styled.span`font-size: ${({ theme }) => theme.fontSize.xs}; color: ${({ theme }) => theme.color.textMuted};`;
+const CurrencyLabel = styled.span`display: none; ${media.md`display: inline;`} font-size: ${({ theme }) => theme.fontSize.xs}; color: ${({ theme }) => theme.color.textMuted};`;
 
 function pageName(path: string): string {
   const names: Record<string, string> = {

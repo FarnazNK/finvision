@@ -76,7 +76,7 @@ export function OverviewPage() {
       </PageHeader>
 
       <SectionLabel>Portfolio snapshot</SectionLabel>
-      <KpiGrid>
+      <KpiGrid aria-label="Portfolio metrics">
         <Card padded>
           <KpiTile
             label="Total value"
@@ -110,7 +110,6 @@ export function OverviewPage() {
         </Card>
       </KpiGrid>
 
-      <Card title="Research your portfolio" description="The analyst clearly identifies whether answers use demo or saved account holdings." actions={<QuickLink to="/research">Open AI Research</QuickLink>} />
       <SectionLabel>Performance &amp; allocation</SectionLabel>
       <Grid>
         <Card
@@ -194,6 +193,7 @@ export function OverviewPage() {
           </HoldingList>
         </Card>
       </Grid>
+      <Card title="Research your portfolio" description="The analyst identifies whether answers use demo or saved account holdings." actions={<QuickLink to="/research">Open AI Research</QuickLink>} />
       <Card title="Risk and performance analysis" description="Use the hypothetical Portfolio Lab for backtesting, risk and investment review." actions={<QuickLink to="/portfolio-lab">Open Portfolio Lab</QuickLink>} />
     </Page>
   );
@@ -206,7 +206,8 @@ function rangeLabel(r: Range): string {
 const Page = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.space[6]};
+  gap: 14px;
+  ${media.md`gap: ${({ theme }) => theme.space[6]};`}
 `;
 
 const PageHeader = styled.header`
@@ -243,12 +244,16 @@ const Subtitle = styled.p`
 
 const KpiGrid = styled.div`
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  @media (min-width: 520px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: ${({ theme }) => theme.space[3]};
 
   @media (max-width: 520px) {
-    & > section > div { padding: ${({ theme }) => theme.space[4]}; }
+    gap: 8px;
+    & > section > div { padding: 10px; }
+    & > section > div > div { gap: 5px; }
+    & > section > div > div > div:nth-child(2) { font-size: clamp(15px, 4.4vw, 21px); }
+    & > section > div > div > div:last-child { font-size: 11px; gap: 4px; }
+    & > section > div > div > div:first-child > div { font-size: 12px; }
   }
 
   ${media.sm`gap: ${({ theme }) => theme.space[4]};`}
@@ -329,7 +334,8 @@ const SectionLabel = styled.h2`
 `;
 
 const QuickNav = styled.nav`
-  display: flex;
+  display: none;
+  ${media.md`display: flex;`}
   flex-wrap: wrap;
   gap: ${({ theme }) => theme.space[2]};
 `;
@@ -337,7 +343,8 @@ const QuickNav = styled.nav`
 const QuickLink = styled(Link)`
   display: inline-flex;
   align-items: center;
-  height: 36px;
+  min-height: 44px;
+  ${media.md`min-height: 36px;`}
   padding: 0 ${({ theme }) => theme.space[4]};
   border: 1px solid ${({ theme }) => theme.color.border};
   border-radius: ${({ theme }) => theme.radius.pill};
