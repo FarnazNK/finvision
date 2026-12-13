@@ -47,7 +47,7 @@ def _validated_series(series: str, data: dict, *, fresh: bool = True) -> dict[st
     expected_unit = "CAD per " + series[2:5] if series in FX else "%"
     try:
         if (series not in FX and series not in YIELDS) or data["series"] != series or (
-            data["source"] != "Bank of Canada" or data["frequency"] != "daily" or data["unit"] != expected_unit
+            data["source"] != ("Bank of Canada" if series in FX else "Statistics Canada") or data["frequency"] != "daily" or data["unit"] != expected_unit
         ):
             raise ValueError("Unexpected dataset identity")
         if fresh and (data["freshness"] != "recent" or data["origin"] == "archive_fallback"):

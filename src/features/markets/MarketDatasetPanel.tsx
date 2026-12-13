@@ -14,13 +14,22 @@ import { fetchDataset, fetchDataHealth, parseClosingPrices, type Dataset, type D
 const options = [
   ['FXUSDCAD', 'USD/CAD'], ['FXEURCAD', 'EUR/CAD'], ['FXGBPCAD', 'GBP/CAD'],
   ['V39051', 'Canada 2-year bond yield'], ['V39053', 'Canada 5-year bond yield'],
-  ['V39055', 'Canada 10-year bond yield'], ['SEC_AAPL', 'AAPL annual total assets'],
+  ['V39055', 'Canada 10-year bond yield'], ['UST2Y', 'US 2-year Treasury yield'],
+  ['UST5Y', 'US 5-year Treasury yield'], ['UST10Y', 'US 10-year Treasury yield'],
+  ['SEC_AAPL', 'AAPL annual total assets'],
   ['SEC_MSFT', 'MSFT annual total assets'], ['SEC_NVDA', 'NVDA annual total assets'],
 ];
 const stocks = ['NASDAQ:AAPL', 'NASDAQ:MSFT', 'NASDAQ:NVDA', 'AMEX:SPY', 'AMEX:VTI', 'NASDAQ:BND', 'NASDAQ:VXUS', 'AMEX:GLD', 'NASDAQ:TSLA', 'NASDAQ:GOOGL', 'NYSE:BRK.B'] as const;
 type StockSymbol = typeof stocks[number];
 function isStockSymbol(value: string): value is StockSymbol {
   return stocks.some(stock => stock === value);
+}
+
+function officialSource(series: string): string {
+  if (series.startsWith('SEC_')) return 'https://www.sec.gov/search-filings';
+  if (series.startsWith('UST')) return 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve';
+  if (series.startsWith('V')) return 'https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1010013901';
+  return 'https://www.bankofcanada.ca/valet/docs';
 }
 
 function HistoryChart({ rows, unit }: { rows: { date: string; value: number }[]; unit: string }) {
@@ -66,7 +75,7 @@ export function MarketDatasetPanel() {
         <button type="button" onClick={() => setRequest(v => v + 1)} disabled={!data && !failed}>Refresh</button>
       </Controls>
       {!data && !failed && <p role="status">Loading published data…</p>}
-      {failed && <div role="alert"><p>Published dataset unavailable. No simulated observations substituted.</p><p><a href={series.startsWith("SEC_") ? "https://www.sec.gov/search-filings" : "https://www.bankofcanada.ca/valet/docs"} target="_blank" rel="noreferrer">Open official data source</a></p></div>}
+      {failed && <div role="alert"><p>Published dataset unavailable. No simulated observations substituted.</p><p><a href={officialSource(series)} target="_blank" rel="noreferrer">Open official data source</a></p></div>}
       {data && <>
         <h3>{data.label}</h3>
         <p>Latest: {data.observations[data.observations.length - 1].value.toLocaleString()} {data.unit} · Observation: {data.asOf} · Age: {data.ageDays} days</p>
