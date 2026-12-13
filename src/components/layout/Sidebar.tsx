@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import styled, { css } from 'styled-components';
 import { useAppStore } from '@/app/hooks';
 import { selectSidebarCollapsed, } from '@/features/ui/uiSlice';
@@ -74,6 +74,7 @@ export function MobileSidebar({ dialogRef }: { dialogRef: RefObject<HTMLDialogEl
     window.addEventListener('resize', closeOnDesktop);
     return () => window.removeEventListener('resize', closeOnDesktop);
   }, [dialogRef]);
+  const { pathname } = useLocation();
   const close = () => dialogRef.current?.close();
   return (
     <Drawer ref={dialogRef} id="mobile-sidebar" aria-label="Navigation menu"
@@ -86,7 +87,7 @@ export function MobileSidebar({ dialogRef }: { dialogRef: RefObject<HTMLDialogEl
         <Nav aria-label="Mobile primary">
           <ul>
             {NAV.map(item => <li key={item.to}>
-              <NavItemLink to={item.to} aria-label={item.label} end={item.to === '/app'} onClick={close}>
+              <NavItemLink to={item.to} aria-label={item.label} end={item.to === '/app'} onClick={() => { if (pathname === item.to) close(); }}>
                 <span aria-hidden="true">{item.icon}</span><span>{item.label}</span>
               </NavItemLink>
             </li>)}
