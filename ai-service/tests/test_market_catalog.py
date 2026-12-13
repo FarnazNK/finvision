@@ -104,3 +104,18 @@ def test_scheduled_ingestion_round_trip_without_credentials(tmp_path, monkeypatc
     saved = archive.get("FXUSDCAD")
     assert saved["status"] == "failed"
     assert saved["payload"]["observations"][0]["value"] == 1.5
+
+
+def test_yields_fetch_current_valet_series(monkeypatch):
+    from app import market_catalog
+    calls = []
+    def fake(url, *, params=None, headers=None, max_bytes=2_000_000):
+        calls.append(url)
+        day = market_catalog.today().isoformat()
+        return {"observations": [{"d": day, "BD.CDN.10YR.DQ.YLD": {"v": "3.59"}}]}
+    monkeypatch.setattr(market_catalog, "bounded_json", fake)
+    data = market_catalog.CatalogProvider()._fetch("V39055")
+    assert calls == ["https://www.bankofcanada.ca/valet/observations/BD.CDN.10YR.DQ.YLD/json"]
+    assert data["series"] == "V39055"
+    assert data["observations"][0]["value"] == 3.59
+    assert set(market_catalog.YIELD_SOURCE_SERIES) == set(market_catalog.YIELDS)
