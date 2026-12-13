@@ -352,3 +352,7 @@ The public Watchlist uses opt-in TradingView-hosted quote widgets for a fixed ca
 The Market Explorer's opt-in TradingView displays include a selected-instrument quote/summary, price chart, multi-instrument market snapshot and company fundamentals for a fixed catalog including the default watchlist. These are provider-hosted displays, not a native historical price or fundamentals feed. Availability, delays and applicable terms remain provider-dependent. Finnhub remains an optional backend integration; the public demo does not depend on it. Its personal-use free plan does not itself authorize public redistribution.
 
 Bank of Canada daily FX and yields may also be fetched directly by the browser when the API is unavailable or stale. This key-free fallback validates observations and labels provenance; it does not generate synthetic substitutes.
+
+### Market data pipeline
+
+The public market API uses a read-through archive for recent official data and provides `/api/markets/pipeline-status` plus `/api/markets/equity-history` for explicitly imported, licensed IEX historical daily OHLCV. The equity endpoint returns unavailable until a verified operator import exists; it is not a real-time feed. See [pipeline and ingestion instructions](docs/public-market-data.md). No new paid data feed is enabled.

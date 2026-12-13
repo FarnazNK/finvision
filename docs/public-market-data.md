@@ -49,3 +49,48 @@ The API caches provider data per process for 15 minutes; distributed rate limiti
 and an append-only ingestion history are not implemented. The archive is not
 connected to the portfolio risk engine yet. Verify against synthetic fixtures,
 then perform live checks after approved configuration and deployment.
+
+## Read-through archive and native historical equities
+
+The API now lazily initializes only the existing public snapshot table and records
+successful recent daily fetches in the configured archive, including the existing
+DATABASE_URL fallback. The scheduler may still use a dedicated restricted database
+role and explicit URL. Same-day recent archived responses avoid repeated provider
+calls; a prior-day snapshot triggers a refresh. Failed requests preserve the
+last good data and are labeled as fallback. A regressing observation is rejected.
+Archive write failures do not prevent a verified provider response.
+
+GET /api/markets/pipeline-status reports configuration and source capabilities,
+not a claim of live provider connectivity. No secrets are returned.
+
+GET /api/markets/equity-history?symbol=AAPL&days=90 returns bounded dated OHLCV,
+previous observed close/change, observation range, freshness and provenance.
+Supported catalog: AAPL, MSFT, NVDA, TSLA, GOOGL, BRK.B, SPY, VTI, BND, VXUS, GLD,
+AMZN. Days: 30, 90, 365. No imported data means HTTP 503, not zeros or simulation.
+P/E and market cap remain null. This is historical single-venue IEX research
+data, NOT live or consolidated US-market data; daily change is relative to the
+previous observed session, not necessarily the previous exchange session.
+Unadjusted prices can jump on splits; do not treat as total-return data.
+Missing sessions are never filled, and the reported range is the observed range.
+
+The source is IEX Exchange HIST under its [terms](https://www.iex.io/legal/hist-data-terms).
+Data provided for free by IEX. By accessing or using IEX Historical Data, you
+agree to the [IEX Historical Data Terms of Use](https://www.iex.io/legal/hist-data-terms).
+IEX currently reports its direct historical PCAP download unavailable; there is
+no confirmed automated equity provider for this deployment. A trusted operator
+may supply a vetted, authorized CSV of unadjusted regular-session daily bars
+derived from IEX HIST, after processing trade breaks and corrections upstream.
+The loader validates fields, OHLC relationships, dates, volume, symbol, span
+and SHA-256. The source assertion comes from the operator, not cryptographic
+verification by IEX. Use a full replacement snapshot, at most 366 calendar days
+and 512 KB, with a single writer; identical file imports are idempotent.
+
+From ai-service, with an explicitly configured archive URL:
+    python -m app.equity_history AAPL ./iex-aapl.csv --accept-iex-terms
+
+CSV header: date,open,high,low,close,volume. No test fixture is published as
+market data. No credentials, production import, or frontend changes are included
+in this implementation. The public endpoint does not call Finnhub or scrape
+TradingView. Automated equity ingestion remains blocked until an authorized
+source is available; do not claim production equity availability until a real
+import and a public endpoint smoke test succeed.
