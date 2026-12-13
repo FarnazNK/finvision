@@ -17,17 +17,29 @@ export function SystemHealthPage() {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true); setArchiveError(false); setArchive(undefined);
-    const archiveRequest = fetchDataHealth(AbortSignal.timeout(10000)).then(data=>({data}),()=>({data:undefined}));
     const start = performance.now();
-    let outcome: Probe['outcome'] = 'Unavailable';
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const response = await fetch(API_BASE_URL + '/health', {cache:'no-store',signal:AbortSignal.timeout(10000)});
-      if (response.ok && health.safeParse(await response.json()).success) outcome='Responded';
-    } catch { /* unavailable is an explicit measured state */ }
-    setProbe({outcome,checkedAt:new Date().toISOString(),duration:Math.round(performance.now()-start)});
-    const {data} = await archiveRequest;
-    setArchive(data); setArchiveError(!data); setBusy(false);
-    busyRef.current = false;
+      // AbortSignal.timeout is not available in all supported browsers.
+      const controller = new AbortController();
+      timer = setTimeout(() => controller.abort(), 10000);
+      const archiveRequest = fetchDataHealth(controller.signal).then(data=>({data}),()=>({data:undefined}));
+      let outcome: Probe['outcome'] = 'Unavailable';
+      try {
+        const response = await fetch(API_BASE_URL + '/health', {cache:'no-store',signal:controller.signal});
+        if (response.ok && health.safeParse(await response.json()).success) outcome='Responded';
+      } catch { /* unavailable is an explicit measured state */ }
+      setProbe({outcome,checkedAt:new Date().toISOString(),duration:Math.round(performance.now()-start)});
+      const {data} = await archiveRequest;
+      setArchive(data); setArchiveError(!data);
+    } catch {
+      setProbe({outcome:'Unavailable',checkedAt:new Date().toISOString(),duration:Math.round(performance.now()-start)});
+      setArchiveError(true);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+      busyRef.current = false;
+      setBusy(false);
+    }
   }
   useEffect(() => { void refresh(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <Workspace>
