@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import hmac
+import logging
 import math
 import os
 import time
 from collections import defaultdict, deque
+from datetime import datetime, timezone
 
 import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -27,7 +29,8 @@ from .guardrails import screen_question
 from .market_data import FinnhubClient, MarketDataError
 from .public_market_data import FxDays, FxSeries, PublicFxClient
 from .market_catalog import CATALOG, CatalogProvider, presentation
-from .market_archive import configured_archive
+from .market_archive import configured_archive, utc_now
+from .equity_history import SYMBOLS as EQUITY_SYMBOLS, series_key as equity_series_key, present_equity, TERMS as IEX_TERMS, ATTRIBUTION as IEX_ATTRIBUTION
 from .market_quant import PublishedFxRiskRequest, PublishedPortfolioResearchRequest, cad_portfolio_risk, cad_portfolio_research, fx_basket_risk, yield_curve_report
 from .market_catalog import today as market_today
 from sqlalchemy.exc import SQLAlchemyError
@@ -79,6 +82,7 @@ market_client = FinnhubClient()
 public_fx_client = PublicFxClient()
 catalog_provider = CatalogProvider()
 market_archive = configured_archive()
+market_log = logging.getLogger('finvision.market_pipeline')
 app.add_middleware(RequestMetricsMiddleware)
 
 allowed_origins = [
@@ -276,6 +280,7 @@ def _archive_entry(series: str) -> dict | None:
     if market_archive is None:
         return None
     try:
+        market_archive.initialize()
         return market_archive.get(series)
     except SQLAlchemyError:
         # Archive is optional; no production credentials or exception details are exposed.
@@ -287,31 +292,107 @@ def public_catalog(_: None = Depends(enforce_rate_limit)) -> dict:
     return {"series": [{"id": key, "label": label} for key, label in CATALOG.items()]}
 
 
+def _archive_record(series: str, payload: dict | None, attempted: str) -> bool:
+    if market_archive is None:
+        return False
+    try:
+        market_archive.initialize()
+        market_archive.record(series, payload, attempted)
+        return True
+    except SQLAlchemyError:
+        market_log.warning("market_archive_write_failed series=%s", series)
+        return False
+
+
+def _fetched_today(payload: dict) -> bool:
+    from zoneinfo import ZoneInfo
+    try:
+        timestamp = datetime.fromisoformat(payload["fetchedAt"])
+        if timestamp.tzinfo is None or timestamp > datetime.now(timezone.utc):
+            return False
+        return timestamp.astimezone(ZoneInfo("America/Toronto")).date() == market_today()
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+
+
 @app.get("/api/markets/dataset")
 def public_dataset(series: str, days: int = 90, _: None = Depends(enforce_rate_limit)) -> dict:
     if series not in CATALOG or days not in (30, 90, 365):
         raise HTTPException(status_code=400, detail="Unsupported dataset or range")
     stored = _archive_entry(series)
+    fallback = None
     if stored and stored["payload"]:
         try:
-            result = presentation(stored["payload"], days, origin="archive",
-                                  last_attempt=stored["last_attempt"], status=stored["status"])
-            if result["freshness"] == "recent" and stored["status"] == "success":
-                return result
+            fallback = presentation(stored["payload"], days, origin="archive_fallback",
+                                    last_attempt=stored["last_attempt"], status=stored["status"])
+            # Refresh daily rather than trusting a four-day-old archive all week.
+            if (fallback["freshness"] == "recent" and stored["status"] == "success" and
+                    _fetched_today(stored["payload"])):
+                return {**fallback, "origin": "archive"}
         except MarketDataError:
             pass
     try:
-        return presentation(catalog_provider.fetch(series), days, origin="provider",
-                            last_attempt=stored["last_attempt"] if stored else None,
-                            status=stored["status"] if stored else None)
+        payload = catalog_provider.fetch(series)
+        result = presentation(payload, days, origin="provider",
+                              last_attempt=stored["last_attempt"] if stored else None,
+                              status=stored["status"] if stored else None)
+        if fallback and result["asOf"] < fallback["asOf"]:
+            raise MarketDataError("Provider observation regressed")
+        if result["freshness"] == "recent" and _fetched_today(payload):
+            attempted = utc_now()
+            if _archive_record(series, payload, attempted):
+                result.update(lastAttempt=attempted, lastStatus="success")
+        return result
     except MarketDataError as exc:
-        if stored and stored["payload"]:
-            try:
-                return presentation(stored["payload"], days, origin="archive_fallback",
-                                    last_attempt=stored["last_attempt"], status=stored["status"])
-            except MarketDataError:
-                pass
+        # The provider has its own cooldown. Preserve the last good data;
+        # avoid repeatedly recording the same outage in a hot request path.
+        attempted = utc_now()
+        try:
+            previous = datetime.fromisoformat(stored["last_attempt"]) if stored else None
+            record_failure = previous is None or (datetime.now(timezone.utc)-previous).total_seconds() >= 60
+        except (TypeError, ValueError, KeyError, OverflowError):
+            record_failure = True
+        if record_failure and _archive_record(series, None, attempted) and fallback:
+            fallback.update(lastAttempt=attempted, lastStatus="failed")
+        if fallback:
+            return fallback
         raise HTTPException(status_code=503, detail="Published dataset unavailable") from exc
+
+
+@app.get("/api/markets/equity-history")
+def public_equity_history(symbol: str, days: int = 90, _: None = Depends(enforce_rate_limit)) -> dict:
+    """Native, dated IEX historical bars; never substitute a simulation."""
+    try:
+        key = equity_series_key(symbol)
+        if days not in (30, 90, 365):
+            raise ValueError("Unsupported range")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Unsupported equity symbol or range") from exc
+    stored = _archive_entry(key)
+    if not stored or not stored["payload"]:
+        raise HTTPException(status_code=503, detail="No verified historical equity snapshot imported")
+    try:
+        return present_equity(stored["payload"], symbol, days)
+    except MarketDataError as exc:
+        raise HTTPException(status_code=503, detail="Historical equity data unavailable for requested range") from exc
+
+
+@app.get("/api/markets/pipeline-status")
+def public_pipeline_status(_: None = Depends(enforce_rate_limit)) -> dict:
+    # Configuration is not provider health. Never disclose credential values.
+    contact = os.getenv("FINVISION_SEC_USER_AGENT", "").strip()
+    return {"archiveConfigured": market_archive is not None,
+            "bankOfCanada": {"configuration": "key_free", "frequency": "daily",
+                             "verification": "see /api/markets/data-health"},
+            "sec": {"configuration": "configured" if "@" in contact else "contact_required",
+                    "frequency": "annual", "verification": "not_probed"},
+            "finnhub": {"configuration": "configured" if market_client.api_key else "key_required",
+                        "verification": "not_probed", "publicDemoDependency": False},
+            "equities": {"source": "IEX Exchange HIST", "frequency": "daily",
+                         "configuration": "operator_import_required", "symbols": sorted(EQUITY_SYMBOLS),
+                         "sourceUrl": IEX_TERMS, "attribution": IEX_ATTRIBUTION,
+                         "coverage": "single exchange only; historical, not live",
+                         "verification": "see /api/markets/equity-history"}}
 
 
 def _quant_dataset(series: str, days: int) -> dict:

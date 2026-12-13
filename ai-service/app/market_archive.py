@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 from datetime import datetime, timezone
+from threading import Lock
 
 from sqlalchemy import JSON, Column, MetaData, String, Table, create_engine, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -25,9 +26,14 @@ def utc_now() -> str:
 class MarketArchive:
     def __init__(self, url: str):
         self.engine = create_engine(url, pool_pre_ping=True)
+        self._init_lock = Lock()
+        self._initialized = False
 
     def initialize(self):
-        metadata.create_all(self.engine)
+        with self._init_lock:
+            if not self._initialized:
+                metadata.create_all(self.engine)
+                self._initialized = True
 
     def record(self, series: str, payload: dict | None, attempted_at: str):
         """Upsert one bounded snapshot; failure preserves the last good payload."""
