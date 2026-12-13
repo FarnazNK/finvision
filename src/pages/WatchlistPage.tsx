@@ -8,6 +8,7 @@ import { Button, Card, Input, TickerBadge } from '@/components/primitives';
 import { formatRelativeTime } from '@/utils/format';
 import { media } from '@/utils/responsive';
 import { quoteLink, quoteDocument } from '@/services/watchlistQuotes';
+import { TRADINGVIEW_SANDBOX } from '@/services/tradingViewWidget';
 
 export function WatchlistPage() {
   const watchlistItemAdded = useAppStore((s) => s.watchlistItemAdded);
@@ -108,7 +109,7 @@ export function WatchlistPage() {
                 >
                   Remove
                 </Button>
-                {document && <QuoteFrame title={'TradingView quote for '+item.symbol} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={document} />}
+                {document && <QuoteFrame title={'TradingView quote for '+item.symbol} sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={document} />}
               </Row>
             );})}
           </List>

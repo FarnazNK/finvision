@@ -1,3 +1,5 @@
+import { tradingViewWidgetUrl } from './tradingViewWidget';
+
 export function quoteLink(symbol: string): string {
   const fixed: Record<string,string> = {
     NVDA:'NASDAQ-NVDA', TSLA:'NASDAQ-TSLA', GOOGL:'NASDAQ-GOOGL', 'BRK.B':'NYSE-BRK.B',
@@ -8,12 +10,11 @@ export function quoteLink(symbol: string): string {
     : 'https://www.tradingview.com/search/?query='+encodeURIComponent(symbol);
 }
 
-// Build HTML from fixed exchange-qualified symbols, never user-controlled HTML.
+// Build widget URLs from fixed exchange-qualified symbols, never user input.
 type QuoteTheme = 'light' | 'dark';
 function documentFor(symbol: string, theme: QuoteTheme): string {
-  const config = JSON.stringify({symbols:[{proName:symbol}],colorTheme:theme,
-    locale:'en',showSymbolLogo:true,displayMode:'adaptive'});
-  return '<!doctype html><html><body style="margin:0"><div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div><div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">Quotes by TradingView</a></div><script src="https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js" async>'+config+'</script></div></body></html>';
+  return tradingViewWidgetUrl('ticker-tape', {symbols:[{proName:symbol}],colorTheme:theme,
+    locale:'en',showSymbolLogo:true,displayMode:'adaptive',isTransparent:false,width:'100%',height:72});
 }
 function themes(symbol: string) {
   return {light:documentFor(symbol,'light'), dark:documentFor(symbol,'dark')};
