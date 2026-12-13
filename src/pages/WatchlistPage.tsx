@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import styled from 'styled-components';
+import { useState, type FormEvent } from 'react';
+import styled, { useTheme } from 'styled-components';
 import { useAppStore } from '@/app/hooks';
 import {
   selectWatchlist,
@@ -7,8 +7,7 @@ import {
 import { Button, Card, Input, TickerBadge } from '@/components/primitives';
 import { formatRelativeTime } from '@/utils/format';
 import { media } from '@/utils/responsive';
-import { fetchQuote, type MarketQuote } from '@/services/marketClient';
-import { validateWatchlistQuote, quoteLink } from '@/services/watchlistQuotes';
+import { quoteLink, quoteDocument } from '@/services/watchlistQuotes';
 
 export function WatchlistPage() {
   const watchlistItemAdded = useAppStore((s) => s.watchlistItemAdded);
@@ -17,34 +16,9 @@ export function WatchlistPage() {
   const [symbol, setSymbol] = useState('');
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [refresh, setRefresh] = useState(0);
-  const key = items.slice(0, 20).map(item => item.symbol).join('|');
-  const [quotes, setQuotes] = useState<{ key: string; values: Record<string, MarketQuote | null> }>({key:'', values:{}});
-  useEffect(() => {
-    const controller = new AbortController();
-    const symbols = key ? key.split('|') : [];
-    const run = async () => {
-      for (const ticker of symbols) {
-        if (controller.signal.aborted) return;
-        let value: MarketQuote | null = null;
-        const request = new AbortController();
-        const abort = () => request.abort();
-        controller.signal.addEventListener('abort', abort, {once:true});
-        const timer = setTimeout(abort, 10000);
-        try {
-          value = validateWatchlistQuote(await fetchQuote(ticker, request.signal), ticker);
-        } catch {
-          // Missing, unauthorized or rate-limited quotes are not simulated.
-        } finally {
-          clearTimeout(timer);
-          controller.signal.removeEventListener('abort', abort);
-        }
-        if (!controller.signal.aborted) setQuotes(prev => ({key, values:{...(prev.key===key ? prev.values : {}), [ticker]:value}}));
-      }
-    };
-    void run();
-    return () => controller.abort();
-  }, [key, refresh]);
+  const [showQuotes, setShowQuotes] = useState(false);
+  const theme = useTheme();
+  const colorTheme = theme.name === 'dark' ? 'dark' : 'light';
 
   const handleAdd = (e: FormEvent) => {
     e.preventDefault();
@@ -103,7 +77,7 @@ export function WatchlistPage() {
         </AddRow>
       </Card>
 
-      <Card title="Your watchlist" description="Provider quotes when available; timestamps indicate the last reported observation, not guaranteed real-time data." actions={<Button size="sm" variant="ghost" onClick={() => { setQuotes({key, values:{}}); setRefresh(v=>v+1); }}>Refresh quotes</Button>} padded={false}>
+      <Card title="Your watchlist" description="Provider-hosted quotes may be delayed. Loading them shares your connection with TradingView; no FinVision API key is required." actions={<Button size="sm" variant="ghost" onClick={() => setShowQuotes(v=>!v)}>{showQuotes ? 'Hide market quotes' : 'Load market quotes'}</Button>} padded={false}>
         {items.length === 0 ? (
           <Empty role="status">
             <EmptyTitle>Nothing here yet</EmptyTitle>
@@ -112,7 +86,7 @@ export function WatchlistPage() {
         ) : (
           <List>
             {items.map((item, index) => {
-              const quote = quotes.key === key ? quotes.values[item.symbol] : undefined;
+              const document = showQuotes && index < 20 ? quoteDocument(item.symbol, colorTheme) : undefined;
               return (
               <Row key={item.symbol}>
                 <TickerBadge symbol={item.symbol} />
@@ -122,11 +96,7 @@ export function WatchlistPage() {
                     {item.symbol} · added {formatRelativeTime(item.addedAt)}
                   </Sub>
                   <Sub>
-                    {quote ? <>
-                      <strong>{quote.current.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:4})}</strong>
-                      {' · '}{quote.changePercent >= 0 ? '+' : ''}{quote.changePercent.toFixed(2)}%
-                      {' · Finnhub · '}{new Date(quote.timestamp*1000).toLocaleString()}
-                    </> : index >= 20 ? 'Quote refresh limited to first 20 symbols' : quote === null ? 'Quote unavailable' : 'Loading quote…'}
+                    {!showQuotes ? 'Market quotes not loaded' : index >= 20 ? 'Quote display limited to first 20 symbols' : !document ? 'Embedded quote unavailable for this symbol' : 'Provider quote below'}
                     {' · '}<a href={quoteLink(item.symbol)} target="_blank" rel="noreferrer">View market quote</a>
                   </Sub>
                 </Stack>
@@ -138,6 +108,7 @@ export function WatchlistPage() {
                 >
                   Remove
                 </Button>
+                {document && <QuoteFrame title={'TradingView quote for '+item.symbol} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={document} />}
               </Row>
             );})}
           </List>
@@ -251,3 +222,5 @@ const EmptyHint = styled.div`
   font-size: ${({ theme }) => theme.fontSize.sm};
   color: ${({ theme }) => theme.color.textMuted};
 `;
+
+const QuoteFrame = styled.iframe`grid-column: 2 / -1; width: 100%; min-width: 0; height: 112px; border: 0;`;

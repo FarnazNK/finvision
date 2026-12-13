@@ -1,13 +1,15 @@
-import { validateWatchlistQuote, quoteLink } from './watchlistQuotes';
-
-const quote = {symbol:'NVDA',current:100,change:2,changePercent:2,high:101,low:98,open:99,previousClose:98,timestamp:1700000000};
-it('accepts a dated provider quote without relabeling it as live',()=>{
-  expect(validateWatchlistQuote(quote,'NVDA',1700000010000)).toEqual(quote);
+import { quoteDocument, quoteLink } from './watchlistQuotes';
+it.each([['NVDA','NASDAQ:NVDA'],['TSLA','NASDAQ:TSLA'],['GOOGL','NASDAQ:GOOGL'],['BRK.B','NYSE:BRK.B']])('renders a fixed provider widget for %s',(symbol,exchange)=>{
+  const html = quoteDocument(symbol,'dark');
+  expect(html).toContain(exchange);
+  expect(html).toContain('embed-widget-ticker-tape.js');
+  expect(html).toContain('"colorTheme":"dark"');
+  expect(html).toContain('Quotes by TradingView');
 });
-it.each([{current:0},{timestamp:0},{timestamp:1800000000},{symbol:'TSLA'},{changePercent:Infinity}])('rejects invalid quotes %j',change=>{
-  expect(()=>validateWatchlistQuote({...quote,...change},'NVDA',1700000010000)).toThrow();
+it.each(['unknown','__proto__','constructor','<script>alert(1)</script>'])('does not embed arbitrary input %s',symbol=>{
+  expect(quoteDocument(symbol,'light')).toBeUndefined();
 });
-it('links the four default instruments to their actual exchange pages',()=>{
+it('links the default instruments to their exchange pages',()=>{
   expect(quoteLink('NVDA')).toContain('NASDAQ-NVDA');
   expect(quoteLink('TSLA')).toContain('NASDAQ-TSLA');
   expect(quoteLink('GOOGL')).toContain('NASDAQ-GOOGL');

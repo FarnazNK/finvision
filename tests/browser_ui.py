@@ -133,6 +133,14 @@ with sync_playwright() as playwright:
         filters.get_by_role("radio", name="All").click()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Transaction filter overflow: {width}"
         page.goto(base + "/watchlist")
+        # Assert consent gating and fixed provider wiring without a network dependency.
+        page.route("https://s3.tradingview.com/**", lambda route: route.abort())
+        assert page.locator("iframe[title^='TradingView quote for']").count() == 0
+        page.get_by_role("button", name="Load market quotes").click()
+        expect(page.locator("iframe[title='TradingView quote for NVDA']")).to_be_attached()
+        assert "NASDAQ:NVDA" in page.locator("iframe[title='TradingView quote for NVDA']").get_attribute("srcdoc")
+        page.get_by_role("button", name="Hide market quotes").click()
+        assert page.locator("iframe[title^='TradingView quote for']").count() == 0
         page.get_by_role("textbox", name="Symbol", exact=True).fill("ZZTEST")
         page.get_by_role("textbox", name="Name (optional)").fill("Browser regression test security")
         page.get_by_role("button", name="Add to watchlist").click()
