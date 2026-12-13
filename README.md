@@ -362,3 +362,6 @@ The public market API uses a read-through archive for recent official data and p
 ### Published FX research
 
 Market Explorer opens on the genuine published Bank of Canada FX workspace. Three currency pairs share the existing validated dataset API, with observation dates, range controls, date-aligned indexed comparisons and CSV export. Stock and ETF sample research is a separate explicit mode. No equity prices or intraday data are inferred from currency rates.
+
+### Landing page
+The landing page preserves its lazy-loaded Three.js scene, portfolio overlays, product capabilities, MCP integration, research workflow and engineering stack. Redundant navigation, repeated conversion prompts, vanity metrics and unsupported promotional claims are removed; disclosures distinguish hypothetical and published data.
