@@ -343,3 +343,7 @@ MIT licensed. Built by **Farnaz Nasehi** · [LinkedIn](https://www.linkedin.com/
 
 ### Mobile dashboard
 On phones, the portfolio snapshot uses two columns, the performance chart comes before secondary research shortcuts, and a hamburger button in the header opens a left-side navigation drawer with all eight destinations. No bottom navigation is rendered. The compact header remains accessible while scrolling; the drawer closes on navigation, Escape, or backdrop click. Desktop navigation and the public landing page are unchanged.
+
+### Watchlist quote availability
+
+The Watchlist requests existing Finnhub quotes through the FinVision API, independently of the demo simulator, showing provider observation time and percentage change only for validated nonzero quotes. A server-side FINNHUB_API_KEY and appropriate data permissions are required; a missing key or failed request is shown as unavailable, with a direct TradingView link per symbol. No simulation is substituted. Manual refresh is bounded to the first 20 watchlist symbols.

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import styled from 'styled-components';
 import { useAppStore } from '@/app/hooks';
 import {
@@ -7,6 +7,8 @@ import {
 import { Button, Card, Input, TickerBadge } from '@/components/primitives';
 import { formatRelativeTime } from '@/utils/format';
 import { media } from '@/utils/responsive';
+import { fetchQuote, type MarketQuote } from '@/services/marketClient';
+import { validateWatchlistQuote, quoteLink } from '@/services/watchlistQuotes';
 
 export function WatchlistPage() {
   const watchlistItemAdded = useAppStore((s) => s.watchlistItemAdded);
@@ -15,6 +17,34 @@ export function WatchlistPage() {
   const [symbol, setSymbol] = useState('');
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [refresh, setRefresh] = useState(0);
+  const key = items.slice(0, 20).map(item => item.symbol).join('|');
+  const [quotes, setQuotes] = useState<{ key: string; values: Record<string, MarketQuote | null> }>({key:'', values:{}});
+  useEffect(() => {
+    const controller = new AbortController();
+    const symbols = key ? key.split('|') : [];
+    const run = async () => {
+      for (const ticker of symbols) {
+        if (controller.signal.aborted) return;
+        let value: MarketQuote | null = null;
+        const request = new AbortController();
+        const abort = () => request.abort();
+        controller.signal.addEventListener('abort', abort, {once:true});
+        const timer = setTimeout(abort, 10000);
+        try {
+          value = validateWatchlistQuote(await fetchQuote(ticker, request.signal), ticker);
+        } catch {
+          // Missing, unauthorized or rate-limited quotes are not simulated.
+        } finally {
+          clearTimeout(timer);
+          controller.signal.removeEventListener('abort', abort);
+        }
+        if (!controller.signal.aborted) setQuotes(prev => ({key, values:{...(prev.key===key ? prev.values : {}), [ticker]:value}}));
+      }
+    };
+    void run();
+    return () => controller.abort();
+  }, [key, refresh]);
 
   const handleAdd = (e: FormEvent) => {
     e.preventDefault();
@@ -73,7 +103,7 @@ export function WatchlistPage() {
         </AddRow>
       </Card>
 
-      <Card title="Your watchlist" padded={false}>
+      <Card title="Your watchlist" description="Provider quotes when available; timestamps indicate the last reported observation, not guaranteed real-time data." actions={<Button size="sm" variant="ghost" onClick={() => { setQuotes({key, values:{}}); setRefresh(v=>v+1); }}>Refresh quotes</Button>} padded={false}>
         {items.length === 0 ? (
           <Empty role="status">
             <EmptyTitle>Nothing here yet</EmptyTitle>
@@ -81,13 +111,23 @@ export function WatchlistPage() {
           </Empty>
         ) : (
           <List>
-            {items.map((item) => (
+            {items.map((item, index) => {
+              const quote = quotes.key === key ? quotes.values[item.symbol] : undefined;
+              return (
               <Row key={item.symbol}>
                 <TickerBadge symbol={item.symbol} />
                 <Stack>
                   <Main>{item.name}</Main>
                   <Sub>
                     {item.symbol} · added {formatRelativeTime(item.addedAt)}
+                  </Sub>
+                  <Sub>
+                    {quote ? <>
+                      <strong>{quote.current.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:4})}</strong>
+                      {' · '}{quote.changePercent >= 0 ? '+' : ''}{quote.changePercent.toFixed(2)}%
+                      {' · Finnhub · '}{new Date(quote.timestamp*1000).toLocaleString()}
+                    </> : index >= 20 ? 'Quote refresh limited to first 20 symbols' : quote === null ? 'Quote unavailable' : 'Loading quote…'}
+                    {' · '}<a href={quoteLink(item.symbol)} target="_blank" rel="noreferrer">View market quote</a>
                   </Sub>
                 </Stack>
                 <Button
@@ -99,7 +139,7 @@ export function WatchlistPage() {
                   Remove
                 </Button>
               </Row>
-            ))}
+            );})}
           </List>
         )}
       </Card>
@@ -191,6 +231,8 @@ const Main = styled.div`
 const Sub = styled.div`
   font-size: ${({ theme }) => theme.fontSize.xs};
   color: ${({ theme }) => theme.color.textMuted};
+  overflow-wrap: anywhere;
+  a { text-decoration: underline; }
 `;
 
 const Empty = styled.div`
