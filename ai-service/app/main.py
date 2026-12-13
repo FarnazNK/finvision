@@ -22,6 +22,8 @@ from sqlalchemy import select
 
 from .demo_portfolio import is_demo_portfolio
 from .llm import generate_insight
+from .market_agent import market_intent, market_answer
+from .guardrails import screen_question
 from .market_data import FinnhubClient, MarketDataError
 from .public_market_data import FxDays, FxSeries, PublicFxClient
 from .market_catalog import CATALOG, CatalogProvider, presentation
@@ -572,6 +574,21 @@ def portfolio_valuation(req: ValuationRequest, _: None = Depends(enforce_rate_li
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+def _grounded_insight(question: str, snapshot: PortfolioSnapshot) -> InsightsResponse:
+    # Existing refusal checks apply before public market research, too.
+    intent = market_intent(question)
+    if intent and screen_question(question, snapshot).allowed:
+        def load(series, days):
+            try:
+                return _quant_dataset(series, days)
+            except HTTPException as exc:
+                if exc.status_code == 503:
+                    raise MarketDataError("Published data unavailable") from exc
+                raise
+        return market_answer(intent, load)
+    return generate_insight(question, snapshot)
+
+
 @app.post("/api/insights", response_model=InsightsResponse)
 def insights(
     req: InsightsRequest,
@@ -585,9 +602,9 @@ def insights(
     if is_demo_portfolio(req.portfolio):
         if authorization is not None:
             authorize(authorization)  # a credential that is sent must be valid
-        return generate_insight(req.question, req.portfolio)
+        return _grounded_insight(req.question, req.portfolio)
     require_insights_access(authorization)
-    return generate_insight(req.question, req.portfolio)
+    return _grounded_insight(req.question, req.portfolio)
 
 class AccountInsightsRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=1000)
@@ -647,7 +664,7 @@ def account_insights(
     from .guardrails import screen_question
     if screen_question(req.question, snapshot).allowed and route_question(req.question, snapshot) == "get_recent_activity":
         return InsightsResponse(answer="Account transaction history is not available from server records.", model="account-data")
-    return generate_insight(req.question, snapshot)
+    return _grounded_insight(req.question, snapshot)
 
 
 @app.post(

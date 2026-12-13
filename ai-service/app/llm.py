@@ -77,6 +77,7 @@ FALLBACK_NOTE = {
     ),
     "advice_in_output": "This answer was computed directly.",
     "step_limit": "This answer was computed directly.",
+    "invalid_tool_protocol": "The model did not complete a valid tool call, so this answer was computed directly.",
 }
 
 
@@ -96,7 +97,7 @@ _DESCRIPTIONS = {
 def _tool_specs() -> list[dict]:
     return [
         {"name": name, "description": _DESCRIPTIONS[name],
-         "input_schema": {"type": "object", "properties": {}}}
+         "input_schema": {"type": "object", "properties": {}, "additionalProperties": False}}
         for name in analytics.TOOLS
     ]
 
@@ -254,6 +255,23 @@ class _Fallback(Exception):
         self.reason = reason
 
 
+def _validated_tool_blocks(response, tools):
+    """Reject malformed/disallowed requests before invoking any analytics."""
+    allowed = {tool["name"] for tool in tools}
+    blocks = [b for b in response.content if b.type == "tool_use"]
+    if not blocks or len(blocks) > len(allowed):
+        raise _Fallback("invalid_tool_protocol")
+    ids = set()
+    for block in blocks:
+        if (getattr(block, "name", None) not in allowed
+                or getattr(block, "input", None) != {}
+                or not isinstance(getattr(block, "id", None), str)
+                or not block.id or block.id in ids):
+            raise _Fallback("invalid_tool_protocol")
+        ids.add(block.id)
+    return blocks
+
+
 def _model_loop(client, question: str, snapshot: PortfolioSnapshot) -> InsightsResponse:
     if privacy.data_policy() == "masked":
         return _masked_model_loop(client, question, snapshot)
@@ -295,9 +313,7 @@ def _model_loop(client, question: str, snapshot: PortfolioSnapshot) -> InsightsR
         if resp.stop_reason == "tool_use":
             messages.append({"role": "assistant", "content": resp.content})
             results = []
-            for block in resp.content:
-                if block.type != "tool_use":
-                    continue
+            for block in _validated_tool_blocks(resp, tools):
                 try:
                     out = _run_tool(block.name, snapshot)
                     if block.name not in used:
@@ -310,10 +326,12 @@ def _model_loop(client, question: str, snapshot: PortfolioSnapshot) -> InsightsR
             messages.append({"role": "user", "content": results})
             continue
 
+        if resp.stop_reason != "end_turn":
+            raise _Fallback("invalid_tool_protocol")
         text = "".join(b.text for b in resp.content if b.type == "text").strip()
         if not text:
             raise _Fallback("unverified_numbers")
-        if len(tools) == 1 and tools[0]["name"] not in used:
+        if not used or (len(tools) == 1 and tools[0]["name"] not in used):
             raise _Fallback("unverified_numbers")
         if guardrails.contains_advice(text):
             raise _Fallback("advice_in_output")
@@ -324,7 +342,7 @@ def _model_loop(client, question: str, snapshot: PortfolioSnapshot) -> InsightsR
                 citations=[*(Citation(kind="metric", ref=t) for t in used), *check.citations],
                 model=MODEL,
             )
-        logger.warning("unsupported figures in model answer: %s", check.unsupported)
+        logger.warning("unsupported figures in model answer: count=%d", len(check.unsupported))
         if retries_left <= 0:
             raise _Fallback("unverified_numbers")
         retries_left -= 1
@@ -377,9 +395,7 @@ def _masked_model_loop(client, question: str, snapshot: PortfolioSnapshot) -> In
         if resp.stop_reason == "tool_use":
             messages.append({"role": "assistant", "content": resp.content})
             results = []
-            for block in resp.content:
-                if block.type != "tool_use":
-                    continue
+            for block in _validated_tool_blocks(resp, tools):
                 try:
                     out = _run_tool(block.name, snapshot)
                     if block.name not in used:
@@ -393,10 +409,12 @@ def _masked_model_loop(client, question: str, snapshot: PortfolioSnapshot) -> In
             messages.append({"role": "user", "content": results})
             continue
 
+        if resp.stop_reason != "end_turn":
+            raise _Fallback("invalid_tool_protocol")
         draft = "".join(b.text for b in resp.content if b.type == "text").strip()
         if not draft:
             raise _Fallback("unverified_numbers")
-        if len(tools) == 1 and tools[0]["name"] not in used:
+        if not used or (len(tools) == 1 and tools[0]["name"] not in used):
             raise _Fallback("unverified_numbers")
         rendered = privacy.render_answer(draft, session, snapshot, question)
         if rendered.ok:
@@ -439,6 +457,11 @@ def generate_insight(question: str, snapshot: PortfolioSnapshot, client=None) ->
     if not screen.allowed:
         return _refusal(question, snapshot, screen.reason)
 
+    from .market_agent import unsupported_history
+    if unsupported_history(question):
+        return InsightsResponse(answer="This snapshot does not contain dated historical asset prices. Historical risk, optimization and backtesting require the dated portfolio research API; I cannot infer those results from current holdings.",
+                                model="deterministic", guardrail="unavailable:history_required")
+
     if client is None:
         if not os.getenv("ANTHROPIC_API_KEY"):
             return _fallback(question, snapshot, "offline")
@@ -451,6 +474,9 @@ def generate_insight(question: str, snapshot: PortfolioSnapshot, client=None) ->
         return _model_loop(client, question, snapshot)
     except _Fallback as fb:
         return _fallback(question, snapshot, fb.reason)
+    except (AttributeError, TypeError, ValueError, KeyError) as exc:
+        logger.warning("invalid model response: %s", type(exc).__name__)
+        return _fallback(question, snapshot, "invalid_tool_protocol")
     except _api_errors() as exc:
         logger.warning("model call failed, answering deterministically: %s", type(exc).__name__)
         reason = "timeout" if "Timeout" in type(exc).__name__ else "api_error"
