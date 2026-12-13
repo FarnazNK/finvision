@@ -181,7 +181,9 @@ The frontend uses Zustand/Immer state slices, Zod-validated API responses and pe
 
 | Source | Use and availability |
 | --- | --- |
-| Bank of Canada Valet | Published daily FX and benchmark yields; no API key |
+| Bank of Canada Valet | Published daily FX; no API key |
+| Statistics Canada WDS | Canada 2/5/10-year benchmark yields; open licence, no API key |
+| U.S. Treasury | US 2/5/10-year par yields; public domain, no API key |
 | SEC EDGAR | Annual total assets for three companies; contact required |
 | TradingView and user CSV | Separate provider-hosted charts and local authorized historical prices |
 | Seeded synthetic market history | Simulated portfolio, risk analysis and investment review |
@@ -261,7 +263,7 @@ flowchart TD
 | Investment process | Input-quality gates, policy exceptions, vectorized scenario analysis, TWR and XIRR | [Investment workflow](docs/investment-process.md) |
 | Quantitative engine | Portfolio risk, covariance estimation, constrained optimization, backtesting and FX valuation | NumPy, SciPy |
 | Financial AI | Tool-based analysis, privacy masking, numerical citations and deterministic fallback; separate gated read-only agent | Python analytics, optional Anthropic model, local MCP, AWS Bedrock AgentCore |
-| Data and persistence | Official public datasets, separate simulated portfolio history, submitted inputs and holdings | PostgreSQL, Bank of Canada Valet, SEC EDGAR, Finnhub adapter |
+| Data and persistence | Official public datasets, separate simulated portfolio history, submitted inputs and holdings | PostgreSQL, Bank of Canada Valet, Statistics Canada, U.S. Treasury, SEC EDGAR, Finnhub adapter |
 | Delivery and engineering | Automated tests, security checks and deployment | GitHub Actions, GitHub Pages, Vercel, Docker/GHCR |
 | Local infrastructure | Container orchestration and monitoring demonstrations | Kubernetes, Prometheus, Grafana; optional AWS AgentCore demonstration |
 
@@ -356,6 +358,10 @@ Bank of Canada daily FX and yields may also be fetched directly by the browser w
 ### Market data pipeline
 
 The public market API uses a read-through archive for recent official data and provides `/api/markets/pipeline-status` plus `/api/markets/equity-history` for explicitly imported, licensed IEX historical daily OHLCV. The equity endpoint returns unavailable until a verified operator import exists; it is not a real-time feed. See [pipeline and ingestion instructions](docs/public-market-data.md). No new paid data feed is enabled.
+
+### Published FX research
+
+Market Explorer opens on the genuine published Bank of Canada FX workspace. Three currency pairs share the existing validated dataset API, with observation dates, range controls, date-aligned indexed comparisons and CSV export. Stock and ETF sample research is a separate explicit mode. No equity prices or intraday data are inferred from currency rates.
 
 ### Landing page
 The landing page preserves its lazy-loaded Three.js scene, portfolio overlays, product capabilities, MCP integration, research workflow and engineering stack. Redundant navigation, repeated conversion prompts, vanity metrics and unsupported promotional claims are removed; disclosures distinguish hypothetical and published data.

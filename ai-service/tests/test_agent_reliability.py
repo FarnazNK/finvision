@@ -18,7 +18,7 @@ def dataset(series, days):
     rows = [{"date": (date(2025, 1, 1)+timedelta(days=i)).isoformat(), "value":
              (1.2 + .002*i if series in FX else {"V39051": 2, "V39053": 2.5, "V39055": 3}[series]+.001*i)}
             for i in range(25)]
-    return {"series": series, "source": "Bank of Canada", "frequency": "daily",
+    return {"series": series, "source": "Bank of Canada" if series in FX else "Statistics Canada", "frequency": "daily",
             "unit": "CAD per "+series[2:5] if series in FX else "%",
             "freshness": "recent", "origin": "provider", "asOf": rows[-1]["date"], "observations": rows}
 

@@ -20,15 +20,48 @@ def test_archive_atomic_dedup_and_failure_retains_data(tmp_path):
     assert archive.get("V39055")["status"] == "success"
 
 
+def _wds(vector, points):
+    return [{"status": "SUCCESS", "object": {"vectorId": vector, "vectorDataPoint": [
+        {"refPer": d, "value": v} for d, v in points]}}]
+
+
 def test_yields_accept_negative_and_zero():
-    raw = {"observations": [{"d": "2025-01-02", "V39055": {"v": "-0.1"}},
-                            {"d": "2025-01-03", "V39055": {"v": "0"}}]}
+    raw = _wds(39055, [("2025-01-02", -0.1), ("2025-01-03", 0)])
     rows, missing = normalize_yields(raw, "V39055", date(2025, 1, 1), date(2025, 1, 3))
     assert [r["value"] for r in rows] == [-0.1, 0.0]
     assert missing == 0
-    raw["observations"][1]["V39055"]["v"] = "NaN"
+    raw[0]["object"]["vectorDataPoint"][1]["value"] = "NaN"
     with pytest.raises(MarketDataError):
         normalize_yields(raw, "V39055", date(2025, 1, 1), date(2025, 1, 3))
+
+
+def test_statcan_yields_skip_weekends_and_check_vector():
+    # 2025-01-04/05 are a weekend; 2025-01-06 is a weekday gap (missing).
+    raw = _wds(39051, [("2025-01-03", 2.9), ("2025-01-04", None), ("2025-01-05", None),
+                       ("2025-01-06", None), ("2025-01-07", 2.95)])
+    rows, missing = normalize_yields(raw, "V39051", date(2025, 1, 1), date(2025, 1, 7))
+    assert [r["date"] for r in rows] == ["2025-01-03", "2025-01-07"]
+    assert missing == 1
+    with pytest.raises(MarketDataError):
+        normalize_yields(raw, "V39055", date(2025, 1, 1), date(2025, 1, 7))
+    with pytest.raises(MarketDataError):
+        normalize_yields(_wds(39051, [("2025-01-08", 3.0)]), "V39051", date(2025, 1, 1), date(2025, 1, 7))
+
+
+def test_treasury_csv_parses_selected_tenor():
+    from app.market_catalog import normalize_treasury
+    header = 'Date,"1 Mo","2 Yr","5 Yr","10 Yr"\n'
+    older = header + "12/31/2024,4.4,4.25,4.38,4.57\n"
+    newer = header + "01/03/2025,4.4,4.28,,4.60\n01/02/2025,4.4,4.25,4.38,4.57\n"
+    rows, missing = normalize_treasury([older, newer], "UST10Y", date(2025, 1, 1), date(2025, 1, 3))
+    assert rows == [{"date": "2025-01-02", "value": 4.57}, {"date": "2025-01-03", "value": 4.6}]
+    assert missing == 0
+    _, missing = normalize_treasury([newer], "UST5Y", date(2025, 1, 1), date(2025, 1, 3))
+    assert missing == 1
+    with pytest.raises(MarketDataError):
+        normalize_treasury(['Date,"1 Mo"\n01/02/2025,4.4\n'], "UST2Y", date(2025, 1, 1), date(2025, 1, 3))
+    with pytest.raises(MarketDataError):
+        normalize_treasury([newer + "01/03/2025,1,1,1,1\n"], "UST2Y", date(2025, 1, 1), date(2025, 1, 3))
 
 
 def test_sec_preserves_filing_date_and_uses_latest_annual_fact():
@@ -92,7 +125,7 @@ def test_scheduled_ingestion_round_trip_without_credentials(tmp_path, monkeypatc
             return {"series": series, "observations": [{"date": "2025-01-02", "value": 1.5}]}
 
     assert market_ingest.ingest(archive, Provider(), include_sec=False) == 0
-    assert len(calls) == 6
+    assert len(calls) == 9
     assert archive.get("FXUSDCAD")["status"] == "success"
     assert archive.get("SEC_AAPL") is None
 
@@ -100,7 +133,28 @@ def test_scheduled_ingestion_round_trip_without_credentials(tmp_path, monkeypatc
         def fetch(self, series):
             raise MarketDataError("synthetic outage")
 
-    assert market_ingest.ingest(archive, FailingProvider(), include_sec=False) == 6
+    assert market_ingest.ingest(archive, FailingProvider(), include_sec=False) == 9
     saved = archive.get("FXUSDCAD")
     assert saved["status"] == "failed"
     assert saved["payload"]["observations"][0]["value"] == 1.5
+
+
+def test_yield_fetches_use_open_licence_sources(monkeypatch):
+    from app import market_catalog
+    day = market_catalog.today()
+    calls = []
+    def fake_json(url, *, params=None, headers=None, max_bytes=2_000_000):
+        calls.append((url, params["vectorIds"]))
+        return _wds(39055, [(day.isoformat(), 3.59)])
+    def fake_bytes(url, *, params=None, headers=None, max_bytes=2_000_000):
+        calls.append((url, params["field_tdr_date_value"]))
+        row = day.strftime("%m/%d/%Y") + ",4.7,4.7,4.9\n" if params["field_tdr_date_value"] == day.year else ""
+        return ('\ufeffDate,"2 Yr","5 Yr","10 Yr"\n' + row).encode()
+    monkeypatch.setattr(market_catalog, "bounded_json", fake_json)
+    monkeypatch.setattr(market_catalog, "bounded_bytes", fake_bytes)
+    canada = market_catalog.CatalogProvider()._fetch("V39055")
+    assert calls[0] == (market_catalog.STATCAN_WDS, "39055")
+    assert (canada["source"], canada["observations"][-1]["value"]) == ("Statistics Canada", 3.59)
+    us = market_catalog.CatalogProvider()._fetch("UST10Y")
+    assert (us["source"], us["unit"], us["observations"][-1]["value"]) == ("U.S. Treasury", "%", 4.9)
+    assert all(url == market_catalog.TREASURY_CSV.format(year=year) for url, year in calls[1:]) and len(calls) >= 2

@@ -8,18 +8,28 @@ import { Card } from '@/components/primitives';
 import { seedHoldings } from '@/services/seed';
 import { simulateHistory } from '@/services/priceModel';
 import { formatMoney, formatPercent } from '@/utils/format';
+import { fxWindow, alignFx } from '@/services/fxResearch';
 import { fetchDataset, fetchDataHealth, parseClosingPrices, type Dataset, type DataHealth } from '@/services/marketDatasets';
 
 const options = [
   ['FXUSDCAD', 'USD/CAD'], ['FXEURCAD', 'EUR/CAD'], ['FXGBPCAD', 'GBP/CAD'],
   ['V39051', 'Canada 2-year bond yield'], ['V39053', 'Canada 5-year bond yield'],
-  ['V39055', 'Canada 10-year bond yield'], ['SEC_AAPL', 'AAPL annual total assets'],
+  ['V39055', 'Canada 10-year bond yield'], ['UST2Y', 'US 2-year Treasury yield'],
+  ['UST5Y', 'US 5-year Treasury yield'], ['UST10Y', 'US 10-year Treasury yield'],
+  ['SEC_AAPL', 'AAPL annual total assets'],
   ['SEC_MSFT', 'MSFT annual total assets'], ['SEC_NVDA', 'NVDA annual total assets'],
 ];
 const stocks = ['NASDAQ:AAPL', 'NASDAQ:MSFT', 'NASDAQ:NVDA', 'AMEX:SPY', 'AMEX:VTI', 'NASDAQ:BND', 'NASDAQ:VXUS', 'AMEX:GLD', 'NASDAQ:TSLA', 'NASDAQ:GOOGL', 'NYSE:BRK.B'] as const;
 type StockSymbol = typeof stocks[number];
 function isStockSymbol(value: string): value is StockSymbol {
   return stocks.some(stock => stock === value);
+}
+
+function officialSource(series: string): string {
+  if (series.startsWith('SEC_')) return 'https://www.sec.gov/search-filings';
+  if (series.startsWith('UST')) return 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve';
+  if (series.startsWith('V')) return 'https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1010013901';
+  return 'https://www.bankofcanada.ca/valet/docs';
 }
 
 function HistoryChart({ rows, unit }: { rows: { date: string; value: number }[]; unit: string }) {
@@ -65,7 +75,7 @@ export function MarketDatasetPanel() {
         <button type="button" onClick={() => setRequest(v => v + 1)} disabled={!data && !failed}>Refresh</button>
       </Controls>
       {!data && !failed && <p role="status">Loading published data…</p>}
-      {failed && <div role="alert"><p>Published dataset unavailable. No simulated observations substituted.</p><p><a href={series.startsWith("SEC_") ? "https://www.sec.gov/search-filings" : "https://www.bankofcanada.ca/valet/docs"} target="_blank" rel="noreferrer">Open official data source</a></p></div>}
+      {failed && <div role="alert"><p>Published dataset unavailable. No simulated observations substituted.</p><p><a href={officialSource(series)} target="_blank" rel="noreferrer">Open official data source</a></p></div>}
       {data && <>
         <h3>{data.label}</h3>
         <p>Latest: {data.observations[data.observations.length - 1].value.toLocaleString()} {data.unit} · Observation: {data.asOf} · Age: {data.ageDays} days</p>
@@ -185,7 +195,119 @@ const ranges = [{label:'1W',days:6},{label:'1M',days:22},{label:'3M',days:64},{l
 type Range = typeof ranges[number]['days'];
 const money = (n: number) => formatMoney(n,{currency:'USD'});
 
+const fxPairs = [
+  {id:'FXUSDCAD', label:'USD/CAD', unit:'CAD per USD'},
+  {id:'FXEURCAD', label:'EUR/CAD', unit:'CAD per EUR'},
+  {id:'FXGBPCAD', label:'GBP/CAD', unit:'CAD per GBP'},
+] as const;
+type FxId = typeof fxPairs[number]['id'];
+type FxLoad = {request:number; data?:Dataset; failed?:boolean};
+const fxNumber = (value:number) => value.toFixed(4);
+
 export function StockExplorer() {
+  const [mode, setMode] = useState<'fx'|'stocks'>('fx');
+  return <ResearchStack>
+    <ResearchHeader>
+      <div><h2>Market data source</h2><Small>Published exchange rates or separate illustrative stock research.</Small></div>
+      <RangeGroup aria-label="Market data source">
+        <button type="button" aria-pressed={mode==='fx'} onClick={()=>setMode('fx')}>Published FX</button>
+        <button type="button" aria-pressed={mode==='stocks'} onClick={()=>setMode('stocks')}>Stock and ETF research</button>
+      </RangeGroup>
+    </ResearchHeader>
+    {mode==='fx' ? <PublishedFxExplorer/> : <StockResearch/>}
+  </ResearchStack>;
+}
+
+function PublishedFxExplorer() {
+  const theme = useTheme();
+  const [symbol,setSymbol] = useState<FxId>('FXUSDCAD');
+  const [days,setDays] = useState(90);
+  const [compare,setCompare] = useState<FxId|''>('');
+  const [request,setRequest] = useState(0);
+  const [results,setResults] = useState<Partial<Record<FxId,FxLoad>>>({});
+  useEffect(()=>{
+    const controller = new AbortController();
+    for (const pair of fxPairs) {
+      void fetchDataset(pair.id,365,controller.signal).then(data=>{
+        if (controller.signal.aborted) return;
+        if (data.source !== 'Bank of Canada' || data.frequency !== 'daily' || data.unit !== pair.unit ||
+            data.observations.some(row=>row.value<=0)) {
+          setResults(old=>({...old,[pair.id]:{request,failed:true}}));
+          return;
+        }
+        setResults(old=>({...old,[pair.id]:{request,data}}));
+      },()=>{
+        if (!controller.signal.aborted) setResults(old=>({...old,[pair.id]:{request,failed:true}}));
+      });
+    }
+    return ()=>controller.abort();
+  },[request]);
+  const current = (id:FxId) => results[id]?.request===request ? results[id] : undefined;
+  const selected = current(symbol);
+  const data = selected?.data;
+  const other = compare && compare!==symbol ? current(compare) : undefined;
+  const pair = fxPairs.find(item=>item.id===symbol)!;
+  const rows = useMemo(()=>data ? fxWindow(data.observations,days) : [],[data,days]);
+  const indexed = compare!=='' && compare!==symbol;
+  const aligned = useMemo(()=>indexed && other?.data ? alignFx(rows,other.data.observations) : [],[rows,indexed,other?.data]);
+  const last = data?.observations[data.observations.length-1];
+  const previous = data?.observations[data.observations.length-2];
+  const change = last && previous ? last.value/previous.value-1 : undefined;
+  const select = (id:FxId) => {setSymbol(id);if(compare===id)setCompare('');};
+  function exportPublished() {
+    if (!data || !rows.length || (indexed && !aligned.length)) return;
+    const provenance = (series:Dataset) => [series.series,series.source,series.origin,series.fetchedAt,series.unit].join(',');
+    const csvRows = indexed && other?.data ? aligned.flatMap(row=>[
+      provenance(data)+','+row.date+','+row.value,
+      provenance(other.data!)+','+row.date+','+row.otherValue,
+    ]) : rows.map(row=>provenance(data)+','+row.date+','+row.value);
+    const csv = ['series,source,origin,fetched_at,unit,date,value',...csvRows].join('\n');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const link=document.createElement('a');link.href=url;link.download='finvision-published-fx.csv';link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  return <ResearchStack>
+    <ResearchHeader>
+      <div><Small>PUBLISHED MARKET DATA</Small><h2>Research / {pair.label}</h2><Small>Bank of Canada · Daily indicative exchange rates · Not intraday quotes</Small></div>
+      <Controls><button type="button" onClick={()=>setRequest(v=>v+1)}>Refresh FX</button><button type="button" disabled={!rows.length || (indexed&&!aligned.length)} onClick={exportPublished}>Export published CSV</button></Controls>
+    </ResearchHeader>
+    <ExplorerGrid>
+      <ResearchCard aria-label="Published currency pairs">
+        <CompactHeader><h2>Currency pairs</h2><Small>Latest observations</Small></CompactHeader>
+        <WatchHead><span>Pair</span><span>Rate</span><span>Change</span></WatchHead>
+        <InstrumentList>{fxPairs.map(item=>{
+          const result=current(item.id);
+          const latest=result?.data?.observations[result.data.observations.length-1];
+          const prior=result?.data?.observations[result.data.observations.length-2];
+          const delta=latest&&prior?latest.value/prior.value-1:undefined;
+          return <li key={item.id}><InstrumentButton type="button" aria-pressed={symbol===item.id} onClick={()=>select(item.id)}>
+            <div><strong>{item.label}</strong><Small>{latest?.date ?? (result?.failed?'Unavailable':'Loading')}</Small></div>
+            <span>{latest?fxNumber(latest.value):'—'}</span><Change $positive={delta!==undefined&&delta>=0}>{delta!==undefined?formatPercent(delta):'—'}</Change>
+          </InstrumentButton></li>;
+        })}</InstrumentList>
+        <SourceNote>Change is from the previous published observation, not an intraday return.</SourceNote>
+      </ResearchCard>
+      <ResearchCard aria-label="Published FX research">
+        <CompactHeader><div><h2>Published FX explorer</h2><Small>{pair.unit}</Small></div><label>FX pair<select aria-label="FX pair" value={symbol} onChange={e=>{const found=fxPairs.find(p=>p.id===e.target.value);if(found)select(found.id);}}>{fxPairs.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select></label></CompactHeader>
+        <Quote><div><Small>{pair.label} · Latest published rate</Small><strong data-testid="published-fx-rate">{last?fxNumber(last.value):'—'}</strong></div>{change!==undefined&&<Change $positive={change>=0}>{formatPercent(change)} · Previous observation</Change>}</Quote>
+        <ChartToolbar><Small>{indexed?'Indexed to 100 on shared dates':pair.unit}</Small><RangeGroup aria-label="FX history timeframe">{[30,90,365].map(d=><button key={d} type="button" aria-pressed={days===d} onClick={()=>setDays(d)}>{d===30?'1M':d===90?'3M':'1Y'}</button>)}</RangeGroup><label>Compare<select aria-label="Compare FX pair" value={compare} onChange={e=>{const found=fxPairs.find(p=>p.id===e.target.value);setCompare(found&&found.id!==symbol?found.id:'');}}><option value="">None</option>{fxPairs.filter(p=>p.id!==symbol).map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select></label></ChartToolbar>
+        {!selected&&<SourceNote role="status">Loading published FX data…</SourceNote>}
+        {selected?.failed&&<SourceNote role="alert">Published FX unavailable. No simulated prices substituted.</SourceNote>}
+        {data&&<><SourceNote>Observation: {data.asOf} · {data.ageDays} days old · {data.origin.replace(/_/g,' ')} · {rows.length} observations</SourceNote>
+        {(data.freshness==='older_than_expected'||data.origin==='archive_fallback')&&<SourceNote role="alert">Selected rate is stale or served from the last good archive.</SourceNote>}
+        {indexed&&!other&&<SourceNote role="status">Loading comparison…</SourceNote>}
+        {indexed&&other?.failed&&<SourceNote role="alert">Comparison unavailable. No synthetic data substituted.</SourceNote>}
+        {indexed&&other?.data&&!aligned.length&&<SourceNote role="alert">No shared observation dates.</SourceNote>}
+        {indexed&&other?.data&&<SourceNote>Comparison observation: {other.data.asOf} · {other.data.origin.replace(/_/g,' ')} · {other.data.freshness.replace(/_/g,' ')}</SourceNote>}
+        {(!indexed&&rows.length>0||indexed&&aligned.length>0)&&<ChartFrame aria-label="Published FX history chart"><ResponsiveContainer width="100%" height={270}><LineChart data={indexed?aligned:rows} margin={{top:12,right:12,left:0,bottom:4}}><CartesianGrid stroke={theme.color.border} strokeDasharray="3 4"/><XAxis dataKey="date" tick={{fontSize:10,fill:theme.color.textMuted}} tickFormatter={v=>String(v).slice(5)} minTickGap={28}/><YAxis domain={['auto','auto']} width={64} tick={{fontSize:10,fill:theme.color.textMuted}} tickFormatter={v=>Number(v).toFixed(indexed?2:4)}/><Tooltip contentStyle={{background:theme.color.surfaceSolid,color:theme.color.text}} formatter={(v:number)=>v.toFixed(indexed?2:4)}/><Line dataKey={indexed?'primary':'value'} name={pair.label} stroke={theme.color.primary} dot={rows.length<2} isAnimationActive={false}/>{indexed&&<Line dataKey="comparison" name={fxPairs.find(p=>p.id===compare)?.label} stroke={theme.color.success} dot={aligned.length<2} isAnimationActive={false}/>}</LineChart></ResponsiveContainer></ChartFrame>}
+        {rows.length>0&&<Stats><div><Small>Previous observed rate</Small><strong>{previous?fxNumber(previous.value):'—'}</strong></div><div><Small>Range low</Small><strong>{fxNumber(Math.min(...rows.map(r=>r.value)))}</strong></div><div><Small>Range high</Small><strong>{fxNumber(Math.max(...rows.map(r=>r.value)))}</strong></div><div><Small>Observations</Small><strong>{rows.length}</strong></div></Stats>}
+        <SourceNote><a href={data.sourceUrl} target="_blank" rel="noreferrer">Bank of Canada source</a> · Missing dates are not filled.</SourceNote></>}
+      </ResearchCard>
+    </ExplorerGrid>
+  </ResearchStack>;
+}
+
+function StockResearch() {
   const [symbol, setSymbol] = useState<StockSymbol>(stocks[0]);
   const theme = useTheme();
   const watchlist = useAppStore(selectWatchlist);

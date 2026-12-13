@@ -14,7 +14,7 @@ from .market_quant import DatasetLoader, _validated_series, fx_basket_risk, yiel
 from .risk_engine import RiskInputError
 from .schemas import Citation, InsightsResponse
 from .public_market_data import SOURCE_URL
-from .market_catalog import BOC_YIELD_URL
+from .market_catalog import STATCAN_YIELD_URL
 
 _PAIR = re.compile(r"\b(USD|EUR|GBP)\s*[/ -]\s*CAD\b", re.I)
 _HISTORY = re.compile(r"\b(history|historical|trend|change|return|volatility|risk|backtest|forecast|predict|compare|since|between|ago|yesterday|last|previous|past)\b", re.I)
@@ -69,9 +69,9 @@ def market_answer(intent: str, loader: DatasetLoader) -> InsightsResponse:
                 value = latest[field]
                 shown = f"{value:.2f}{unit}"
                 parts.append(f"{label}: {shown}")
-                cites.append(_cite(intent, "latest."+field, value, shown, BOC_YIELD_URL))
-            body = f"Bank of Canada benchmark yields on {report['asOf']}: " + "; ".join(parts) + ". These are yields and a yield spread, not bond returns."
-            sources = [(p["series"], BOC_YIELD_URL) for p in report["provenance"]]
+                cites.append(_cite(intent, "latest."+field, value, shown, STATCAN_YIELD_URL))
+            body = f"Government of Canada benchmark yields (Statistics Canada) on {report['asOf']}: " + "; ".join(parts) + ". These are yields and a yield spread, not bond returns."
+            sources = [(p["series"], STATCAN_YIELD_URL) for p in report["provenance"]]
         elif intent == "fx_basket":
             report = fx_basket_risk(90, loader)
             risk = report["risk"]["portfolio"]

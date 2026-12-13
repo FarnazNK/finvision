@@ -6,10 +6,11 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const timestamp = z.string().datetime({ offset: true });
 export const datasetSchema = z.object({
   series: z.string(), label: z.string(),
-  source: z.enum(['Bank of Canada', 'SEC EDGAR']),
+  source: z.enum(['Bank of Canada', 'Statistics Canada', 'U.S. Treasury', 'SEC EDGAR']),
   sourceUrl: z.enum([
     'https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/',
-    'https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/',
+    'https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1010013901',
+    'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve',
     'https://www.sec.gov/search-filings/edgar-application-programming-interfaces',
   ]),
   unit: z.string(), frequency: z.enum(['daily', 'annual']), fetchedAt: timestamp,
@@ -25,7 +26,7 @@ export const datasetSchema = z.object({
       d.observations.some((r, i) => i > 0 && r.date <= d.observations[i - 1].date) ||
       (d.frequency === 'annual' && (d.source !== 'SEC EDGAR' || d.unit !== 'USD' ||
         d.observations.some(r => r.value <= 0 || !r.filed || !r.accession || r.filed < r.date))) ||
-      (d.frequency === 'daily' && d.source !== 'Bank of Canada') ||
+      (d.frequency === 'daily' && d.source === 'SEC EDGAR') ||
       ((d.ageDays > (d.frequency === 'daily' ? 4 : 550)) !== (d.freshness === 'older_than_expected'))) {
     ctx.addIssue({ code: 'custom', message: 'Inconsistent dataset' });
   }
@@ -37,7 +38,7 @@ const healthSchema = z.object({
     series: z.string(), label: z.string(), status: z.enum(['success', 'failed', 'not_recorded']),
     lastAttempt: timestamp.nullable(), asOf: date.nullable(), count: z.number().int().nonnegative(),
     missing: z.number().int().nonnegative().nullable(),
-  })).max(9),
+  })).max(12),
 });
 export type DataHealth = z.infer<typeof healthSchema>;
 
@@ -45,9 +46,6 @@ const publicSeries = {
   FXUSDCAD: { label: 'USD/CAD', unit: 'CAD per USD' },
   FXEURCAD: { label: 'EUR/CAD', unit: 'CAD per EUR' },
   FXGBPCAD: { label: 'GBP/CAD', unit: 'CAD per GBP' },
-  V39051: { label: 'Canada 2-year bond yield', unit: '%' },
-  V39053: { label: 'Canada 5-year bond yield', unit: '%' },
-  V39055: { label: 'Canada 10-year bond yield', unit: '%' },
 } as const;
 type PublicSeries = keyof typeof publicSeries;
 function isPublicSeries(series: string): series is PublicSeries {
@@ -92,7 +90,7 @@ export function normalizePublicValet(series: PublicSeries, days: number, payload
   if (!asOf) throw new Error('No published observations');
   const ageDays = (Date.parse(end+'T00:00:00Z')-Date.parse(asOf+'T00:00:00Z'))/86400000;
   return datasetSchema.parse({series,...publicSeries[series],source:'Bank of Canada',
-    sourceUrl: series.startsWith('FX') ? 'https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/' : 'https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/',
+    sourceUrl: 'https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/',
     frequency:'daily',fetchedAt:now.toISOString(),missing,asOf,ageDays,
     freshness:ageDays>4?'older_than_expected':'recent',origin:'direct_public_provider',
     lastAttempt:null,lastStatus:null,observations});

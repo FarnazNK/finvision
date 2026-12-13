@@ -14,14 +14,17 @@ describe('local historical prices', () => {
 
 it('validates provenance and permits negative government yields', () => {
   const dataset = {
-    series: 'V39055', label: '10-year yield', source: 'Bank of Canada',
-    sourceUrl: 'https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/',
+    series: 'V39055', label: '10-year yield', source: 'Statistics Canada',
+    sourceUrl: 'https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1010013901',
     unit: '%', frequency: 'daily', fetchedAt: '2025-01-04T00:00:00Z',
     missing: 0, asOf: '2025-01-03', ageDays: 1, freshness: 'recent', origin: 'provider',
     lastAttempt: null, lastStatus: null, observations: [{ date: '2025-01-03', value: -0.1 }],
   };
   expect(datasetSchema.safeParse(dataset).success).toBe(true);
   expect(datasetSchema.safeParse({ ...dataset, asOf: '2025-01-01' }).success).toBe(false);
+  expect(datasetSchema.safeParse({ ...dataset, series: 'UST10Y', source: 'U.S. Treasury',
+    sourceUrl: 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve' }).success).toBe(true);
+  expect(datasetSchema.safeParse({ ...dataset, source: 'SEC EDGAR' }).success).toBe(false);
 });
 
 describe('direct official data fallback', () => {

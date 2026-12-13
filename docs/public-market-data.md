@@ -3,9 +3,16 @@
 FinVision separates published official data, simulated portfolio prices, third-party
 embedded charts and user-supplied CSV data. None is silently substituted for another.
 
-- Bank of Canada Valet: FX (CAD per USD/EUR/GBP), benchmark government bond yields
-  V39051/V39053/V39055 (2/5/10 years, percentage points). Daily published data,
-  not live executable quotes. [Source](https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/).
+- Bank of Canada Valet: FX (CAD per USD/EUR/GBP). Daily published data, not live
+  executable quotes. [Source](https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/).
+- Statistics Canada table 10-10-0139-01: Government of Canada benchmark bond yields,
+  vectors V39051/V39053/V39055 (2/5/10 years, percentage points), via the keyless WDS API.
+  Open Government Licence; published about two business days after the observation date.
+  Weekend rows are null in the source and are not counted as missing.
+  [Source](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1010013901).
+- U.S. Treasury daily par yield curve: UST2Y/UST5Y/UST10Y (percentage points), keyless
+  yearly CSV; US government data is public domain.
+  [Source](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve).
 - SEC EDGAR: annual US-GAAP Assets in USD from 10-K filings, AAPL/MSFT/NVDA only.
   The latest filing for a period is selected; restatements may revise prior periods,
   so this is not a point-in-time backtest dataset. Filing dates and accessions are retained.
