@@ -341,3 +341,6 @@ MIT licensed. Built by **Farnaz Nasehi** · [LinkedIn](https://www.linkedin.com/
 
 ### Mobile dashboard
 On phones, the portfolio snapshot uses two columns, the performance chart comes before secondary research shortcuts, and a hamburger button in the header opens a left-side navigation drawer with all eight destinations. No bottom navigation is rendered. The compact header remains accessible while scrolling; the drawer closes on navigation, Escape, or backdrop click. Desktop navigation and the public landing page are unchanged.
+
+### Market Explorer presentation
+The native research view shows a compact saved watchlist, closing-price chart with trading-period ranges and indexed comparison, a market snapshot and CSV export from the existing deterministic synthetic seed. Missing volume, P/E and market cap remain unavailable. Published datasets, optional provider charts and local licensed CSV prices remain separate. No ingestion, storage, backend or API contract changes.

@@ -96,6 +96,13 @@ with sync_playwright() as playwright:
         symbol_select.select_option("NASDAQ:MSFT")
         expect(symbol_select).to_have_value("NASDAQ:MSFT")
         expect(page.get_by_text("MSFT · Price analysis", exact=True)).to_be_visible()
+        expect(page.get_by_label("Simulated closing price chart")).to_be_visible()
+        page.get_by_role("button", name="1M", exact=True).click()
+        expect(page.get_by_role("button", name="1M", exact=True)).to_have_attribute("aria-pressed", "true")
+        page.get_by_label("Compare instrument").select_option("AAPL")
+        expect(page.get_by_text("Price · Indexed to 100", exact=True)).to_be_visible()
+        expect(page.get_by_role("region", name="Market snapshot")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Market explorer overflow: {width}"
         assert page.locator("iframe[title='TradingView stock chart']").count() == 0
         page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=str(out / f"market-explorer-{width}.png"), full_page=True, animations="disabled")
