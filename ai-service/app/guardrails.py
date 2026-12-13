@@ -88,7 +88,8 @@ _ON_TOPIC = re.compile(
       |gains?|loss(es)?|losing|lost|up|down|return(s|ed)?|performance|perform\w*|doing
       |movers?|moved|today|day|change|best|worst|activity|transactions?|recent|latest
       |dividends?|deposits?|withdrawals?|fees?|bought|sold|buy|sell|trades?|invest\w*
-      |unrealized|profit|risk|summar\w*|overview)\b
+      |unrealized|profit|risk|summar\w*|overview|yield\s+curve|fx\s+basket|currency\s+basket
+      |exchange[- ]rate|(?:usd|eur|gbp)\s*[/ -]\s*cad|volatility|drawdown|backtest\w*|sharpe|sortino|cvar|var|optimi[sz]\w*)\b
     """,
     re.IGNORECASE | re.VERBOSE,
 )
