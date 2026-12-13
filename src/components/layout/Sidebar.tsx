@@ -1,3 +1,4 @@
+import { useEffect, type RefObject } from 'react';
 import { NavLink } from 'react-router-dom';
 import styled, { css } from 'styled-components';
 import { useAppStore } from '@/app/hooks';
@@ -59,6 +60,41 @@ export function Sidebar() {
         <span aria-hidden="true">{collapsed ? '›' : '‹'}</span>
       </CollapseBtn>
     </Aside>
+  );
+}
+
+/** Native modal dialog provides Escape, focus trapping and inert background. */
+export function MobileSidebar({ dialogRef }: { dialogRef: RefObject<HTMLDialogElement> }) {
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const closeOnDesktop = () => {
+      if (window.matchMedia('(min-width: 768px)').matches && dialog.open) dialog.close();
+    };
+    window.addEventListener('resize', closeOnDesktop);
+    return () => window.removeEventListener('resize', closeOnDesktop);
+  }, [dialogRef]);
+  const close = () => dialogRef.current?.close();
+  return (
+    <Drawer ref={dialogRef} id="mobile-sidebar" aria-label="Navigation menu"
+      onClick={event => { if (event.target === event.currentTarget) close(); }}>
+      <DrawerContent>
+        <DrawerHeader>
+          <BrandLogo size={28} />
+          <DrawerClose type="button" aria-label="Close navigation" onClick={close}>×</DrawerClose>
+        </DrawerHeader>
+        <Nav aria-label="Mobile primary">
+          <ul>
+            {NAV.map(item => <li key={item.to}>
+              <NavItemLink to={item.to} aria-label={item.label} end={item.to === '/app'} onClick={close}>
+                <span aria-hidden="true">{item.icon}</span><span>{item.label}</span>
+              </NavItemLink>
+            </li>)}
+          </ul>
+        </Nav>
+        <Footer><GroupLabel as="p">Demo workspace</GroupLabel><p>Illustrative portfolio data</p><NavLink to="/" onClick={close}>Home / Help</NavLink></Footer>
+      </DrawerContent>
+    </Drawer>
   );
 }
 
@@ -207,3 +243,44 @@ function iconStar() {
 
 const GroupLabel = styled.li`list-style: none; color: ${({ theme }) => theme.color.textMuted}; text-transform: uppercase; font-size: 11px; font-weight: 600; padding: 0 8px 8px;`;
 const Footer = styled.div`border-top: 1px solid ${({ theme }) => theme.color.border}; padding: 12px 4px; font-size: 12px; color: ${({ theme }) => theme.color.textMuted}; p { margin-bottom: 10px; }`;
+
+const Drawer = styled.dialog`
+  position: fixed;
+  inset: 0 auto 0 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid ${({ theme }) => theme.color.border};
+  width: min(290px, 86vw);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  height: 100dvh;
+  color: ${({ theme }) => theme.color.text};
+  background: ${({ theme }) => theme.color.surfaceSolid};
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  &::backdrop { background: rgba(0,0,0,.55); }
+`;
+const DrawerContent = styled.div`
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  gap: 18px;
+  padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(16px, env(safe-area-inset-bottom, 0px));
+  nav a { min-height: 48px; }
+`;
+const DrawerHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+`;
+const DrawerClose = styled.button`
+  width: 44px;
+  height: 44px;
+  border: 1px solid ${({ theme }) => theme.color.border};
+  border-radius: 8px;
+  font-size: 24px;
+  background: transparent;
+  color: inherit;
+`;

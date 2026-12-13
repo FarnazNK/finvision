@@ -22,26 +22,34 @@ with sync_playwright() as playwright:
         if pause.count():
             pause.click()
         if width < 768:
-            nav = page.get_by_role("navigation", name="Primary", exact=True)
-            expect(nav.get_by_role("link", name="Overview")).to_be_visible()
-            assert nav.bounding_box()["height"] < 75, "Mobile navigation occupies too much screen"
+            menu = page.get_by_role("button", name="Open navigation")
+            drawer = page.get_by_role("dialog", name="Navigation menu")
+            expect(menu).to_be_visible()
+            expect(drawer).not_to_be_visible()
             metrics = page.locator('[aria-label="Portfolio metrics"] > section')
             assert metrics.count() == 4
-            assert abs(metrics.nth(0).bounding_box()["y"] - metrics.nth(1).bounding_box()["y"]) < 2, "KPIs must share first row"
-            more = nav.get_by_role("button", name="More", exact=True)
-            more.click()
-            expect(more).to_have_attribute("aria-expanded", "true")
-            expect(nav.get_by_role("link", name="System Health")).to_be_visible()
-            more.press("Escape")
-            expect(more).to_have_attribute("aria-expanded", "false")
-            more.click()
-            nav.get_by_role("link", name="Holdings", exact=True).click()
+            assert abs(metrics.nth(0).bounding_box()["y"] - metrics.nth(1).bounding_box()["y"]) < 2
+            menu.click()
+            expect(drawer).to_be_visible()
+            assert drawer.bounding_box()["x"] <= 1, "Drawer must open on left"
+            assert drawer.bounding_box()["width"] < width
+            expect(drawer.get_by_role("link", name="Overview")).to_have_attribute("aria-current", "page")
+            expect(drawer.get_by_role("link", name="System Health")).to_be_visible()
+            page.screenshot(path=str(out / f"mobile-sidebar-{width}.png"), animations="disabled")
+            page.keyboard.press("Escape")
+            expect(drawer).not_to_be_visible()
+            expect(menu).to_be_focused()
+            menu.click()
+            drawer.get_by_role("link", name="Holdings", exact=True).click()
             expect(page.locator("main h1")).to_be_visible()
-            expect(nav.get_by_role("button", name="More", exact=True)).to_have_attribute("aria-expanded", "false")
-            nav.get_by_role("link", name="Overview", exact=True).click()
+            expect(drawer).not_to_be_visible()
+            menu.click()
+            drawer.get_by_role("link", name="Overview", exact=True).click()
             expect(page.get_by_role("heading", name="Portfolio overview")).to_be_visible()
+            expect(drawer).not_to_be_visible()
             page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
-            assert page.locator("main section").last.bounding_box()["y"] + page.locator("main section").last.bounding_box()["height"] <= nav.bounding_box()["y"] + 1, "Final card hidden by navigation"
+            expect(menu).to_be_visible()
+            assert page.locator("main section").last.bounding_box()["y"] + page.locator("main section").last.bounding_box()["height"] <= 900
             page.evaluate("window.scrollTo(0, 0)")
             page.screenshot(path=str(out / f"mobile-first-screen-{width}.png"), animations="disabled")
         for mode in ("light", "dark"):

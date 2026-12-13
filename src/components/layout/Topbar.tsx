@@ -12,7 +12,7 @@ import { BrandLogo } from '@/components/brand/BrandLogo';
 import { media } from '@/utils/responsive';
 import { CommandPalette, Kbd, useCommandPaletteHotkey } from '@/components/command/CommandPalette';
 
-export function Topbar() {
+export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const liveFeedToggled = useAppStore((s) => s.liveFeedToggled);
   const themeModeChanged = useAppStore((s) => s.themeModeChanged);
   const location = useLocation();
@@ -33,6 +33,7 @@ export function Topbar() {
 
   return (
     <Bar role="banner">
+      <MenuButton type="button" aria-label="Open navigation" aria-haspopup="dialog" aria-controls="mobile-sidebar" onClick={onOpenMenu}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></MenuButton>
       <MobileBrand>
         <BrandLogo size={24} />
       </MobileBrand>
@@ -90,8 +91,8 @@ export function Topbar() {
 }
 
 const Bar = styled.header`
-  position: relative;
-  ${media.md`position: sticky; top: 0;`}
+  position: sticky;
+  top: 0;
   z-index: ${({ theme }) => theme.z.sticky};
   background: ${({ theme }) => theme.color.surfaceSolid};
   -webkit-backdrop-filter: ${({ theme }) => theme.glass.blur};
@@ -113,7 +114,21 @@ const Bar = styled.header`
 const MobileBrand = styled.div`
   display: flex;
   flex-shrink: 0;
-  @media (max-width: 360px) { a > span:last-child:not([aria-hidden]) { font-size: 13px; } }
+  @media (max-width: 390px) { a > span:last-child:not([aria-hidden]) { display: none; } }
+  ${media.md`display: none;`}
+`;
+
+const MenuButton = styled.button`
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid ${({ theme }) => theme.color.border};
+  border-radius: 8px;
+  color: ${({ theme }) => theme.color.text};
+  background: ${({ theme }) => theme.color.surface};
   ${media.md`display: none;`}
 `;
 
