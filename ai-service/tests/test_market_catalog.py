@@ -100,7 +100,8 @@ def test_public_dataset_fails_closed_and_preserves_archive(monkeypatch):
     assert client.get("/api/markets/dataset?series=UNKNOWN").status_code == 400
     assert client.get("/api/markets/dataset?series=V39055&days=999").status_code == 400
     assert client.get("/api/markets/dataset?series=V39055").status_code == 503
-    payload = {"frequency": "daily", "observations": [{"date": (today()-timedelta(days=7)).isoformat(), "value": 3.0}]}
+    payload = {"frequency": "daily", "source": "Statistics Canada",
+               "observations": [{"date": (today()-timedelta(days=7)).isoformat(), "value": 3.0}]}
     monkeypatch.setattr(main, "_archive_entry", lambda series: {
         "payload": payload, "status": "failed", "last_attempt": "2025-01-01T00:00:00+00:00",
     })
@@ -158,3 +159,21 @@ def test_yield_fetches_use_open_licence_sources(monkeypatch):
     us = market_catalog.CatalogProvider()._fetch("UST10Y")
     assert (us["source"], us["unit"], us["observations"][-1]["value"]) == ("U.S. Treasury", "%", 4.9)
     assert all(url == market_catalog.TREASURY_CSV.format(year=year) for url, year in calls[1:]) and len(calls) >= 2
+
+
+def test_archive_from_retired_provider_is_not_served(monkeypatch):
+    from app import main
+    from app.market_catalog import today
+    day = today().isoformat()
+    old = {"source": "Bank of Canada", "frequency": "daily", "fetchedAt": "2025-01-01T00:00:00+00:00",
+           "observations": [{"date": day, "value": 9.9}]}
+    new = {"series": "V39055", "label": "Canada 10-year bond yield", "source": "Statistics Canada",
+           "sourceUrl": "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1010013901", "unit": "%",
+           "frequency": "daily", "fetchedAt": "2025-01-01T00:00:00+00:00", "missing": 0,
+           "observations": [{"date": day, "value": 3.6}]}
+    monkeypatch.setattr(main, "_archive_entry", lambda series: {
+        "payload": old, "status": "success", "last_attempt": "2025-01-01T00:00:00+00:00"})
+    monkeypatch.setattr(main.catalog_provider, "fetch", lambda series: new)
+    monkeypatch.setattr(main, "_archive_record", lambda *args: True)
+    body = main.public_dataset("V39055", 30, None)
+    assert (body["source"], body["origin"], body["observations"][-1]["value"]) == ("Statistics Canada", "provider", 3.6)

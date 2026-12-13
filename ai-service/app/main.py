@@ -29,7 +29,7 @@ from .market_agent import market_intent, market_answer
 from .guardrails import screen_question
 from .market_data import FinnhubClient, MarketDataError
 from .public_market_data import FxDays, FxSeries, PublicFxClient
-from .market_catalog import CATALOG, CatalogProvider, presentation
+from .market_catalog import CATALOG, CatalogProvider, presentation, series_source
 from .market_archive import configured_archive, utc_now
 from .equity_history import SYMBOLS as EQUITY_SYMBOLS, series_key as equity_series_key, present_equity, TERMS as IEX_TERMS, ATTRIBUTION as IEX_ATTRIBUTION
 from .market_quant import PublishedFxRiskRequest, PublishedPortfolioResearchRequest, cad_portfolio_risk, cad_portfolio_research, fx_basket_risk, yield_curve_report
@@ -339,6 +339,9 @@ def public_dataset(series: str, days: int = 90, _: None = Depends(enforce_rate_l
     if series not in CATALOG or days not in (30, 90, 365):
         raise HTTPException(status_code=400, detail="Unsupported dataset or range")
     stored = _archive_entry(series)
+    if stored and stored["payload"] and stored["payload"].get("source") != series_source(series):
+        # Snapshot from a retired provider; never serve or compare against it.
+        stored = {**stored, "payload": None}
     fallback = None
     if stored and stored["payload"]:
         try:

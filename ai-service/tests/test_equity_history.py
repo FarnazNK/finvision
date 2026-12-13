@@ -102,7 +102,7 @@ def test_archive_rejects_regressing_provider(monkeypatch, tmp_path):
     archive = MarketArchive("sqlite:///" + str(tmp_path / "regress.db"))
     archive.initialize()
     monkeypatch.setattr(main, "market_archive", archive)
-    previous = {"frequency": "daily", "fetchedAt": "2020-01-01T12:00:00+00:00",
+    previous = {"frequency": "daily", "source": "Bank of Canada", "fetchedAt": "2020-01-01T12:00:00+00:00",
                 "observations": [{"date": (today()-timedelta(days=2)).isoformat(), "value": 1.4}]}
     archive.record("FXUSDCAD", previous, "2020-01-01T12:00:00+00:00")
     older = {**previous, "observations": [{"date": (today()-timedelta(days=3)).isoformat(), "value": 1.3}]}
