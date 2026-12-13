@@ -111,6 +111,8 @@ KDB-X is proprietary and requires a free community license; no licensed runtime 
 
 **AI generates; deterministic software validates; humans govern.**
 
+The financial assistant also supports deterministic published-market research for supported CAD exchange rates, the Canadian benchmark yield curve and an indicative FX basket. It reuses validated quantitative data, cites dated source fields, rejects stale or unavailable observations, and refuses to infer historical risk from a holdings snapshot. Model tool calls are allowlisted and malformed or truncated responses fall back to deterministic answers. See [financial agent reliability](docs/financial-agent-reliability.md).
+
 FinVision's financial assistant uses five deterministic Python tools for portfolio summary, allocation, concentration, movers and recent activity. The [Anthropic integration](ai-service/app/llm.py) implements a bounded tool-call loop, per-request deadlines, figure-level citations, verification retries and deterministic fallbacks. In the default masked mode, the model receives placeholders rather than customer-derived numeric values; the application restores and validates the figures after generation. Without a configured model key, the deterministic assistant remains available.
 
 The [evaluation harness](ai-service/evals/run.py) supports deterministic offline evaluation, a configured Anthropic provider and local Ollama inference with Qwen2.5 7B. It checks expected tool selection, unsupported figures and refusal behavior independently of the assistant's own checks. These bounded tests measure specific behaviors, not general model accuracy.
