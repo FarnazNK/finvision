@@ -4,8 +4,12 @@ FinVision separates published official data, simulated portfolio prices, third-p
 embedded charts and user-supplied CSV data. None is silently substituted for another.
 
 - Bank of Canada Valet: FX (CAD per USD/EUR/GBP), benchmark government bond yields
-  V39051/V39053/V39055 (2/5/10 years, percentage points). Daily published data,
-  not live executable quotes. [Source](https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/).
+  (2/5/10 years, percentage points). FinVision keeps the ids V39051/V39053/V39055 and
+  fetches the current Valet series BD.CDN.2YR.DQ.YLD/BD.CDN.5YR.DQ.YLD/BD.CDN.10YR.DQ.YLD;
+  the legacy V-number series are no longer served by Valet. Daily published data,
+  not live executable quotes. The Bank attributes benchmark yields to CanDeal for
+  reference use only; do not redistribute them commercially.
+  [Source](https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/).
 - SEC EDGAR: annual US-GAAP Assets in USD from 10-K filings, AAPL/MSFT/NVDA only.
   The latest filing for a period is selected; restatements may revise prior periods,
   so this is not a point-in-time backtest dataset. Filing dates and accessions are retained.

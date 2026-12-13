@@ -18,6 +18,9 @@ logger = logging.getLogger("finvision.market_catalog")
 FX = {"FXUSDCAD": "USD/CAD", "FXEURCAD": "EUR/CAD", "FXGBPCAD": "GBP/CAD"}
 YIELDS = {"V39051": "Canada 2-year bond yield", "V39053": "Canada 5-year bond yield",
           "V39055": "Canada 10-year bond yield"}
+# Stable FinVision ids mapped to current Valet series; the legacy V-number series now return 404.
+YIELD_SOURCE_SERIES = {"V39051": "BD.CDN.2YR.DQ.YLD", "V39053": "BD.CDN.5YR.DQ.YLD",
+                       "V39055": "BD.CDN.10YR.DQ.YLD"}
 COMPANIES = {"AAPL": "0000320193", "MSFT": "0000789019", "NVDA": "0001045810"}
 CATALOG = {**FX, **YIELDS, **{"SEC_" + key: key + " annual total assets" for key in COMPANIES}}
 BOC_YIELD_URL = "https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/"
@@ -153,9 +156,10 @@ class CatalogProvider:
                     "missing": fx["missingInFullFetch"], "observations": fx["observations"]}
         if series in YIELDS:
             start = day - timedelta(days=364)
-            raw = bounded_json("https://www.bankofcanada.ca/valet/observations/" + series + "/json",
+            source_series = YIELD_SOURCE_SERIES[series]
+            raw = bounded_json("https://www.bankofcanada.ca/valet/observations/" + source_series + "/json",
                                params={"start_date": start.isoformat(), "end_date": day.isoformat()})
-            rows, missing = normalize_yields(raw, series, start, day)
+            rows, missing = normalize_yields(raw, source_series, start, day)
             source, url, unit, frequency = "Bank of Canada", BOC_YIELD_URL, "%", "daily"
         else:
             symbol = series[4:]
