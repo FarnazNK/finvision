@@ -23,7 +23,7 @@ def dataset(series, *, missing=False):
         base = {"V39051": 2.0, "V39053": 2.5, "V39055": 3.0}[series]
         vals = [base + .01*i for i in range(len(dates))]
         unit = "%"
-    return {"series": series, "source": "Bank of Canada", "sourceUrl": "https://www.bankofcanada.ca/",
+    return {"series": series, "source": "Bank of Canada" if series in FX else "Statistics Canada", "sourceUrl": "https://www.bankofcanada.ca/",
             "frequency": "daily", "unit": unit, "fetchedAt": "2025-02-10T00:00:00Z",
             "asOf": dates[-1], "freshness": "recent", "origin": "provider",
             "observations": [{"date": d, "value": v} for d, v in zip(dates, vals)]}
