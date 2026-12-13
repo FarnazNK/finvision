@@ -11,21 +11,6 @@ const PortfolioScene = lazy(() => import('@/components/three/PortfolioScene'));
 const MCP_DOCS_URL =
   'https://github.com/FarnazNK/finvision#use-finvision-from-a-coding-agent-mcp';
 
-const STACK = [
-  {
-    label: 'Frontend',
-    items: ['React', 'TypeScript', 'Zustand', 'Zod', 'immer', 'three.js', 'Recharts'],
-  },
-  {
-    label: 'Backend & AI',
-    items: ['Python', 'FastAPI', 'Pydantic', 'SQLAlchemy', 'PostgreSQL', 'JWT auth', 'Anthropic tool use', 'MCP server'],
-  },
-  {
-    label: 'Delivery',
-    items: ['Docker', 'Kubernetes', 'GitHub Actions', 'Jest', 'pytest', 'CodeQL', 'Prometheus/Grafana'],
-  },
-];
-
 export function LandingPage() {
   const theme = useTheme();
   // Same seeded model as the dashboard, so the two pages show the same portfolio.
@@ -48,44 +33,25 @@ export function LandingPage() {
 
       <Nav aria-label="Main">
         <BrandLogo />
-        <NavLinks>
-          <a href="#features">Features</a>
-          <a href="#how-it-works">How it works</a>
-          <Link to="/markets">Markets</Link>
-        </NavLinks>
         <NavActions>
           <TextLink to="/auth">Sign in</TextLink>
-          <ButtonLink to="/auth?mode=register" $size="sm">Get started</ButtonLink>
+          <TextLink to="/auth?mode=register">Create account</TextLink>
         </NavActions>
       </Nav>
 
       <main id="main">
         <Hero>
           <HeroText>
-            <Pill>
-              <Dot aria-hidden="true" /> AI research with cited sources
-            </Pill>
             <Title>
-              See your whole portfolio <Gradient>in one clear view.</Gradient>
+              Investment research.<br /><Gradient>Portfolio intelligence.</Gradient>
             </Title>
             <Subtitle>
-              Track holdings, allocation and performance, follow the markets, and ask
-              AI questions that are answered from your own data, with sources you can check.
+              Analyze market data, model portfolio allocations, and investigate risk and performance with source-backed AI research.
             </Subtitle>
             <Actions>
-              <ButtonLink to="/auth?mode=register" $size="lg">
-                Create a free account
-                <Arrow aria-hidden="true">→</Arrow>
-              </ButtonLink>
-              <ButtonLink to="/app" $size="lg" $variant="secondary">
-                Try the live demo
-              </ButtonLink>
+              <ButtonLink to="/app" $size="lg">Explore demo <Arrow aria-hidden="true">→</Arrow></ButtonLink>
             </Actions>
-            <TrustList>
-              <li><Check /> Free to start</li>
-              <li><Check /> No brokerage login needed</li>
-              <li><Check /> Your data stays private</li>
-            </TrustList>
+            <DemoNote>No account required. Demo portfolios and simulated prices are illustrative.</DemoNote>
           </HeroText>
 
           <SceneWrap>
@@ -111,123 +77,20 @@ export function LandingPage() {
           </SceneWrap>
         </Hero>
 
-        <Stats aria-label="At a glance">
-          <Stat><StatValue>5</StatValue><StatLabel>portfolio analytics tools</StatLabel></Stat>
-          <Stat><StatValue>Cited</StatValue><StatLabel>AI answers show their sources</StatLabel></Stat>
-          <Stat><StatValue>24/7</StatValue><StatLabel>access from any device</StatLabel></Stat>
-          <Stat><StatValue>$0</StatValue><StatLabel>to get started</StatLabel></Stat>
-        </Stats>
-
         <Section id="features" aria-labelledby="features-heading">
-          <SectionHead>
-            <Eyebrow>Features</Eyebrow>
-            <SectionTitle id="features-heading">Everything you need to understand your investments</SectionTitle>
-            <SectionIntro>No more spreadsheets or jumping between five market websites.</SectionIntro>
-          </SectionHead>
+          <SectionHead><SectionTitle id="features-heading">Research workspaces</SectionTitle></SectionHead>
           <FeatureGrid>
-            <Feature
-              icon={<path d="M4 19V9m6 10V5m6 14v-7m4 7H2" />}
-              title="Portfolio overview"
-              text="Total value, cost basis, daily and total returns, all calculated the same way every time."
-            />
-            <Feature
-              icon={<><circle cx="12" cy="12" r="8" /><path d="M12 4v8l6 4" /></>}
-              title="Allocation & risk"
-              text="See how your money is split by asset and holding, and spot when one position gets too big."
-            />
-            <Feature
-              icon={<path d="M3 17l5-5 4 4 8-9M15 7h5v5" />}
-              title="Market monitoring"
-              text="Quotes, price history and symbol search, with a watchlist for what you're following."
-            />
-            <Feature
-              icon={<><path d="M4 5h16v11H8l-4 4z" /><path d="M8 9h8M8 12h5" /></>}
-              title="AI that shows its work"
-              text="Ask about your portfolio or a company. Every answer lists the tools and sources it used."
-            />
-            <Feature
-              icon={<><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 9h8M8 13h8M8 17h5" /></>}
-              title="Transactions"
-              text="A searchable history of buys, sells and dividends that feeds straight into your returns."
-            />
-            <Feature
-              icon={<><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></>}
-              title="Private by design"
-              text="Secure sign-in, your data scoped to your account, and no selling of personal information."
-            />
-            <Feature
-              wide
-              icon={<><path d="M9 7L4 12l5 5M15 7l5 5-5 5" /><path d="M13 5l-2 14" /></>}
-              title="Works with your coding agent"
-              text="The same analytics tools behind the AI assistant are available to Claude Code, Cursor and Codex through an MCP server, so an agent gets exact, calculated answers instead of guessing."
-              link={{ href: MCP_DOCS_URL, label: 'Set up the MCP server →' }}
-            />
+            <Feature icon={<path d="M3 17l5-5 4 4 8-9M15 7h5v5" />} title="Market Explorer" text="Research instruments, manage watchlists and inspect published financial datasets." />
+            <Feature icon={<><circle cx="12" cy="12" r="8" /><path d="M12 4v8l6 4" /></>} title="Portfolio Lab" text="Construct hypothetical allocations, compare backtests and investigate portfolio risk." />
+            <Feature icon={<><path d="M4 5h16v11H8l-4 4z" /><path d="M8 9h8M8 12h5" /></>} title="AI Research Analyst" text="Ask portfolio research questions and inspect the calculation sources behind responses." />
+            <Feature icon={<path d="M3 12h4l3-7 4 14 3-7h4" />} title="System Health" text="Inspect recorded data-ingestion status, API checks and documented evaluation evidence." />
           </FeatureGrid>
         </Section>
-
-        <Section id="how-it-works" aria-labelledby="how-heading">
-          <SectionHead>
-            <Eyebrow>How it works</Eyebrow>
-            <SectionTitle id="how-heading">From sign-up to insight in three steps</SectionTitle>
-          </SectionHead>
-          <Steps>
-            <Step>
-              <StepNum>1</StepNum>
-              <StepTitle>Create your account</StepTitle>
-              <StepText>Sign up with your email. It takes under a minute and costs nothing.</StepText>
-            </Step>
-            <Step>
-              <StepNum>2</StepNum>
-              <StepTitle>Add your holdings</StepTitle>
-              <StepText>Enter your positions and transactions. FinVision does the math for you.</StepText>
-            </Step>
-            <Step>
-              <StepNum>3</StepNum>
-              <StepTitle>Ask and explore</StepTitle>
-              <StepText>Review your dashboard, follow markets, and ask AI for context with sources.</StepText>
-            </Step>
-          </Steps>
-        </Section>
-
-        <Section id="stack" aria-labelledby="stack-heading">
-          <SectionHead>
-            <Eyebrow>Under the hood</Eyebrow>
-            <SectionTitle id="stack-heading">How FinVision is built</SectionTitle>
-            <SectionIntro>
-              A typed React frontend and a Python API, tested on every change and shipped as containers.
-            </SectionIntro>
-          </SectionHead>
-          <StackGrid>
-            {STACK.map((group) => (
-              <StackCard key={group.label}>
-                <StackLabel>{group.label}</StackLabel>
-                <TechList>
-                  {group.items.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </TechList>
-              </StackCard>
-            ))}
-          </StackGrid>
-          <SourceLink href="https://github.com/FarnazNK/finvision" target="_blank" rel="noreferrer">
-            View the source on GitHub →
-          </SourceLink>
-        </Section>
-
-        <Cta aria-labelledby="cta-heading">
-          <div>
-            <CtaTitle id="cta-heading">Start tracking your portfolio today</CtaTitle>
-            <CtaText>Free to start. Explore the demo first if you'd like to look around.</CtaText>
-          </div>
-          <Actions>
-            <ButtonLink to="/auth?mode=register" $size="lg" $variant="light">Create a free account</ButtonLink>
-            <ButtonLink to="/app" $size="lg" $variant="outlineLight">Open demo</ButtonLink>
-          </Actions>
-        </Cta>
       </main>
 
       <Footer>
         <span>© {new Date().getFullYear()} FinVision</span>
+        <FooterLinks><a href="https://github.com/FarnazNK/finvision" target="_blank" rel="noreferrer">GitHub</a><a href={MCP_DOCS_URL} target="_blank" rel="noreferrer">MCP documentation</a></FooterLinks>
         <Disclaimer>
           FinVision is informational software and does not provide investment advice.
           Market data may be delayed. Demo figures are illustrative.
@@ -241,13 +104,11 @@ type FeatureProps = {
   icon: ReactNode;
   title: string;
   text: string;
-  wide?: boolean;
-  link?: { href: string; label: string };
 };
 
-function Feature({ icon, title, text, wide = false, link }: FeatureProps) {
+function Feature({ icon, title, text }: FeatureProps) {
   return (
-    <FeatureCard $wide={wide}>
+    <FeatureCard>
       <FeatureIcon aria-hidden="true">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           {icon}
@@ -255,21 +116,7 @@ function Feature({ icon, title, text, wide = false, link }: FeatureProps) {
       </FeatureIcon>
       <FeatureTitle>{title}</FeatureTitle>
       <FeatureText>{text}</FeatureText>
-      {link && (
-        <FeatureLink href={link.href} target="_blank" rel="noreferrer">
-          {link.label}
-        </FeatureLink>
-      )}
     </FeatureCard>
-  );
-}
-
-function Check() {
-  return (
-    <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-      <circle cx="10" cy="10" r="9" fill="currentColor" opacity="0.15" />
-      <path d="M6 10.5l2.5 2.5L14 7.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
   );
 }
 
@@ -317,27 +164,17 @@ const Nav = styled.nav`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: ${({ theme }) => theme.space[4]};
-  height: 72px;
-`;
-
-const NavLinks = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.space[6]};
-  a {
-    color: ${({ theme }) => theme.color.textMuted};
-    font-size: ${({ theme }) => theme.fontSize.sm};
-    font-weight: ${({ theme }) => theme.fontWeight.medium};
-  }
-  a:hover { color: ${({ theme }) => theme.color.text}; text-decoration: none; }
-
-  @media (max-width: 760px) { display: none; }
+  gap: 12px;
+  min-height: 72px;
+  flex-wrap: wrap;
+  padding: 10px 0;
 `;
 
 const NavActions = styled.div`
   display: flex;
   align-items: center;
-  gap: ${({ theme }) => theme.space[4]};
+  flex-wrap: wrap;
+  gap: 12px;
 `;
 
 const TextLink = styled(Link)`
@@ -346,9 +183,7 @@ const TextLink = styled(Link)`
   font-weight: ${({ theme }) => theme.fontWeight.medium};
 `;
 
-type BtnVariant = 'primary' | 'secondary' | 'light' | 'outlineLight';
-
-const ButtonLink = styled(Link)<{ $size?: 'sm' | 'lg'; $variant?: BtnVariant }>`
+const ButtonLink = styled(Link)<{ $size?: 'sm' | 'lg' }>`
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -365,38 +200,9 @@ const ButtonLink = styled(Link)<{ $size?: 'sm' | 'lg'; $variant?: BtnVariant }>`
 
   &:hover { text-decoration: none; transform: translateY(-1px); }
   &:active { transform: none; }
-
-  ${({ $variant = 'primary', theme }) => {
-    switch ($variant) {
-      case 'secondary':
-        return css`
-          background: ${theme.color.surface};
-          color: ${theme.color.text};
-          border-color: ${theme.color.border};
-          &:hover { border-color: ${theme.color.borderStrong}; }
-        `;
-      case 'light':
-        return css`
-          background: #fff;
-          color: #0b1220;
-          &:hover { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2); }
-        `;
-      case 'outlineLight':
-        return css`
-          background: transparent;
-          color: #fff;
-          border-color: rgba(255, 255, 255, 0.5);
-          &:hover { border-color: #fff; }
-        `;
-      default:
-        return css`
-          background: ${theme.color.primary};
-          color: ${theme.color.primaryText};
-          box-shadow: 0 6px 20px ${theme.color.primary}40;
-          &:hover { background: ${theme.color.primaryHover}; box-shadow: 0 10px 28px ${theme.color.primary}55; }
-        `;
-    }
-  }}
+  background: ${({ theme }) => theme.color.primary};
+  color: ${({ theme }) => theme.color.primaryText};
+  &:hover { background: ${({ theme }) => theme.color.primaryHover}; }
 
   @media (prefers-reduced-motion: reduce) {
     transition: none;
@@ -416,7 +222,7 @@ const Hero = styled.section`
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   align-items: center;
   gap: ${({ theme }) => theme.space[8]};
-  padding: ${({ theme }) => `${theme.space[12]} 0 ${theme.space[16]}`};
+  padding: ${({ theme }) => `${theme.space[8]} 0 ${theme.space[8]}`};
 
   @media (max-width: 900px) {
     grid-template-columns: 1fr;
@@ -431,27 +237,6 @@ const HeroText = styled.div`
   & > *:nth-child(3) { animation-delay: 160ms; }
   & > *:nth-child(4) { animation-delay: 240ms; }
   & > *:nth-child(5) { animation-delay: 320ms; }
-`;
-
-const Pill = styled.div`
-  display: inline-flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.space[2]};
-  padding: 6px 12px;
-  border-radius: ${({ theme }) => theme.radius.pill};
-  border: 1px solid ${({ theme }) => theme.color.border};
-  background: ${({ theme }) => theme.color.surface};
-  color: ${({ theme }) => theme.color.textMuted};
-  font-size: ${({ theme }) => theme.fontSize.sm};
-  font-weight: ${({ theme }) => theme.fontWeight.medium};
-`;
-
-const Dot = styled.span`
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: ${({ theme }) => theme.color.success};
-  box-shadow: 0 0 0 4px ${({ theme }) => theme.color.success}33;
 `;
 
 const Title = styled.h1`
@@ -485,20 +270,6 @@ const Actions = styled.div`
   @media (max-width: 420px) {
     a { width: 100%; }
   }
-`;
-
-const TrustList = styled.ul`
-  display: flex;
-  flex-wrap: wrap;
-  gap: ${({ theme }) => `${theme.space[2]} ${theme.space[5]}`};
-  margin: ${({ theme }) => `${theme.space[6]} 0 0`};
-  padding: 0;
-  list-style: none;
-  color: ${({ theme }) => theme.color.textMuted};
-  font-size: ${({ theme }) => theme.fontSize.sm};
-
-  li { display: inline-flex; align-items: center; gap: 6px; }
-  svg { color: ${({ theme }) => theme.color.success}; }
 `;
 
 const SceneWrap = styled.div`
@@ -601,45 +372,10 @@ const AllocBar = styled.div`
   }
 `;
 
-/* ---------- stats ---------- */
-
-const Stats = styled.section`
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  border: 1px solid ${({ theme }) => theme.color.border};
-  border-radius: ${({ theme }) => theme.radius.xl};
-  background: ${({ theme }) => theme.color.surface};
-  overflow: hidden;
-
-  @media (max-width: 760px) { grid-template-columns: repeat(2, 1fr); }
-`;
-
-const Stat = styled.div`
-  padding: ${({ theme }) => `${theme.space[6]} ${theme.space[5]}`};
-  & + & { border-left: 1px solid ${({ theme }) => theme.color.border}; }
-
-  @media (max-width: 760px) {
-    &:nth-child(3) { border-left: none; }
-    &:nth-child(n + 3) { border-top: 1px solid ${({ theme }) => theme.color.border}; }
-  }
-`;
-
-const StatValue = styled.div`
-  font-size: ${({ theme }) => theme.fontSize['2xl']};
-  font-weight: ${({ theme }) => theme.fontWeight.bold};
-  letter-spacing: -0.03em;
-`;
-
-const StatLabel = styled.div`
-  margin-top: 2px;
-  color: ${({ theme }) => theme.color.textMuted};
-  font-size: ${({ theme }) => theme.fontSize.sm};
-`;
-
 /* ---------- sections ---------- */
 
 const Section = styled.section`
-  padding: ${({ theme }) => `${theme.space[20]} 0 0`};
+  padding: ${({ theme }) => `${theme.space[8]} 0 0`};
   scroll-margin-top: 24px;
 
   @media (max-width: 520px) { padding-top: ${({ theme }) => theme.space[16]}; }
@@ -647,15 +383,7 @@ const Section = styled.section`
 
 const SectionHead = styled.div`
   max-width: 640px;
-  margin-bottom: ${({ theme }) => theme.space[10]};
-`;
-
-const Eyebrow = styled.div`
-  color: ${({ theme }) => theme.color.primary};
-  font-size: ${({ theme }) => theme.fontSize.sm};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  margin-bottom: ${({ theme }) => theme.space[5]};
 `;
 
 const SectionTitle = styled.h2`
@@ -665,24 +393,16 @@ const SectionTitle = styled.h2`
   letter-spacing: -0.035em;
 `;
 
-const SectionIntro = styled.p`
-  margin-top: ${({ theme }) => theme.space[3]};
-  color: ${({ theme }) => theme.color.textMuted};
-  font-size: ${({ theme }) => theme.fontSize.md};
-  line-height: 1.6;
-`;
-
 const FeatureGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: ${({ theme }) => theme.space[4]};
 
-  @media (max-width: 900px) { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 900px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   @media (max-width: 560px) { grid-template-columns: 1fr; }
 `;
 
-const FeatureCard = styled.article<{ $wide?: boolean }>`
-  ${({ $wide }) => $wide && css`grid-column: 1 / -1;`}
+const FeatureCard = styled.article`
   padding: ${({ theme }) => theme.space[6]};
   border: 1px solid ${({ theme }) => theme.color.border};
   border-radius: ${({ theme }) => theme.radius.xl};
@@ -722,137 +442,6 @@ const FeatureText = styled.p`
   line-height: 1.6;
 `;
 
-const FeatureLink = styled.a`
-  display: inline-block;
-  margin-top: ${({ theme }) => theme.space[3]};
-  font-size: ${({ theme }) => theme.fontSize.sm};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-`;
-
-const Steps = styled.ol`
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: ${({ theme }) => theme.space[6]};
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: none;
-
-  @media (max-width: 760px) { grid-template-columns: 1fr; }
-`;
-
-const Step = styled.li`
-  position: relative;
-  padding-top: ${({ theme }) => theme.space[5]};
-  border-top: 2px solid ${({ theme }) => theme.color.border};
-`;
-
-const StepNum = styled.div`
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  color: ${({ theme }) => theme.color.primaryText};
-  background: ${({ theme }) => theme.color.primary};
-  font-weight: ${({ theme }) => theme.fontWeight.bold};
-`;
-
-const StepTitle = styled.h3`
-  margin: ${({ theme }) => `${theme.space[4]} 0 ${theme.space[2]}`};
-  font-size: ${({ theme }) => theme.fontSize.lg};
-`;
-
-const StepText = styled.p`
-  color: ${({ theme }) => theme.color.textMuted};
-  line-height: 1.6;
-`;
-
-const StackGrid = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: ${({ theme }) => theme.space[4]};
-
-  @media (min-width: 760px) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-`;
-
-const StackCard = styled.div`
-  padding: ${({ theme }) => theme.space[6]};
-  border: 1px solid ${({ theme }) => theme.color.border};
-  border-radius: ${({ theme }) => theme.radius.xl};
-  background: ${({ theme }) => theme.color.surface};
-`;
-
-const StackLabel = styled.h3`
-  margin: 0 0 ${({ theme }) => theme.space[4]};
-  font-size: ${({ theme }) => theme.fontSize.sm};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: ${({ theme }) => theme.color.textMuted};
-`;
-
-const TechList = styled.ul`
-  display: flex;
-  flex-wrap: wrap;
-  gap: ${({ theme }) => theme.space[2]};
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  li {
-    padding: 4px 10px;
-    border: 1px solid ${({ theme }) => theme.color.border};
-    border-radius: 999px;
-    color: ${({ theme }) => theme.color.text};
-    font-size: ${({ theme }) => theme.fontSize.sm};
-  }
-`;
-
-const SourceLink = styled.a`
-  display: inline-block;
-  margin-top: ${({ theme }) => theme.space[6]};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-`;
-
-const Cta = styled.section`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: ${({ theme }) => theme.space[6]};
-  margin-top: ${({ theme }) => theme.space[20]};
-  padding: ${({ theme }) => `${theme.space[12]} ${theme.space[10]}`};
-  border-radius: 24px;
-  color: #fff;
-  background:
-    radial-gradient(60% 55% at 15% 5%, rgba(109, 148, 255, 0.7), transparent 70%),
-    radial-gradient(55% 55% at 95% 30%, rgba(167, 139, 250, 0.55), transparent 70%),
-    radial-gradient(50% 45% at 30% 100%, rgba(34, 211, 238, 0.4), transparent 70%),
-    #0a0f26;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 40px 80px -30px rgba(109, 148, 255, 0.5);
-
-  ${Actions} { margin-top: 0; }
-
-  @media (max-width: 520px) {
-    padding: ${({ theme }) => `${theme.space[8]} ${theme.space[5]}`};
-  }
-`;
-
-const CtaTitle = styled.h2`
-  font-size: clamp(1.5rem, 3vw, 2.2rem);
-  font-weight: ${({ theme }) => theme.fontWeight.bold};
-  letter-spacing: -0.03em;
-`;
-
-const CtaText = styled.p`
-  margin-top: ${({ theme }) => theme.space[2]};
-  opacity: 0.85;
-`;
-
 const Footer = styled.footer`
   display: flex;
   justify-content: space-between;
@@ -870,3 +459,6 @@ const Disclaimer = styled.p`
   font-size: ${({ theme }) => theme.fontSize.xs};
   line-height: 1.6;
 `;
+
+const DemoNote = styled.p`margin-top: 16px; color: ${({theme})=>theme.color.textMuted}; font-size: 12px; line-height: 1.6;`;
+const FooterLinks = styled.div`display:flex; flex-wrap:wrap; gap:16px; a{color: ${({theme})=>theme.color.textMuted};}`;

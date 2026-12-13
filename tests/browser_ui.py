@@ -15,6 +15,16 @@ with sync_playwright() as playwright:
         page.on("pageerror", lambda error: errors.append(str(error)))
         # Do not send demo requests to an external backend in the browser test.
         page.route("https://**/*", lambda route: route.abort())
+        page.goto(base + "/")
+        expect(page.get_by_role("heading", name="Investment research. Portfolio intelligence.")).to_be_visible()
+        expect(page.get_by_role("link", name="Explore demo")).to_have_attribute("href", "/app")
+        expect(page.get_by_role("link", name="Sign in", exact=True)).to_be_visible()
+        expect(page.get_by_role("link", name="Create account", exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name="Research workspaces")).to_be_visible()
+        expect(page.get_by_role("link", name="Features", exact=True)).to_have_count(0)
+        expect(page.get_by_role("heading", name="From sign-up to insight in three steps")).to_have_count(0)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Landing overflow: {width}"
+        page.screenshot(path=str(out / f"landing-{width}.png"), full_page=True, animations="disabled")
         page.goto(base + "/app")
         expect(page.get_by_role("heading", name="Portfolio overview")).to_be_visible()
         expect(page.get_by_text("Simulated market data", exact=False).first).to_be_visible()
