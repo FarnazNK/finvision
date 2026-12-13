@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import styled from 'styled-components';
+import styled, { useTheme } from 'styled-components';
 import { useAppStore } from '@/app/hooks';
 import {
   selectWatchlist,
@@ -7,6 +7,7 @@ import {
 import { Button, Card, Input, TickerBadge } from '@/components/primitives';
 import { formatRelativeTime } from '@/utils/format';
 import { media } from '@/utils/responsive';
+import { quoteLink, quoteDocument } from '@/services/watchlistQuotes';
 
 export function WatchlistPage() {
   const watchlistItemAdded = useAppStore((s) => s.watchlistItemAdded);
@@ -15,6 +16,9 @@ export function WatchlistPage() {
   const [symbol, setSymbol] = useState('');
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [showQuotes, setShowQuotes] = useState(false);
+  const theme = useTheme();
+  const colorTheme = theme.name === 'dark' ? 'dark' : 'light';
 
   const handleAdd = (e: FormEvent) => {
     e.preventDefault();
@@ -73,7 +77,7 @@ export function WatchlistPage() {
         </AddRow>
       </Card>
 
-      <Card title="Your watchlist" padded={false}>
+      <Card title="Your watchlist" description="Provider-hosted quotes may be delayed. Loading them shares your connection with TradingView; no FinVision API key is required." actions={<Button size="sm" variant="ghost" onClick={() => setShowQuotes(v=>!v)}>{showQuotes ? 'Hide market quotes' : 'Load market quotes'}</Button>} padded={false}>
         {items.length === 0 ? (
           <Empty role="status">
             <EmptyTitle>Nothing here yet</EmptyTitle>
@@ -81,13 +85,19 @@ export function WatchlistPage() {
           </Empty>
         ) : (
           <List>
-            {items.map((item) => (
+            {items.map((item, index) => {
+              const document = showQuotes && index < 20 ? quoteDocument(item.symbol, colorTheme) : undefined;
+              return (
               <Row key={item.symbol}>
                 <TickerBadge symbol={item.symbol} />
                 <Stack>
                   <Main>{item.name}</Main>
                   <Sub>
                     {item.symbol} · added {formatRelativeTime(item.addedAt)}
+                  </Sub>
+                  <Sub>
+                    {!showQuotes ? 'Market quotes not loaded' : index >= 20 ? 'Quote display limited to first 20 symbols' : !document ? 'Embedded quote unavailable for this symbol' : 'Provider quote below'}
+                    {' · '}<a href={quoteLink(item.symbol)} target="_blank" rel="noreferrer">View market quote</a>
                   </Sub>
                 </Stack>
                 <Button
@@ -98,8 +108,9 @@ export function WatchlistPage() {
                 >
                   Remove
                 </Button>
+                {document && <QuoteFrame title={'TradingView quote for '+item.symbol} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={document} />}
               </Row>
-            ))}
+            );})}
           </List>
         )}
       </Card>
@@ -191,6 +202,8 @@ const Main = styled.div`
 const Sub = styled.div`
   font-size: ${({ theme }) => theme.fontSize.xs};
   color: ${({ theme }) => theme.color.textMuted};
+  overflow-wrap: anywhere;
+  a { text-decoration: underline; }
 `;
 
 const Empty = styled.div`
@@ -209,3 +222,5 @@ const EmptyHint = styled.div`
   font-size: ${({ theme }) => theme.fontSize.sm};
   color: ${({ theme }) => theme.color.textMuted};
 `;
+
+const QuoteFrame = styled.iframe`grid-column: 2 / -1; width: 100%; min-width: 0; height: 112px; border: 0;`;

@@ -16,7 +16,7 @@ const options = [
   ['V39055', 'Canada 10-year bond yield'], ['SEC_AAPL', 'AAPL annual total assets'],
   ['SEC_MSFT', 'MSFT annual total assets'], ['SEC_NVDA', 'NVDA annual total assets'],
 ];
-const stocks = ['NASDAQ:AAPL', 'NASDAQ:MSFT', 'NASDAQ:NVDA', 'AMEX:SPY', 'AMEX:VTI', 'NASDAQ:BND', 'NASDAQ:VXUS', 'AMEX:GLD'] as const;
+const stocks = ['NASDAQ:AAPL', 'NASDAQ:MSFT', 'NASDAQ:NVDA', 'AMEX:SPY', 'AMEX:VTI', 'NASDAQ:BND', 'NASDAQ:VXUS', 'AMEX:GLD', 'NASDAQ:TSLA', 'NASDAQ:GOOGL', 'NYSE:BRK.B'] as const;
 type StockSymbol = typeof stocks[number];
 function isStockSymbol(value: string): value is StockSymbol {
   return stocks.some(stock => stock === value);
@@ -53,7 +53,7 @@ export function MarketDatasetPanel() {
     return () => controller.abort();
   }, [series, days, key]);
 
-  return <Card title="Official financial datasets" description="Exchange rates, government yields and annual company assets.">
+  return <Card title="Official financial datasets" description="Real published daily exchange rates and government yields; annual company assets where configured. Not intraday prices.">
     <Panel>
       <Controls>
         <label>Dataset<select value={series} onChange={e => setSeries(e.target.value)}>
@@ -65,11 +65,11 @@ export function MarketDatasetPanel() {
         <button type="button" onClick={() => setRequest(v => v + 1)} disabled={!data && !failed}>Refresh</button>
       </Controls>
       {!data && !failed && <p role="status">Loading published data…</p>}
-      {failed && <p role="alert">Dataset unavailable. No simulated observations substituted. SEC may require a configured contact.</p>}
+      {failed && <div role="alert"><p>Published dataset unavailable. No simulated observations substituted.</p><p><a href={series.startsWith("SEC_") ? "https://www.sec.gov/search-filings" : "https://www.bankofcanada.ca/valet/docs"} target="_blank" rel="noreferrer">Open official data source</a></p></div>}
       {data && <>
         <h3>{data.label}</h3>
         <p>Latest: {data.observations[data.observations.length - 1].value.toLocaleString()} {data.unit} · Observation: {data.asOf} · Age: {data.ageDays} days</p>
-        <p>Origin: {data.origin.replace(/_/g, ' ')} · Retrieved: {new Date(data.fetchedAt).toLocaleString()} · Last archive attempt: {data.lastAttempt || 'Not recorded'}</p>
+        <p>{data.origin === 'direct_public_provider' ? 'Origin: Bank of Canada direct (API fallback)' : `Origin: ${data.origin.replace(/_/g, ' ')}`} · Retrieved: {new Date(data.fetchedAt).toLocaleString()} · Last archive attempt: {data.lastAttempt || 'Not recorded'}</p>
         {(data.freshness === 'older_than_expected' || data.origin === 'archive_fallback') && <p role="alert">Check data freshness: older observation or archived fallback after a provider failure.</p>}
         <HistoryChart rows={data.observations} unit={data.unit} />
         <details><summary>View source observations</summary><table><thead><tr><th>Date</th><th>{data.unit}</th>{data.frequency === 'annual' && <th>Filed / accession</th>}</tr></thead><tbody>
@@ -131,6 +131,9 @@ const chartDocuments = {
   'NASDAQ:BND': {light:widgetDocument('NASDAQ:BND','light'),dark:widgetDocument('NASDAQ:BND','dark')},
   'NASDAQ:VXUS': {light:widgetDocument('NASDAQ:VXUS','light'),dark:widgetDocument('NASDAQ:VXUS','dark')},
   'AMEX:GLD': {light:widgetDocument('AMEX:GLD','light'),dark:widgetDocument('AMEX:GLD','dark')},
+  'NASDAQ:TSLA': {light:widgetDocument('NASDAQ:TSLA','light'),dark:widgetDocument('NASDAQ:TSLA','dark')},
+  'NASDAQ:GOOGL': {light:widgetDocument('NASDAQ:GOOGL','light'),dark:widgetDocument('NASDAQ:GOOGL','dark')},
+  'NYSE:BRK.B': {light:widgetDocument('NYSE:BRK.B','light'),dark:widgetDocument('NYSE:BRK.B','dark')},
 } as const;
 const chartLinks: Record<StockSymbol, string> = {
   'NASDAQ:AAPL':'https://www.tradingview.com/symbols/NASDAQ-AAPL/',
@@ -141,6 +144,33 @@ const chartLinks: Record<StockSymbol, string> = {
   'NASDAQ:BND':'https://www.tradingview.com/symbols/NASDAQ-BND/',
   'NASDAQ:VXUS':'https://www.tradingview.com/symbols/NASDAQ-VXUS/',
   'AMEX:GLD':'https://www.tradingview.com/symbols/AMEX-GLD/',
+  'NASDAQ:TSLA':'https://www.tradingview.com/symbols/NASDAQ-TSLA/',
+  'NASDAQ:GOOGL':'https://www.tradingview.com/symbols/NASDAQ-GOOGL/',
+  'NYSE:BRK.B':'https://www.tradingview.com/symbols/NYSE-BRK.B/',
+};
+
+// Provider-owned data widgets. Build only from the fixed instrument catalog,
+// not user-controlled HTML or arbitrary script paths.
+type DetailTheme = 'light' | 'dark';
+type DetailKind = 'symbol-info' | 'financials' | 'market-overview';
+function detailDocument(kind: DetailKind, symbol: StockSymbol, colorTheme: DetailTheme) {
+  const settings = kind === 'market-overview' ? {
+    colorTheme, locale:'en', width:'100%', height:400, showChart:false,
+    showSymbolLogo:true, tabs:[{title:'US stocks and ETFs', symbols:stocks.map(s=>({s}))}],
+  } : {
+    symbol, colorTheme, locale:'en', width:'100%', isTransparent:false,
+    ...(kind === 'financials' ? {height:500,displayMode:'regular'} : {}),
+  };
+  const json = JSON.stringify(settings).replace(/</g, '\\u003c');
+  return '<!doctype html><html><body style="margin:0"><div class="tradingview-widget-container" style="width:100%"><div class="tradingview-widget-container__widget"></div><div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">Market data by TradingView</a></div><script src="https://s3.tradingview.com/external-embedding/embed-widget-'+kind+'.js" async>'+json+'</script></div></body></html>';
+}
+const detailDocuments = Object.fromEntries(stocks.map(symbol => [symbol, {
+  light:{info:detailDocument('symbol-info',symbol,'light'), financials:detailDocument('financials',symbol,'light')},
+  dark:{info:detailDocument('symbol-info',symbol,'dark'), financials:detailDocument('financials',symbol,'dark')},
+}])) as Record<StockSymbol, Record<DetailTheme, {info:string;financials:string}>>;
+const snapshotDocuments = {
+  light:detailDocument('market-overview','NASDAQ:AAPL','light'),
+  dark:detailDocument('market-overview','NASDAQ:AAPL','dark'),
 };
 
 // Fixed synthetic dataset only; existing provider and archive paths are unchanged.
@@ -163,6 +193,7 @@ export function StockExplorer() {
   const ticker = symbol.split(':')[1];
   const alreadySaved = watchlist.some(item => item.symbol === ticker);
   const [enabled, setEnabled] = useState(false);
+  const colorTheme = theme.name === 'dark' ? 'dark' : 'light';
   const [range, setRange] = useState<Range>(253);
   const [compare, setCompare] = useState('');
   const [search,setSearch] = useState('');
@@ -201,7 +232,7 @@ export function StockExplorer() {
   return <ResearchStack>
     <ResearchHeader>
       <div><Small>MARKET OVERVIEW</Small><h2>Research / {sample?.asset.name ?? ticker}</h2><Small>Illustrative end-of-day prices · USD · 2025-12-31</Small></div>
-      <Controls><button type="button" disabled={alreadySaved} onClick={()=>add({symbol:ticker,name:sample?.asset.name ?? ticker})}>{alreadySaved?'Saved to watchlist':'+ Add to watchlist'}</button><button type="button" disabled={!sample} onClick={exportSample}>Export CSV</button></Controls>
+      <Controls><button type="button" onClick={()=>setEnabled(v=>!v)}>{enabled?'Hide provider market data':'Load provider market data'}</button><button type="button" disabled={alreadySaved} onClick={()=>add({symbol:ticker,name:sample?.asset.name ?? ticker})}>{alreadySaved?'Saved to watchlist':'+ Add to watchlist'}</button><button type="button" disabled={!sample} onClick={exportSample}>Export CSV</button></Controls>
     </ResearchHeader>
     <ExplorerGrid>
       <ResearchCard aria-label="Watchlist">
@@ -230,7 +261,17 @@ export function StockExplorer() {
     </ExplorerGrid>
     <ResearchCard aria-label="Market snapshot"><CompactHeader><h2>Market snapshot</h2><Small>Simulated · USD</Small></CompactHeader><SnapshotScroll><table><thead><tr><th>Instrument</th><th>Last close</th><th>1D change</th><th>1Y closing range</th><th>P/E</th><th>Volume</th></tr></thead><tbody>{sampleSeries.map(s=><tr key={s.asset.symbol}><td><button type="button" onClick={()=>{const found=stocks.find(x=>x.split(':')[1]===s.asset.symbol);if(found)setSymbol(found);}}><strong>{s.asset.symbol}</strong> <Small>{s.asset.name}</Small></button></td><td>{money(s.last)}</td><td><Change $positive={s.change>=0}>{formatPercent(s.change)}</Change></td><td>{money(s.low)} – {money(s.high)}</td><td>—</td><td>—</td></tr>)}</tbody></table></SnapshotScroll></ResearchCard>
     <Card title="External chart and local price files" description="Separate sources; never mixed with simulated prices."><Panel>
-      <details><summary>TradingView provider chart (optional)</summary><p>Loading shares your connection with TradingView. Data may be delayed; FinVision does not extract prices.</p><button type="button" onClick={()=>setEnabled(v=>!v)}>{enabled?'Unload external chart':'Load external chart'}</button>{enabled&&<iframe title="TradingView stock chart" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={chartDocuments[symbol][theme.name==='dark'?'dark':'light']} style={{width:'100%',height:510,border:0}}/>}<p><a href={chartLinks[symbol]} target="_blank" rel="noreferrer">Open chart on TradingView</a></p></details>
+      <p>Provider data is separate from the illustrative research above. Loading shares your connection with TradingView. Data may be delayed; FinVision does not extract prices.</p>
+      <p><a href={chartLinks[symbol]} target="_blank" rel="noreferrer">Open chart on TradingView</a></p>
+      <button type="button" onClick={()=>setEnabled(v=>!v)}>{enabled?'Unload external chart':'Load external chart'}</button>
+      {enabled&&<>
+        <iframe title="TradingView selected instrument quote and summary" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={detailDocuments[symbol][colorTheme].info} style={{width:'100%',height:230,border:0}}/>
+        <iframe title="TradingView stock chart" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={chartDocuments[symbol][colorTheme]} style={{width:'100%',height:510,border:0}}/>
+        <h3>Provider market snapshot</h3>
+        <iframe title="TradingView market snapshot" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={snapshotDocuments[colorTheme]} style={{width:'100%',height:440,border:0}}/>
+        <h3>Provider company fundamentals</h3>
+        <iframe title="TradingView company fundamentals" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={detailDocuments[symbol][colorTheme].financials} style={{width:'100%',height:540,border:0}}/>
+      </>}
       <details><summary>Historical closing prices (local CSV)</summary><p>Use licensed data. Header: date,close; ISO dates, positive prices, max 5,000 unique rows and 512 KiB. No server upload.</p><label>Choose price CSV<input type="file" accept=".csv,text/csv" onChange={e=>{void load(e.target.files?.[0]);}}/></label>{error&&<p role="alert">{error}</p>}{rows.length>0&&<><p>{fileName} · {rows.length} observations · User-supplied, currency unspecified, not independently verified.</p><HistoryChart rows={rows} unit="Close (user supplied)"/></>}</details>
     </Panel></Card>
   </ResearchStack>;

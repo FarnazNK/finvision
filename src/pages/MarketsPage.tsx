@@ -51,7 +51,7 @@ export function MarketsPage() {
       </PageHeader>
 
       <StockExplorer />
-      <details><summary>Official financial datasets and ingestion status</summary><MarketDatasetPanel /><MarketDataHealth /></details>
+      <details open><summary>Official financial datasets and ingestion status</summary><MarketDatasetPanel /><MarketDataHealth /></details>
       <div><h2>Simulated market data</h2><Subtitle>Illustrative portfolio movements only. Not exchange quotes.</Subtitle></div>
       <Breadth aria-label="Simulated market breadth">
         <BreadthItem>

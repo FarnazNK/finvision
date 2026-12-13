@@ -15,7 +15,7 @@ export const datasetSchema = z.object({
   unit: z.string(), frequency: z.enum(['daily', 'annual']), fetchedAt: timestamp,
   missing: z.number().int().nonnegative(), asOf: date, ageDays: z.number().int().nonnegative(),
   freshness: z.enum(['recent', 'older_than_expected']),
-  origin: z.enum(['archive', 'provider', 'archive_fallback']),
+  origin: z.enum(['archive', 'provider', 'archive_fallback', 'direct_public_provider']),
   lastAttempt: timestamp.nullable(), lastStatus: z.enum(['success', 'failed']).nullable(),
   observations: z.array(z.object({
     date, value: z.number().finite(), filed: date.optional(), accession: z.string().optional(),
@@ -41,13 +41,112 @@ const healthSchema = z.object({
 });
 export type DataHealth = z.infer<typeof healthSchema>;
 
-export async function fetchDataset(series: string, days: number, signal: AbortSignal): Promise<Dataset> {
+const publicSeries = {
+  FXUSDCAD: { label: 'USD/CAD', unit: 'CAD per USD' },
+  FXEURCAD: { label: 'EUR/CAD', unit: 'CAD per EUR' },
+  FXGBPCAD: { label: 'GBP/CAD', unit: 'CAD per GBP' },
+  V39051: { label: 'Canada 2-year bond yield', unit: '%' },
+  V39053: { label: 'Canada 5-year bond yield', unit: '%' },
+  V39055: { label: 'Canada 10-year bond yield', unit: '%' },
+} as const;
+type PublicSeries = keyof typeof publicSeries;
+function isPublicSeries(series: string): series is PublicSeries {
+  return Object.prototype.hasOwnProperty.call(publicSeries, series);
+}
+const rawValet = z.object({
+  observations: z.array(z.object({ d: date }).passthrough()).max(366),
+});
+const rawValue = z.object({ v: z.union([z.string(), z.number(), z.null()]) });
+function marketDay(now: Date): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Toronto', year:'numeric', month:'2-digit', day:'2-digit'}).formatToParts(now);
+  const get = (type: string) => parts.find(p => p.type === type)?.value;
+  return [get('year'), get('month'), get('day')].join('-');
+}
+function subtractDays(day: string, days: number): string {
+  const d = new Date(day + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0,10);
+}
+export function normalizePublicValet(series: PublicSeries, days: number, payload: unknown, now: Date): Dataset {
+  if (![30,90,365].includes(days)) throw new Error('Unsupported range');
+  const end = marketDay(now);
+  const start = subtractDays(end, days-1);
+  const seen = new Set<string>();
+  const observations: {date:string;value:number}[] = [];
+  let missing = 0;
+  for (const row of rawValet.parse(payload).observations) {
+    const day = row.d;
+    const parsed = new Date(day + 'T00:00:00Z');
+    if (!Number.isFinite(parsed.valueOf()) || parsed.toISOString().slice(0,10) !== day ||
+        day < start || day > end || seen.has(day)) throw new Error('Invalid observation date');
+    seen.add(day);
+    const raw = rawValue.parse(row[series]).v;
+    if (raw === null || raw === '') { missing++; continue; }
+    if (typeof raw === 'string' && !/^[+-]?\d+(?:\.\d+)?$/.test(raw)) throw new Error('Invalid observation value');
+    const value = Number(raw);
+    if (!Number.isFinite(value) || (series.startsWith('FX') && value <= 0)) throw new Error('Invalid observation value');
+    observations.push({date:day,value});
+  }
+  observations.sort((a,b)=>a.date.localeCompare(b.date));
+  const asOf = observations[observations.length-1]?.date;
+  if (!asOf) throw new Error('No published observations');
+  const ageDays = (Date.parse(end+'T00:00:00Z')-Date.parse(asOf+'T00:00:00Z'))/86400000;
+  return datasetSchema.parse({series,...publicSeries[series],source:'Bank of Canada',
+    sourceUrl: series.startsWith('FX') ? 'https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/' : 'https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/',
+    frequency:'daily',fetchedAt:now.toISOString(),missing,asOf,ageDays,
+    freshness:ageDays>4?'older_than_expected':'recent',origin:'direct_public_provider',
+    lastAttempt:null,lastStatus:null,observations});
+}
+
+async function boundedFetch(url: string, signal: AbortSignal, timeout: number): Promise<Response> {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal.aborted) abort();
+  signal.addEventListener('abort', abort, {once:true});
+  const timer = setTimeout(abort, timeout);
+  try {
+    const response = await fetch(url, {signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+    // Read under the timeout, not after releasing the abort listener.
+    const body = await response.text();
+    if (body.length > 512000) throw new Error('Dataset response too large');
+    return new Response(body, {status:response.status,headers:response.headers});
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', abort);
+  }
+}
+async function fetchFromFinVision(series: string, days: number, signal: AbortSignal): Promise<Dataset> {
   const path = '/api/markets/dataset';
-  const response = await fetch(API_BASE_URL + path + '?series=' + encodeURIComponent(series) + '&days=' + days, { signal });
+  const response = await boundedFetch(API_BASE_URL + path + '?series=' + encodeURIComponent(series) + '&days=' + days, signal, 10000);
   if (!response.ok) throw new Error('Dataset unavailable');
   const data = parseResponse(datasetSchema, await response.json(), path);
   if (data.series !== series) throw new Error('Unexpected dataset');
   return data;
+}
+
+export async function fetchDataset(series: string, days: number, signal: AbortSignal): Promise<Dataset> {
+  let archived: Dataset | undefined;
+  try {
+    const data = await fetchFromFinVision(series, days, signal);
+    if (!isPublicSeries(series) || data.freshness === 'recent' && data.origin !== 'archive_fallback') return data;
+    archived = data;
+  } catch (error) {
+    if (signal.aborted || !isPublicSeries(series) || ![30,90,365].includes(days)) throw error;
+  }
+  if (!isPublicSeries(series) || signal.aborted) throw new Error('Dataset unavailable');
+  // Only fixed public series and calendar dates are sent. Never send portfolio data or credentials.
+  const now = new Date();
+  const end = marketDay(now);
+  const url = 'https://www.bankofcanada.ca/valet/observations/' + series + '/json?start_date=' +
+    subtractDays(end, days-1) + '&end_date=' + end;
+  try {
+    const response = await boundedFetch(url, signal, 8000);
+    if (!response.ok) throw new Error('Published data unavailable');
+    return normalizePublicValet(series, days, await response.json(), now);
+  } catch (error) {
+    if (!signal.aborted && archived) return archived;
+    throw error;
+  }
 }
 
 export async function fetchDataHealth(signal: AbortSignal): Promise<DataHealth> {
