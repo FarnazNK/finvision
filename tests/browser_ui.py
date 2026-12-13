@@ -21,6 +21,29 @@ with sync_playwright() as playwright:
         pause = page.get_by_role("button", name="Pause simulated price updates")
         if pause.count():
             pause.click()
+        if width < 768:
+            nav = page.get_by_role("navigation", name="Primary", exact=True)
+            expect(nav.get_by_role("link", name="Overview")).to_be_visible()
+            assert nav.bounding_box()["height"] < 75, "Mobile navigation occupies too much screen"
+            metrics = page.locator('[aria-label="Portfolio metrics"] > section')
+            assert metrics.count() == 4
+            assert abs(metrics.nth(0).bounding_box()["y"] - metrics.nth(1).bounding_box()["y"]) < 2, "KPIs must share first row"
+            more = nav.get_by_role("button", name="More", exact=True)
+            more.click()
+            expect(more).to_have_attribute("aria-expanded", "true")
+            expect(nav.get_by_role("link", name="System Health")).to_be_visible()
+            more.press("Escape")
+            expect(more).to_have_attribute("aria-expanded", "false")
+            more.click()
+            nav.get_by_role("link", name="Holdings", exact=True).click()
+            expect(page.locator("main h1")).to_be_visible()
+            expect(nav.get_by_role("button", name="More", exact=True)).to_have_attribute("aria-expanded", "false")
+            nav.get_by_role("link", name="Overview", exact=True).click()
+            expect(page.get_by_role("heading", name="Portfolio overview")).to_be_visible()
+            page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+            assert page.locator("main section").last.bounding_box()["y"] + page.locator("main section").last.bounding_box()["height"] <= nav.bounding_box()["y"] + 1, "Final card hidden by navigation"
+            page.evaluate("window.scrollTo(0, 0)")
+            page.screenshot(path=str(out / f"mobile-first-screen-{width}.png"), animations="disabled")
         for mode in ("light", "dark"):
             toggle = page.get_by_role("button", name=f"Switch to {mode} mode")
             if toggle.count():
@@ -34,6 +57,7 @@ with sync_playwright() as playwright:
             expect(group.get_by_role("radio", name="1 month")).to_have_attribute("aria-checked", "true")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Horizontal overflow: {width}/{mode}"
             assert page.locator("svg filter[id*=Glow]").count() == 0
+            page.evaluate("window.scrollTo(0, 0)")
             page.screenshot(path=str(out / f"overview-{width}-{mode}.png"), full_page=True, animations="disabled")
         for path in ("/holdings", "/markets", "/transactions", "/watchlist", "/portfolio-lab", "/research", "/system-health"):
             page.goto(base + path)

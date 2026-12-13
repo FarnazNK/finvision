@@ -57,7 +57,11 @@ const Header = styled.header`
   border-bottom: 1px solid ${({ theme }) => theme.color.border};
 
   @media (max-width: 520px) {
-    padding: ${({ theme }) => `${theme.space[4]} ${theme.space[4]}`};
+    padding: 12px;
+    gap: 8px;
+    flex-direction: column;
+    align-items: stretch;
+    & > div:first-child { flex-basis: auto; }
   }
 `;
 
@@ -84,10 +88,13 @@ const Actions = styled.div`
   display: flex;
   gap: ${({ theme }) => theme.space[2]};
   flex-shrink: 0;
+  flex-wrap: wrap;
+  min-width: 0;
 `;
 
 const Body = styled.div<{ $padded: boolean }>`
   padding: ${({ $padded, theme }) => ($padded ? theme.space[6] : '0')};
   flex: 1;
   min-width: 0;
+  @media (max-width: 520px) { padding: ${({ $padded }) => $padded ? '12px' : '0'}; }
 `;
