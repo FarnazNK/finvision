@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import styled, { useTheme } from 'styled-components';
 import { Link } from 'react-router-dom';
 import { useAppStore } from '@/app/hooks';
 import { selectWatchlist } from '@/features/watchlist/watchlistSlice';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Card } from '@/components/primitives';
+import { seedHoldings } from '@/services/seed';
+import { simulateHistory } from '@/services/priceModel';
+import { formatMoney, formatPercent } from '@/utils/format';
 import { fetchDataset, fetchDataHealth, parseClosingPrices, type Dataset, type DataHealth } from '@/services/marketDatasets';
 
 const options = [
@@ -13,7 +16,7 @@ const options = [
   ['V39055', 'Canada 10-year bond yield'], ['SEC_AAPL', 'AAPL annual total assets'],
   ['SEC_MSFT', 'MSFT annual total assets'], ['SEC_NVDA', 'NVDA annual total assets'],
 ];
-const stocks = ['NASDAQ:AAPL', 'NASDAQ:MSFT', 'NASDAQ:NVDA', 'AMEX:SPY', 'AMEX:VTI', 'NASDAQ:BND', 'NASDAQ:TSLA', 'NASDAQ:GOOGL', 'NYSE:BRK.B'] as const;
+const stocks = ['NASDAQ:AAPL', 'NASDAQ:MSFT', 'NASDAQ:NVDA', 'AMEX:SPY', 'AMEX:VTI', 'NASDAQ:BND', 'NASDAQ:VXUS', 'AMEX:GLD', 'NASDAQ:TSLA', 'NASDAQ:GOOGL', 'NYSE:BRK.B'] as const;
 type StockSymbol = typeof stocks[number];
 function isStockSymbol(value: string): value is StockSymbol {
   return stocks.some(stock => stock === value);
@@ -126,14 +129,11 @@ const chartDocuments = {
   'AMEX:SPY': {light:widgetDocument('AMEX:SPY','light'),dark:widgetDocument('AMEX:SPY','dark')},
   'AMEX:VTI': {light:widgetDocument('AMEX:VTI','light'),dark:widgetDocument('AMEX:VTI','dark')},
   'NASDAQ:BND': {light:widgetDocument('NASDAQ:BND','light'),dark:widgetDocument('NASDAQ:BND','dark')},
+  'NASDAQ:VXUS': {light:widgetDocument('NASDAQ:VXUS','light'),dark:widgetDocument('NASDAQ:VXUS','dark')},
+  'AMEX:GLD': {light:widgetDocument('AMEX:GLD','light'),dark:widgetDocument('AMEX:GLD','dark')},
   'NASDAQ:TSLA': {light:widgetDocument('NASDAQ:TSLA','light'),dark:widgetDocument('NASDAQ:TSLA','dark')},
   'NASDAQ:GOOGL': {light:widgetDocument('NASDAQ:GOOGL','light'),dark:widgetDocument('NASDAQ:GOOGL','dark')},
   'NYSE:BRK.B': {light:widgetDocument('NYSE:BRK.B','light'),dark:widgetDocument('NYSE:BRK.B','dark')},
-} as const;
-// A fixed, provider-hosted quote tape; no user or portfolio inputs enter its HTML.
-const tickerTape = {
-  light: '<!doctype html><html><body style="margin:0"><div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div><div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/markets/" target="_blank" rel="noopener noreferrer">Market quotes by TradingView</a></div><script src="https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js" async>{"symbols":[{"proName":"NASDAQ:AAPL"},{"proName":"NASDAQ:MSFT"},{"proName":"NASDAQ:NVDA"},{"proName":"AMEX:SPY"},{"proName":"BITSTAMP:BTCUSD"}],"colorTheme":"light","locale":"en","showSymbolLogo":true,"displayMode":"adaptive"}</script></div></body></html>',
-  dark: '<!doctype html><html><body style="margin:0"><div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div><div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/markets/" target="_blank" rel="noopener noreferrer">Market quotes by TradingView</a></div><script src="https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js" async>{"symbols":[{"proName":"NASDAQ:AAPL"},{"proName":"NASDAQ:MSFT"},{"proName":"NASDAQ:NVDA"},{"proName":"AMEX:SPY"},{"proName":"BITSTAMP:BTCUSD"}],"colorTheme":"dark","locale":"en","showSymbolLogo":true,"displayMode":"adaptive"}</script></div></body></html>',
 } as const;
 const chartLinks: Record<StockSymbol, string> = {
   'NASDAQ:AAPL':'https://www.tradingview.com/symbols/NASDAQ-AAPL/',
@@ -142,6 +142,8 @@ const chartLinks: Record<StockSymbol, string> = {
   'AMEX:SPY':'https://www.tradingview.com/symbols/AMEX-SPY/',
   'AMEX:VTI':'https://www.tradingview.com/symbols/AMEX-VTI/',
   'NASDAQ:BND':'https://www.tradingview.com/symbols/NASDAQ-BND/',
+  'NASDAQ:VXUS':'https://www.tradingview.com/symbols/NASDAQ-VXUS/',
+  'AMEX:GLD':'https://www.tradingview.com/symbols/AMEX-GLD/',
   'NASDAQ:TSLA':'https://www.tradingview.com/symbols/NASDAQ-TSLA/',
   'NASDAQ:GOOGL':'https://www.tradingview.com/symbols/NASDAQ-GOOGL/',
   'NYSE:BRK.B':'https://www.tradingview.com/symbols/NYSE-BRK.B/',
@@ -171,6 +173,18 @@ const snapshotDocuments = {
   dark:detailDocument('market-overview','NASDAQ:AAPL','dark'),
 };
 
+// Fixed synthetic dataset only; existing provider and archive paths are unchanged.
+const sampleAssets = seedHoldings.filter(h => h.assetClass !== 'cash');
+const sampleHistory = simulateHistory(sampleAssets, {days:253,end:Date.UTC(2025,11,31)});
+const sampleSeries = sampleAssets.map((asset,i) => {
+  const rows = sampleHistory.dates.map((date,j) => ({date:new Date(date).toISOString().slice(0,10),value:sampleHistory.prices[j][i]}));
+  const last = rows[rows.length-1].value, prior = rows[rows.length-2].value;
+  return {asset, rows, last, prior, change:last/prior-1, low:Math.min(...rows.slice(1).map(r=>r.value)), high:Math.max(...rows.slice(1).map(r=>r.value))};
+});
+const ranges = [{label:'1W',days:6},{label:'1M',days:22},{label:'3M',days:64},{label:'6M',days:127},{label:'1Y',days:253}] as const;
+type Range = typeof ranges[number]['days'];
+const money = (n: number) => formatMoney(n,{currency:'USD'});
+
 export function StockExplorer() {
   const [symbol, setSymbol] = useState<StockSymbol>(stocks[0]);
   const theme = useTheme();
@@ -180,6 +194,25 @@ export function StockExplorer() {
   const alreadySaved = watchlist.some(item => item.symbol === ticker);
   const [enabled, setEnabled] = useState(false);
   const colorTheme = theme.name === 'dark' ? 'dark' : 'light';
+  const [range, setRange] = useState<Range>(253);
+  const [compare, setCompare] = useState('');
+  const [search,setSearch] = useState('');
+  const sample = sampleSeries.find(s=>s.asset.symbol===ticker);
+  const comparison = sampleSeries.find(s=>s.asset.symbol===compare && compare!==ticker);
+  const displayed = useMemo(()=>{
+    if (!sample) return [];
+    const values=sample.rows.slice(-range);
+    const other=comparison?.rows.slice(-range);
+    return values.map((row,i)=>({date:row.date,value:row.value, primary:row.value/values[0].value*100, comparison:other ? other[i].value/other[0].value*100 : undefined}));
+  },[sample,range,comparison]);
+  const displayedWatchlist = watchlist.filter(item=> (item.symbol+' '+item.name).toLowerCase().includes(search.toLowerCase()));
+  function exportSample() {
+    if (!sample) return;
+    const csv = ['source,symbol,date,close_usd',...displayed.map(r=>'synthetic,'+sample.asset.symbol+','+r.date+','+r.value.toFixed(6))].join('\n');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const link=document.createElement('a'); link.href=url;link.download='finvision-synthetic-prices.csv';link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
   const [rows, setRows] = useState<{ date: string; value: number }[]>([]);
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState('');
@@ -196,53 +229,52 @@ export function StockExplorer() {
       if (id === generation.current) setError(e instanceof Error ? e.message : 'Invalid file');
     }
   }
-  return <ExplorerGrid>
-    <Card title="Watchlist" description="Saved in this browser; not live quotes" actions={<Link to="/watchlist">Edit</Link>}>
-      <Panel>
+  return <ResearchStack>
+    <ResearchHeader>
+      <div><Small>MARKET OVERVIEW</Small><h2>Research / {sample?.asset.name ?? ticker}</h2><Small>Illustrative end-of-day prices · USD · 2025-12-31</Small></div>
+      <Controls><button type="button" onClick={()=>setEnabled(v=>!v)}>{enabled?'Hide provider market data':'Load provider market data'}</button><button type="button" disabled={alreadySaved} onClick={()=>add({symbol:ticker,name:sample?.asset.name ?? ticker})}>{alreadySaved?'Saved to watchlist':'+ Add to watchlist'}</button><button type="button" disabled={!sample} onClick={exportSample}>Export CSV</button></Controls>
+    </ResearchHeader>
+    <ExplorerGrid>
+      <ResearchCard aria-label="Watchlist">
+        <CompactHeader><div><h2>Watchlist</h2><Small>{watchlist.length} saved instruments</Small></div><Link to="/watchlist">Edit</Link></CompactHeader>
+        <SearchBox aria-label="Search saved instruments" placeholder="Search symbols" value={search} onChange={e=>setSearch(e.target.value)}/>
+        <WatchHead><span>Symbol</span><span>Last</span><span>1D</span></WatchHead>
         <InstrumentList aria-label="Saved instruments">
-          {watchlist.length === 0 && <li>No saved instruments.</li>}
-          {watchlist.map(item => {
+          {displayedWatchlist.length===0 && <Small>No matching saved instruments.</Small>}
+          {displayedWatchlist.map(item => {
             const supported = stocks.find(s => s.split(':')[1] === item.symbol);
-            return <li key={item.symbol}>
-              {supported ? <InstrumentButton type="button" aria-pressed={symbol === supported} onClick={()=>setSymbol(supported)}><strong>{item.symbol}</strong><span>{item.name}</span></InstrumentButton> : <><strong>{item.symbol}</strong><p>{item.name} · Chart selection unavailable</p></>}
-            </li>;
+            const quote = sampleSeries.find(s=>s.asset.symbol===item.symbol);
+            return <li key={item.symbol}><InstrumentButton type="button" disabled={!supported} aria-pressed={symbol===supported} onClick={()=>{if(supported)setSymbol(supported);}}>
+              <div><strong>{item.symbol}</strong><Small>{item.name}</Small></div><span>{quote?money(quote.last):'—'}</span><Change $positive={!!quote && quote.change>=0}>{quote?formatPercent(quote.change):'—'}</Change>
+            </InstrumentButton></li>;
           })}
         </InstrumentList>
-        <p>Chart selection is limited to the supported symbols in the explorer. No prices are inferred from the watchlist.</p>
-      </Panel>
-    </Card>
-    <Card title="Stock and ETF explorer" description="Provider-hosted charts and your own licensed historical prices.">
-    <Panel>
-      <p>TradingView data may be delayed. Loading the external chart shares your connection with TradingView; FinVision does not extract its prices.</p>
-      <Controls>
-        <label htmlFor="stock-explorer-symbol">Symbol<select id="stock-explorer-symbol" aria-label="Symbol" value={symbol} onChange={e => { const value = e.target.value; if (isStockSymbol(value)) setSymbol(value); }}>
-          {stocks.map(s => <option key={s}>{s}</option>)}
-        </select></label>
-        <button type="button" onClick={() => setEnabled(v => !v)}>{enabled ? 'Unload external chart' : 'Load external chart'}</button>
-        <button type="button" disabled={alreadySaved} onClick={()=>add({symbol:ticker,name:ticker})}>{alreadySaved?'Saved to watchlist':'Add to watchlist'}</button>
-      </Controls>
-      {enabled && <iframe title="TradingView market quote ticker" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={tickerTape[theme.name === 'dark' ? 'dark' : 'light']} style={{ width: '100%', height: 110, border: 0 }} />}
-      {enabled && <iframe title="TradingView selected instrument quote and summary" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={detailDocuments[symbol][colorTheme].info} style={{width:'100%',height:230,border:0}} />}
-      {enabled && <iframe title="TradingView stock chart" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={chartDocuments[symbol][theme.name === 'dark' ? 'dark' : 'light']} style={{ width: '100%', height: 510, border: 0 }} />}
-      {!enabled && <ChartEmpty><strong>{ticker} · Price analysis</strong><p>Select Load external chart to view real provider quotes and charts. US equity quotes may be delayed; no fabricated prices appear here.</p></ChartEmpty>}
-      <p><a href={chartLinks[symbol]} target="_blank" rel="noreferrer">Open chart on TradingView</a> if the embed is blocked.</p>
-      {enabled && <>
-        <h3>Market snapshot</h3>
-        <iframe title="TradingView market snapshot" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={snapshotDocuments[colorTheme]} style={{width:'100%',height:440,border:0}} />
-        <h3>Company fundamentals</h3>
-        <p>Financial metrics are provider-reported and may not apply to ETFs. Missing values are not estimated.</p>
-        <iframe title="TradingView company fundamentals" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={detailDocuments[symbol][colorTheme].financials} style={{width:'100%',height:540,border:0}} />
+        <SourceNote>DATA SOURCE<br/>Simulated closing prices only. Dashes mean unavailable.</SourceNote>
+      </ResearchCard>
+      <ResearchCard aria-label="Price research">
+        <CompactHeader><div><h2>Stock and ETF explorer</h2><Small>{ticker} · {sample?.asset.name ?? 'External chart supported'}</Small></div><label htmlFor="stock-explorer-symbol"><Small>Symbol</Small><select id="stock-explorer-symbol" aria-label="Symbol" value={symbol} onChange={e=>{const value=e.target.value;if(isStockSymbol(value))setSymbol(value);}}>{stocks.map(s=><option key={s} value={s}>{s.split(':')[1]}</option>)}</select></label></CompactHeader>
+        <Quote><div><Small>{ticker} · Price analysis</Small><strong>{sample?money(sample.last):'Unavailable'}</strong></div>{sample&&<Change $positive={sample.change>=0}>{money(sample.last-sample.prior)} ({formatPercent(sample.change)}) · 1D</Change>}</Quote>
+        <ChartToolbar><Small>Price · {comparison?'Indexed to 100':'USD'}</Small><RangeGroup aria-label="Price chart timeframe">{ranges.map(r=><button key={r.days} type="button" aria-pressed={range===r.days} onClick={()=>setRange(r.days)}>{r.label}</button>)}</RangeGroup><label><Small>Compare</Small><select aria-label="Compare instrument" value={comparison?compare:''} onChange={e=>setCompare(e.target.value)}><option value="">None</option>{sampleSeries.filter(s=>s.asset.symbol!==ticker).map(s=><option key={s.asset.symbol} value={s.asset.symbol}>{s.asset.symbol}</option>)}</select></label></ChartToolbar>
+        {sample ? <ChartFrame aria-label="Simulated closing price chart"><ResponsiveContainer width="100%" height={270}><LineChart data={displayed} margin={{top:12,right:12,left:0,bottom:4}}><CartesianGrid stroke={theme.color.border} strokeDasharray="3 4"/><XAxis dataKey="date" tick={{fontSize:10,fill:theme.color.textMuted}} tickFormatter={v=>String(v).slice(5)} minTickGap={28} axisLine={false} tickLine={false}/><YAxis domain={['auto','auto']} width={50} tick={{fontSize:10,fill:theme.color.textMuted}} tickFormatter={v=>Number(v).toFixed(0)} axisLine={false} tickLine={false}/><Tooltip contentStyle={{background:theme.color.surfaceSolid,border:'1px solid '+theme.color.border,color:theme.color.text}} formatter={(v:number)=>v.toFixed(2)}/><Line dataKey={comparison?'primary':'value'} name={ticker} stroke={theme.color.primary} strokeWidth={1.6} dot={false} isAnimationActive={false}/>{comparison&&<Line dataKey="comparison" name={comparison.asset.symbol} stroke={theme.color.success} strokeWidth={1.5} dot={false} isAnimationActive={false}/>}</LineChart></ResponsiveContainer></ChartFrame> : <SourceNote>Native closing-price history is unavailable for {ticker}. Use the optional provider chart below.</SourceNote>}
+        <Stats><div><Small>Prior close</Small><strong>{sample?money(sample.prior):'—'}</strong></div><div><Small>1Y close low</Small><strong>{sample?money(sample.low):'—'}</strong></div><div><Small>1Y close high</Small><strong>{sample?money(sample.high):'—'}</strong></div><div><Small>Volume</Small><strong>Unavailable</strong></div><div><Small>Market cap</Small><strong>Unavailable</strong></div></Stats>
+      </ResearchCard>
+    </ExplorerGrid>
+    <ResearchCard aria-label="Market snapshot"><CompactHeader><h2>Market snapshot</h2><Small>Simulated · USD</Small></CompactHeader><SnapshotScroll><table><thead><tr><th>Instrument</th><th>Last close</th><th>1D change</th><th>1Y closing range</th><th>P/E</th><th>Volume</th></tr></thead><tbody>{sampleSeries.map(s=><tr key={s.asset.symbol}><td><button type="button" onClick={()=>{const found=stocks.find(x=>x.split(':')[1]===s.asset.symbol);if(found)setSymbol(found);}}><strong>{s.asset.symbol}</strong> <Small>{s.asset.name}</Small></button></td><td>{money(s.last)}</td><td><Change $positive={s.change>=0}>{formatPercent(s.change)}</Change></td><td>{money(s.low)} – {money(s.high)}</td><td>—</td><td>—</td></tr>)}</tbody></table></SnapshotScroll></ResearchCard>
+    <Card title="External chart and local price files" description="Separate sources; never mixed with simulated prices."><Panel>
+      <p>Provider data is separate from the illustrative research above. Loading shares your connection with TradingView. Data may be delayed; FinVision does not extract prices.</p>
+      <p><a href={chartLinks[symbol]} target="_blank" rel="noreferrer">Open chart on TradingView</a></p>
+      <button type="button" onClick={()=>setEnabled(v=>!v)}>{enabled?'Unload external chart':'Load external chart'}</button>
+      {enabled&&<>
+        <iframe title="TradingView selected instrument quote and summary" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={detailDocuments[symbol][colorTheme].info} style={{width:'100%',height:230,border:0}}/>
+        <iframe title="TradingView stock chart" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={chartDocuments[symbol][colorTheme]} style={{width:'100%',height:510,border:0}}/>
+        <h3>Provider market snapshot</h3>
+        <iframe title="TradingView market snapshot" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={snapshotDocuments[colorTheme]} style={{width:'100%',height:440,border:0}}/>
+        <h3>Provider company fundamentals</h3>
+        <iframe title="TradingView company fundamentals" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={detailDocuments[symbol][colorTheme].financials} style={{width:'100%',height:540,border:0}}/>
       </>}
-      <h3>Historical closing prices (local CSV)</h3>
-      <p>Use a dataset you are authorized to use. Header: date,close. ISO dates, positive prices, max 5,000 unique rows and 512 KiB. No server upload.</p>
-      <label>Choose price CSV<input type="file" accept=".csv,text/csv" onChange={e => { void load(e.target.files?.[0]); }} /></label>
-      {error && <p role="alert">{error}</p>}
-      {rows.length > 0 && <>
-        <p>{fileName} · {rows.length} observations · User-supplied, currency unspecified, not independently verified.</p>
-        <HistoryChart rows={rows} unit="Close (user supplied)" />
-      </>}
-    </Panel>
-  </Card></ExplorerGrid>;
+      <details><summary>Historical closing prices (local CSV)</summary><p>Use licensed data. Header: date,close; ISO dates, positive prices, max 5,000 unique rows and 512 KiB. No server upload.</p><label>Choose price CSV<input type="file" accept=".csv,text/csv" onChange={e=>{void load(e.target.files?.[0]);}}/></label>{error&&<p role="alert">{error}</p>}{rows.length>0&&<><p>{fileName} · {rows.length} observations · User-supplied, currency unspecified, not independently verified.</p><HistoryChart rows={rows} unit="Close (user supplied)"/></>}</details>
+    </Panel></Card>
+  </ResearchStack>;
 }
 
 const Panel = styled.div`
@@ -264,20 +296,39 @@ const Controls = styled.div`display: flex; flex-wrap: wrap; gap: 12px; align-ite
   > button { flex: 0 1 auto; max-width: 100%; white-space: normal; }
 `;
 
-const ExplorerGrid = styled.div`
-  display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-items:start;
-  @media(min-width:1100px){grid-template-columns:minmax(200px,1fr) minmax(0,3.3fr);}
+
+const ResearchStack=styled.div`display:grid;gap:14px;min-width:0;`;
+const Small=styled.span`font-size:11px;color:${({theme})=>theme.color.textMuted};overflow-wrap:anywhere;`;
+const ResearchHeader=styled.div`
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+  h2{font-size:20px;margin:4px 0;} button{min-height:40px;padding:6px 12px;background:${({theme})=>theme.color.surface};color:${({theme})=>theme.color.text};border:1px solid ${({theme})=>theme.color.border};border-radius:4px;}button:disabled{opacity:.6;}
 `;
-const InstrumentList = styled.ul`
-  list-style:none; padding:0; margin:0;
-  li {border-bottom:1px solid ${({theme})=>theme.color.border}; padding:8px 0; overflow-wrap:anywhere;}
+const ResearchCard=styled.section`
+  min-width:0;display:flex;flex-direction:column;background:${({theme})=>theme.color.surface};border:1px solid ${({theme})=>theme.color.border};border-radius:5px;overflow:hidden;
+  h2{font-size:14px;} select,input{font:inherit;font-size:12px;min-width:0;max-width:100%;color:${({theme})=>theme.color.text};background:${({theme})=>theme.color.bg};border:1px solid ${({theme})=>theme.color.border};border-radius:4px;padding:7px;min-height:36px;}
 `;
-const InstrumentButton = styled.button`
-  display:grid; width:100%; text-align:left; gap:4px; min-height:44px;
-  span {font-size:12px; color:${({theme})=>theme.color.textMuted};}
-  &[aria-pressed='true'] {border-color:${({theme})=>theme.color.primary}; background:${({theme})=>theme.color.surfaceAlt};}
+const CompactHeader=styled.div`
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 14px;border-bottom:1px solid ${({theme})=>theme.color.border};
+ label{display:flex;align-items:center;gap:6px;} a{font-size:12px;min-height:40px;display:flex;align-items:center;}
 `;
-const ChartEmpty = styled.div`
-  min-height:180px; display:grid; align-content:center; gap:10px; text-align:center; padding:18px;
-  border:1px solid ${({theme})=>theme.color.border}; border-radius:4px; background:${({theme})=>theme.color.bg};
+const ExplorerGrid=styled.div`
+ display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:stretch;
+ @media(min-width:1100px){grid-template-columns:minmax(205px,1fr) minmax(0,3.3fr);}
+ @media(max-width:1099px){>section:first-child{order:2;}}
 `;
+const SearchBox=styled.input`margin:10px 12px;`;
+const WatchHead=styled.div`
+ display:grid;grid-template-columns:minmax(0,1fr) 64px 54px;gap:4px;padding:6px 10px;border-block:1px solid ${({theme})=>theme.color.border};font-size:10px;text-transform:uppercase;color:${({theme})=>theme.color.textMuted};span:not(:first-child){text-align:right;}
+`;
+const InstrumentList=styled.ul`list-style:none;margin:0;padding:0;flex:1;li{border-bottom:1px solid ${({theme})=>theme.color.border};}`;
+const InstrumentButton=styled.button`
+ display:grid;grid-template-columns:minmax(0,1fr) 64px 54px;gap:4px;align-items:center;text-align:left;width:100%;min-height:54px;padding:8px 10px;border:0;background:transparent;color:${({theme})=>theme.color.text};font-size:12px;font-variant-numeric:tabular-nums;div{min-width:0;}div span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;} >span{text-align:right;} &[aria-pressed="true"]{background:${({theme})=>theme.color.surfaceAlt};box-shadow:inset 3px 0 ${({theme})=>theme.color.primary};} &:disabled{cursor:default;opacity:.7;}
+`;
+const Change=styled.span<{$positive:boolean}>`color:${({theme,$positive})=>$positive?theme.color.success:theme.color.danger};font-size:12px;font-variant-numeric:tabular-nums;`;
+const SourceNote=styled.p`padding:12px;font-size:11px;line-height:1.6;color:${({theme})=>theme.color.textMuted};`;
+const Quote=styled.div`display:flex;align-items:baseline;flex-wrap:wrap;gap:12px;padding:14px;strong{display:block;font-size:26px;letter-spacing:-.035em;font-variant-numeric:tabular-nums;}`;
+const ChartToolbar=styled.div`display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 12px;border-block:1px solid ${({theme})=>theme.color.border};label{display:flex;align-items:center;gap:6px;}`;
+const RangeGroup=styled.div`display:flex;gap:2px;button{border:0;background:transparent;color:${({theme})=>theme.color.textMuted};font-size:11px;min-height:40px;padding:4px 8px;border-bottom:2px solid transparent;}button[aria-pressed="true"]{color:${({theme})=>theme.color.text};border-bottom-color:${({theme})=>theme.color.primary};}`;
+const ChartFrame=styled.div`min-width:0;width:100%;padding:6px 8px 0;`;
+const Stats=styled.div`display:grid;grid-template-columns:repeat(auto-fit,minmax(98px,1fr));gap:10px;padding:12px 14px;border-top:1px solid ${({theme})=>theme.color.border};strong{display:block;font-size:12px;font-variant-numeric:tabular-nums;}`;
+const SnapshotScroll=styled.div`overflow:auto;max-width:100%;table{width:100%;min-width:640px;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid ${({theme})=>theme.color.border};}th{font-size:10px;color:${({theme})=>theme.color.textMuted};}button{border:0;padding:4px 0;color:${({theme})=>theme.color.text};background:transparent;text-align:left;}tr:last-child td{border-bottom:0;}`;

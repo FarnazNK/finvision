@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import styled, { ThemeProvider } from 'styled-components';
 import { workspaceTheme } from '@/theme/workspaceTheme';
@@ -14,6 +14,7 @@ interface Props {
 export function AppShell({ children }: Props) {
   const { pathname } = useLocation();
   const drawer = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => { if (drawer.current?.open) drawer.current.close(); }, [pathname]);
   return (
     <ThemeProvider theme={workspaceTheme}>
     <Root>
@@ -24,7 +25,7 @@ export function AppShell({ children }: Props) {
         <Main id="main-content" tabIndex={-1}>
           {children}
         </Main>
-        <MobileSidebar key={pathname} dialogRef={drawer} />
+        <MobileSidebar dialogRef={drawer} />
       </Stack>
     </Root>
     </ThemeProvider>
