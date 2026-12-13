@@ -9,6 +9,38 @@ out.mkdir(exist_ok=True)
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch()
+    # Independent FX journey first, so unrelated drawer failures cannot skip it.
+    fx = browser.new_page(viewport={"width": 390, "height": 900}, reduced_motion="reduce")
+    fx.route("https://**/*", lambda route: route.abort())
+
+    def fx_fixture(route):
+        from urllib.parse import urlparse, parse_qs
+        symbol = parse_qs(urlparse(route.request.url).query)["series"][0]
+        labels = {"FXUSDCAD": ("USD/CAD", "USD", 1.4), "FXEURCAD": ("EUR/CAD", "EUR", 1.5), "FXGBPCAD": ("GBP/CAD", "GBP", 1.8)}
+        if symbol not in labels:
+            return route.fulfill(status=503)
+        label, currency, value = labels[symbol]
+        route.fulfill(json={"series":symbol,"label":label,"source":"Bank of Canada",
+            "sourceUrl":"https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/",
+            "unit":"CAD per "+currency,"frequency":"daily","fetchedAt":"2025-02-03T20:00:00Z",
+            "missing":0,"asOf":"2025-02-03","ageDays":0,"freshness":"recent","origin":"archive",
+            "lastAttempt":"2025-02-03T20:00:00Z","lastStatus":"success",
+            "observations":[{"date":"2025-01-01","value":value-0.1},{"date":"2025-02-03","value":value}]})
+
+    fx.route("**/api/markets/dataset?*", fx_fixture)
+    fx.goto(base + "/markets")
+    expect(fx.get_by_role("heading", name="Published FX explorer")).to_be_visible()
+    expect(fx.get_by_test_id("published-fx-rate")).to_have_text("1.4000")
+    fx.get_by_label("FX pair", exact=True).select_option("FXEURCAD")
+    expect(fx.get_by_test_id("published-fx-rate")).to_have_text("1.5000")
+    fx.get_by_label("Compare FX pair", exact=True).select_option("FXUSDCAD")
+    expect(fx.get_by_text("Indexed to 100 on shared dates", exact=True)).to_be_visible()
+    fx.get_by_role("button", name="1M", exact=True).click()
+    expect(fx.get_by_role("button", name="1M", exact=True)).to_have_attribute("aria-pressed", "true")
+    expect(fx.get_by_role("button", name="Export published CSV")).to_be_enabled()
+    assert fx.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "FX mobile overflow"
+    fx.screenshot(path=str(out / "published-fx.png"), full_page=True, animations="disabled")
+    fx.close()
     for width in (320, 390, 768, 1024, 1440, 1920):
         page = browser.new_page(viewport={"width": width, "height": 900}, reduced_motion="reduce")
         errors = []
@@ -91,6 +123,7 @@ with sync_playwright() as playwright:
         page.screenshot(path=str(out / f"system-health-{width}.png"), full_page=True, animations="disabled")
         page.goto(base + "/markets")
         expect(page.get_by_role("heading", name="Market Explorer", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Stock and ETF research", exact=True).click()
         expect(page.get_by_role("heading", name="Stock and ETF explorer")).to_be_visible()
         expect(page.get_by_role("list", name="Saved instruments")).to_be_visible()
         symbol_select = page.get_by_role("combobox", name="Symbol", exact=True)
