@@ -1,7 +1,7 @@
 // Vite's import.meta.env is unavailable in Jest's CommonJS runtime.
 jest.mock('./apiConfig', () => ({ API_BASE_URL: 'http://api.test' }));
 
-import { datasetSchema, parseClosingPrices } from './marketDatasets';
+import { datasetSchema, parseClosingPrices, normalizePublicValet } from './marketDatasets';
 
 describe('local historical prices', () => {
   it('sorts valid prices', () => expect(parseClosingPrices('date,close\n2025-01-03,2\n2025-01-02,1.5')).toEqual([
@@ -22,4 +22,27 @@ it('validates provenance and permits negative government yields', () => {
   };
   expect(datasetSchema.safeParse(dataset).success).toBe(true);
   expect(datasetSchema.safeParse({ ...dataset, asOf: '2025-01-01' }).success).toBe(false);
+});
+
+describe('direct official data fallback', () => {
+  const now = new Date('2025-01-04T12:00:00Z');
+  const row = (d: string, v: unknown) => ({d, FXUSDCAD:{v}});
+  it('validates source, date and actual observed values', () => {
+    const result = normalizePublicValet('FXUSDCAD',30,{observations:[row('2025-01-03','1.40'),row('2025-01-02','1.41'),row('2025-01-01',null)]},now);
+    expect(result.origin).toBe('direct_public_provider');
+    expect(result.asOf).toBe('2025-01-03');
+    expect(result.ageDays).toBe(1);
+    expect(result.missing).toBe(1);
+    expect(result.observations).toEqual([{date:'2025-01-02',value:1.41},{date:'2025-01-03',value:1.4}]);
+  });
+  it.each([0, -1, 'Infinity', 'NaN', true, ' ', '0x10'])('rejects malformed FX value %s', v => {
+    expect(()=>normalizePublicValet('FXUSDCAD',30,{observations:[row('2025-01-03',v)]},now)).toThrow();
+  });
+  it('rejects duplicates and future dates',()=>{
+    expect(()=>normalizePublicValet('FXUSDCAD',30,{observations:[row('2025-01-03',1),row('2025-01-03',1)]},now)).toThrow();
+    expect(()=>normalizePublicValet('FXUSDCAD',30,{observations:[row('2025-01-05',1)]},now)).toThrow();
+  });
+  it('labels an older observation rather than calling it current',()=>{
+    expect(normalizePublicValet('FXUSDCAD',30,{observations:[row('2024-12-20',1.4)]},now).freshness).toBe('older_than_expected');
+  });
 });

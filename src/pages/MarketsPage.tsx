@@ -50,8 +50,8 @@ export function MarketsPage() {
         </div>
       </PageHeader>
 
-      <StockExplorer />
       <MarketDatasetPanel />
+      <StockExplorer />
       <MarketDataHealth />
       <div><h2>Simulated market data</h2><Subtitle>Illustrative portfolio movements only. Not exchange quotes.</Subtitle></div>
       <Breadth aria-label="Simulated market breadth">

@@ -50,7 +50,7 @@ export function MarketDatasetPanel() {
     return () => controller.abort();
   }, [series, days, key]);
 
-  return <Card title="Official financial datasets" description="Exchange rates, government yields and annual company assets.">
+  return <Card title="Official financial datasets" description="Real published daily exchange rates and government yields; annual company assets where configured. Not intraday prices.">
     <Panel>
       <Controls>
         <label>Dataset<select value={series} onChange={e => setSeries(e.target.value)}>
@@ -62,11 +62,11 @@ export function MarketDatasetPanel() {
         <button type="button" onClick={() => setRequest(v => v + 1)} disabled={!data && !failed}>Refresh</button>
       </Controls>
       {!data && !failed && <p role="status">Loading published data…</p>}
-      {failed && <p role="alert">Dataset unavailable. No simulated observations substituted. SEC may require a configured contact.</p>}
+      {failed && <div role="alert"><p>Published dataset unavailable. No simulated observations substituted.</p><p><a href={series.startsWith("SEC_") ? "https://www.sec.gov/search-filings" : "https://www.bankofcanada.ca/valet/docs"} target="_blank" rel="noreferrer">Open official data source</a></p></div>}
       {data && <>
         <h3>{data.label}</h3>
         <p>Latest: {data.observations[data.observations.length - 1].value.toLocaleString()} {data.unit} · Observation: {data.asOf} · Age: {data.ageDays} days</p>
-        <p>Origin: {data.origin.replace(/_/g, ' ')} · Retrieved: {new Date(data.fetchedAt).toLocaleString()} · Last archive attempt: {data.lastAttempt || 'Not recorded'}</p>
+        <p>{data.origin === 'direct_public_provider' ? 'Origin: Bank of Canada direct (API fallback)' : `Origin: ${data.origin.replace(/_/g, ' ')}`} · Retrieved: {new Date(data.fetchedAt).toLocaleString()} · Last archive attempt: {data.lastAttempt || 'Not recorded'}</p>
         {(data.freshness === 'older_than_expected' || data.origin === 'archive_fallback') && <p role="alert">Check data freshness: older observation or archived fallback after a provider failure.</p>}
         <HistoryChart rows={data.observations} unit={data.unit} />
         <details><summary>View source observations</summary><table><thead><tr><th>Date</th><th>{data.unit}</th>{data.frequency === 'annual' && <th>Filed / accession</th>}</tr></thead><tbody>
@@ -126,6 +126,11 @@ const chartDocuments = {
   'AMEX:SPY': {light:widgetDocument('AMEX:SPY','light'),dark:widgetDocument('AMEX:SPY','dark')},
   'AMEX:VTI': {light:widgetDocument('AMEX:VTI','light'),dark:widgetDocument('AMEX:VTI','dark')},
 } as const;
+// A fixed, provider-hosted quote tape; no user or portfolio inputs enter its HTML.
+const tickerTape = {
+  light: '<!doctype html><html><body style="margin:0"><div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div><div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/markets/" target="_blank" rel="noopener noreferrer">Market quotes by TradingView</a></div><script src="https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js" async>{"symbols":[{"proName":"NASDAQ:AAPL"},{"proName":"NASDAQ:MSFT"},{"proName":"NASDAQ:NVDA"},{"proName":"AMEX:SPY"},{"proName":"BITSTAMP:BTCUSD"}],"colorTheme":"light","locale":"en","showSymbolLogo":true,"displayMode":"adaptive"}</script></div></body></html>',
+  dark: '<!doctype html><html><body style="margin:0"><div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div><div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/markets/" target="_blank" rel="noopener noreferrer">Market quotes by TradingView</a></div><script src="https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js" async>{"symbols":[{"proName":"NASDAQ:AAPL"},{"proName":"NASDAQ:MSFT"},{"proName":"NASDAQ:NVDA"},{"proName":"AMEX:SPY"},{"proName":"BITSTAMP:BTCUSD"}],"colorTheme":"dark","locale":"en","showSymbolLogo":true,"displayMode":"adaptive"}</script></div></body></html>',
+} as const;
 const chartLinks: Record<StockSymbol, string> = {
   'NASDAQ:AAPL':'https://www.tradingview.com/symbols/NASDAQ-AAPL/',
   'NASDAQ:MSFT':'https://www.tradingview.com/symbols/NASDAQ-MSFT/',
@@ -183,8 +188,9 @@ export function StockExplorer() {
         <button type="button" onClick={() => setEnabled(v => !v)}>{enabled ? 'Unload external chart' : 'Load external chart'}</button>
         <button type="button" disabled={alreadySaved} onClick={()=>add({symbol:ticker,name:ticker})}>{alreadySaved?'Saved to watchlist':'Add to watchlist'}</button>
       </Controls>
+      {enabled && <iframe title="TradingView market quote ticker" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={tickerTape[theme.name === 'dark' ? 'dark' : 'light']} style={{ width: '100%', height: 110, border: 0 }} />}
       {enabled && <iframe title="TradingView stock chart" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={chartDocuments[symbol][theme.name === 'dark' ? 'dark' : 'light']} style={{ width: '100%', height: 510, border: 0 }} />}
-      {!enabled && <ChartEmpty><strong>{ticker} · Price analysis</strong><p>Load the external chart to view provider data. No live quote or price history is available in this workspace until a source is selected.</p></ChartEmpty>}
+      {!enabled && <ChartEmpty><strong>{ticker} · Price analysis</strong><p>Select Load external chart to view real provider quotes and charts. US equity quotes may be delayed; no fabricated prices appear here.</p></ChartEmpty>}
       <p><a href={chartLinks[symbol]} target="_blank" rel="noreferrer">Open chart on TradingView</a> if the embed is blocked.</p>
       <h3>Historical closing prices (local CSV)</h3>
       <p>Use a dataset you are authorized to use. Header: date,close. ISO dates, positive prices, max 5,000 unique rows and 512 KiB. No server upload.</p>
