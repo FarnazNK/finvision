@@ -94,9 +94,9 @@ def _provenance(datasets: dict, values: dict) -> list[dict]:
     return result
 
 
-def _common_dates(values: dict) -> list[str]:
+def _common_dates(values: dict, minimum: int = MIN_OBSERVATIONS) -> list[str]:
     dates = sorted(set.intersection(*(set(rows) for rows in values.values())))
-    if len(dates) < MIN_OBSERVATIONS:
+    if len(dates) < minimum:
         raise MarketDataError("Insufficient aligned published observations")
     return dates
 
@@ -117,7 +117,9 @@ def fx_basket_risk(days: int, loader: DatasetLoader) -> dict:
 
 def yield_curve_report(days: int, loader: DatasetLoader) -> dict:
     datasets, values = _load(YIELD_IDS, days, loader)
-    dates = _common_dates(values)
+    # A 30-calendar-day window can have fewer than 20 released weekdays.
+    # Keep a conservative yield-only minimum; FX and portfolio risk are unchanged.
+    dates = _common_dates(values, minimum=15 if days == 30 else MIN_OBSERVATIONS)
     aligned = {key: {d: rows[d] for d in dates} for key, rows in values.items()}
     history = []
     for d in dates:
@@ -134,7 +136,7 @@ def yield_curve_report(days: int, loader: DatasetLoader) -> dict:
         "dataMode": "published", "asOf": dates[-1], "history": history, "latest": history[-1],
         "changes": changes, "droppedObservationCounts": {key: len(values[key])-len(dates) for key in values},
         "provenance": _provenance(datasets, aligned),
-        "methodology": "Yields are percentage points; changes and spreads are basis points. Change dispersion is per aligned observation interval, not annualized. Not bond total returns or a zero-coupon curve.",
+        "methodology": "Yields are percentage points; changes and spreads are basis points. Change dispersion is per aligned observation interval, not annualized. Minimum aligned sample: 15 for a 30-day window, otherwise 20. Not bond total returns or a zero-coupon curve.",
     }
 
 

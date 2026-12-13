@@ -177,3 +177,15 @@ def test_archive_from_retired_provider_is_not_served(monkeypatch):
     monkeypatch.setattr(main, "_archive_record", lambda *args: True)
     body = main.public_dataset("V39055", 30, None)
     assert (body["source"], body["origin"], body["observations"][-1]["value"]) == ("Statistics Canada", "provider", 3.6)
+
+
+def test_statcan_release_lag_freshness_is_source_specific(monkeypatch):
+    from app import market_catalog as catalog
+    monkeypatch.setattr(catalog, "today", lambda: date(2026, 12, 14))
+    data = {"frequency": "daily", "source": "Statistics Canada",
+            "observations": [{"date": "2026-12-09", "value": 3.0}]}
+    assert catalog.presentation(data, 30, origin="provider")["freshness"] == "recent"
+    for source in ("Bank of Canada", "U.S. Treasury"):
+        assert catalog.presentation({**data, "source": source}, 30, origin="provider")["freshness"] == "older_than_expected"
+    data["observations"] = [{"date": "2026-12-07", "value": 3.0}]
+    assert catalog.presentation(data, 30, origin="provider")["freshness"] == "older_than_expected"

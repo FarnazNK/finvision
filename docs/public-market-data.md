@@ -47,8 +47,9 @@ GitHub schedules can be delayed. The job fails clearly when the database URL is
 missing or a provider fails. It initializes only the public_market_snapshots table.
 If the API archive isn't configured or available, bounded on-demand provider
 requests still work. When the provider fails, archived data is labeled as fallback;
-no artificial observations are returned. Freshness uses observation age (four
-calendar days for daily and 550 for annual), not an exchange calendar guarantee.
+no artificial observations are returned. Freshness uses observation age (six
+calendar days for Statistics Canada yields to allow for their publication lag,
+four for other daily series, and 550 for annual), not an exchange calendar guarantee.
 
 Data health reports archive configuration, last recorded attempt/status,
 observation dates and counts. A missing row means not recorded, not healthy.

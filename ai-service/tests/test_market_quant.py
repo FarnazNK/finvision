@@ -144,3 +144,19 @@ def test_stress_matches_independent_compounding():
     assert result["portfolioReturn"] == pytest.approx(-.1)
     assert result["startDate"] == "2025-01-02"
     assert result["endDate"] == "2025-01-03"
+
+
+def test_short_yield_window_accepts_normal_release_lag_but_not_sparse_data():
+    def load(series, days, count=19):
+        data = dataset(series)
+        rows = data["observations"][-count:]
+        return {**data, "observations": rows, "asOf": rows[-1]["date"]}
+    result = yield_curve_report(30, load)
+    assert len(result["history"]) == 19
+    assert result["latest"]["spread10y2yBps"] == pytest.approx(100)
+    with pytest.raises(MarketDataError):
+        yield_curve_report(30, lambda s, d: load(s, d, 14))
+    with pytest.raises(MarketDataError):
+        yield_curve_report(90, load)
+    with pytest.raises(MarketDataError):
+        fx_basket_risk(30, load)

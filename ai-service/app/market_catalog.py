@@ -259,6 +259,9 @@ def presentation(data: dict, days: int, *, origin: str, last_attempt=None, statu
     if not rows:
         raise MarketDataError("No observations in range")
     age = (today() - date.fromisoformat(rows[-1]["date"])).days
+    # Statistics Canada normally publishes two business days after observation.
+    # A weekend or holiday can extend the ordinary calendar-day delay.
+    max_age = 550 if data["frequency"] == "annual" else (6 if data.get("source") == "Statistics Canada" else 4)
     return {**data, "observations": rows, "asOf": rows[-1]["date"], "ageDays": age,
-            "freshness": "older_than_expected" if age > (4 if data["frequency"] == "daily" else 550) else "recent",
+            "freshness": "older_than_expected" if age > max_age else "recent",
             "origin": origin, "lastAttempt": last_attempt, "lastStatus": status}
