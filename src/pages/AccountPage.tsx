@@ -52,11 +52,11 @@ export function AccountPage() {
     </Card>
     {status==='ready'&&<Card title="Add a holding" description="USD positions only; this records a position, not a trade.">
       <form onSubmit={add}><Form>
-        <label>Symbol<Field required maxLength={20} value={symbol} onChange={e=>setSymbol(e.target.value)}/></label>
-        <label>Name<Field required maxLength={200} value={name} onChange={e=>setName(e.target.value)}/></label>
-        <label>Asset class<Select value={assetClass} onChange={e=>setAssetClass(e.target.value as HoldingInput['assetClass'])}><option value="equity">Equity</option><option value="fixed_income">Fixed income</option><option value="cash">Cash</option><option value="alternative">Alternative</option><option value="crypto">Crypto</option></Select></label>
-        <label>Quantity<Field required type="number" min="0.00000001" step="any" value={quantity} onChange={e=>setQuantity(e.target.value)}/></label>
-        <label>Cost per unit (USD)<Field required type="number" min="0" step="any" value={cost} onChange={e=>setCost(e.target.value)}/></label>
+        <label htmlFor="account-symbol">Symbol<Field id="account-symbol" required maxLength={20} value={symbol} onChange={e=>setSymbol(e.target.value)}/></label>
+        <label htmlFor="account-name">Name<Field id="account-name" required maxLength={200} value={name} onChange={e=>setName(e.target.value)}/></label>
+        <label htmlFor="account-class">Asset class<Select id="account-class" value={assetClass} onChange={e=>setAssetClass(e.target.value as HoldingInput['assetClass'])}><option value="equity">Equity</option><option value="fixed_income">Fixed income</option><option value="cash">Cash</option><option value="alternative">Alternative</option><option value="crypto">Crypto</option></Select></label>
+        <label htmlFor="account-quantity">Quantity<Field id="account-quantity" required type="number" min="0.00000001" step="any" value={quantity} onChange={e=>setQuantity(e.target.value)}/></label>
+        <label htmlFor="account-cost">Cost per unit (USD)<Field id="account-cost" required type="number" min="0" step="any" value={cost} onChange={e=>setCost(e.target.value)}/></label>
         <Button type="submit" disabled={busy}>{busy?'Saving…':'Save holding'}</Button>
       </Form></form>
     </Card>}
