@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import styled, { css } from 'styled-components';
 import { useAppStore } from '@/app/hooks';
 import { selectCurrency } from '@/features/ui/uiSlice';
-import { selectClosingPrices, selectHoldings } from '@/features/portfolio/portfolioSlice';
+import { selectHoldings } from '@/features/portfolio/portfolioSlice';
 import { makeSelectSparkline } from '@/features/markets/marketsSlice';
 import { Badge, Card, TickerBadge } from '@/components/primitives';
 import { Sparkline } from '@/components/charts/Sparkline';
@@ -20,7 +20,6 @@ type SortDir = 'asc' | 'desc';
 
 export function HoldingsPage() {
   const holdings = useAppStore(selectHoldings);
-  const closing = useAppStore(selectClosingPrices);
   const currency = useAppStore(selectCurrency);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({
@@ -56,7 +55,7 @@ export function HoldingsPage() {
         <div>
           <Eyebrow>Holdings</Eyebrow>
           <Title>{holdings.length} positions</Title>
-          <Subtitle>Sample positions · {formatMoney(totalValue, { currency })} total market value · {closing ? `Tiingo closing prices as of ${closing.asOf}` : 'simulated prices'}</Subtitle>
+          <Subtitle>Sample portfolio · {formatMoney(totalValue, { currency })} total market value</Subtitle>
         </div>
       </PageHeader>
 

@@ -6,9 +6,6 @@ import { Button, Card } from '@/components/primitives';
 import { seedHoldings } from '@/services/seed';
 import { simulateHistory } from '@/services/priceModel';
 import { API_BASE_URL } from '@/services/apiConfig';
-import { adjustedHistory } from '@/services/closingPrices';
-import { useAppStore } from '@/app/hooks';
-import { selectClosingPrices } from '@/features/portfolio/portfolioSlice';
 import { ASSET_CLASS_LABEL, formatMoney, formatPercent } from '@/utils/format';
 import { RiskDecisionPanel } from '@/features/risk/RiskDecisionPanel';
 import { InvestmentReviewPanel } from '@/features/risk/InvestmentReviewPanel';
@@ -44,7 +41,6 @@ export function PortfolioLabPage() {
   const [saveMessage, setSaveMessage] = useState('');
   const [addSymbol, setAddSymbol] = useState('');
   const assets = symbols.map(symbol => catalog.find(h => h.symbol === symbol)!);
-  const closing = useAppStore(selectClosingPrices);
   const [capital, setCapital] = useState('100000');
   const [rebalance, setRebalance] = useState('63');
   const [period, setPeriod] = useState('252');
@@ -100,19 +96,15 @@ export function PortfolioLabPage() {
     if (!valid || busy) return;
     setBusy(true); setError(''); setResult(undefined);
     const lookback = 63;
-    const sessions = Number(period) + lookback + 1;
-    const provider = closing ? adjustedHistory(closing, symbols, sessions) : null;
-    const history = provider ? null : simulateHistory(assets, { days: sessions, end: Date.UTC(2025, 11, 31) });
-    const prices = provider?.prices ?? Object.fromEntries(assets.map((h, i) => [h.symbol, history!.prices.map(row => row[i])]));
-    const priceLabel = provider ? 'Tiingo adjusted closes to ' + provider.end : 'simulated prices to 2025-12-31';
-    const request = { prices,
+    const history = simulateHistory(assets, { days: Number(period) + lookback + 1, end: Date.UTC(2025, 11, 31) });
+    const request = { prices: Object.fromEntries(assets.map((h, i) => [h.symbol, history.prices.map(row => row[i])])),
       weights: Object.fromEntries(assets.map((h, i) => [h.symbol, Number(weights[i]) / 100])), baseCurrency: 'USD',
       lookback, rebalanceEvery: Number(rebalance), costBps: Number(cost) };
     try {
       const response = await fetch(API_BASE_URL + '/api/analytics/backtest', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(request), signal: AbortSignal.timeout(30000)});
       if (!response.ok) throw new Error('Backtest unavailable');
       const data = schema.parse(await response.json());
-      setResult({data, capital:Number(capital), label: Number(period) + ' trading days · rebalanced every ' + rebalance + ' days · ' + cost + ' bps costs · ' + priceLabel});
+      setResult({data, capital:Number(capital), label: Number(period) + ' trading days · rebalanced every ' + rebalance + ' days · ' + cost + ' bps costs · simulated prices to 2025-12-31'});
     } catch { setError('Backtest unavailable. No substitute results were generated.'); }
     finally { setBusy(false); }
   }
@@ -144,14 +136,14 @@ export function PortfolioLabPage() {
           <label htmlFor="lab-period">Backtest period<Select id="lab-period" value={period} disabled={busy} onChange={e=>{setPeriod(e.target.value);setResult(undefined);}}><option value="126">6 months (126 trading days)</option><option value="252">1 year (252 trading days)</option></Select></label>
           <label htmlFor="lab-rebalance">Rebalancing<Select id="lab-rebalance" value={rebalance} disabled={busy} onChange={e=>{setRebalance(e.target.value);setResult(undefined);}}><option value="21">Monthly (every 21 trading days)</option><option value="63">Quarterly (every 63 trading days)</option></Select></label>
           <label htmlFor="lab-cost">Transaction cost (basis points)<Field id="lab-cost" type="number" min="0" max="500" value={cost} disabled={busy} onChange={e=>{setCost(e.target.value);setResult(undefined);}} /></label>
-          <Muted>Compared with an equal-weight portfolio using the same prices and costs. {closing ? 'Uses Tiingo adjusted closing prices.' : 'Uses simulated prices.'}</Muted>
+          <Muted>Compared with an equal-weight portfolio using the same simulated prices and costs.</Muted>
           <Action disabled={!valid || busy} onClick={()=>void run()}>{busy?'Running backtest…':'Run backtest'}</Action>
           {error && <p role="alert">{error}</p>}
         </Form>
       </Card>
     </TwoColumns>
     <Card title="Backtest results" description={result?.label ?? 'Run a backtest to see calculated results. No sample result is prefilled.'}>
-      {fixed && reference && result ? <TableScroll><table><thead><tr><th>Strategy</th><th>Total return</th><th>Annual volatility</th><th>Max drawdown</th><th>Sharpe ratio</th></tr></thead><tbody>{[['Target weights',fixed.metrics],['Equal weight',reference.metrics]].map(([name,m])=>{const v=m as z.infer<typeof metrics>;return <tr key={String(name)}><td>{String(name)}</td><td>{formatPercent(v.totalReturn)}</td><td>{formatPercent(v.annualizedVolatility)}</td><td>{formatPercent(v.maxDrawdown)}</td><td>{v.sharpeRatio?.toFixed(2) ?? 'Unavailable'}</td></tr>;})}</tbody></table><Muted>Modeled ending value: {formatMoney(result.capital*(1+fixed.metrics.totalReturn),{currency:'USD'})}. Past results do not predict future performance.</Muted></TableScroll> : <Muted>Results not calculated.</Muted>}
+      {fixed && reference && result ? <TableScroll><table><thead><tr><th>Strategy</th><th>Total return</th><th>Annual volatility</th><th>Max drawdown</th><th>Sharpe ratio</th></tr></thead><tbody>{[['Target weights',fixed.metrics],['Equal weight',reference.metrics]].map(([name,m])=>{const v=m as z.infer<typeof metrics>;return <tr key={String(name)}><td>{String(name)}</td><td>{formatPercent(v.totalReturn)}</td><td>{formatPercent(v.annualizedVolatility)}</td><td>{formatPercent(v.maxDrawdown)}</td><td>{v.sharpeRatio?.toFixed(2) ?? 'Unavailable'}</td></tr>;})}</tbody></table><Muted>Modeled ending value: {formatMoney(result.capital*(1+fixed.metrics.totalReturn),{currency:'USD'})}. Synthetic results do not predict future performance.</Muted></TableScroll> : <Muted>Results not calculated.</Muted>}
     </Card>
     <details><summary>More analyses: risk, investment review and cash-flow performance (fixed synthetic examples)</summary><Workspace><Muted>These existing analyses use their own fixed synthetic portfolios, not the edited weights above.</Muted><RiskDecisionPanel/><InvestmentReviewPanel/><PerformancePanel/></Workspace></details>
   </Workspace>;
