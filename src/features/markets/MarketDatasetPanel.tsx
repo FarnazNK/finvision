@@ -294,12 +294,12 @@ export function LiveStockResearch() {
       <p>Prices, the chart and company fundamentals come from TradingView and load inside this page, which shares your connection with TradingView. FinVision remembers your choice in this browser; you can turn it off at any time.</p>
       <button type="button" onClick={()=>setConsent(true)}>Show live prices</button>
     </ConsentCard> : <>
-      <WidgetCard aria-label="Live quote"><iframe title="TradingView selected instrument quote and summary" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={detailDocuments[symbol][colorTheme].info} style={{height:200}}/></WidgetCard>
+      <WidgetCard aria-label="Live quote"><iframe key={`info-${symbol}-${colorTheme}`} title="TradingView selected instrument quote and summary" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={detailDocuments[symbol][colorTheme].info} style={{height:200}}/></WidgetCard>
       <LiveGrid>
-        <WidgetCard aria-label="Live price chart"><iframe title="TradingView stock chart" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={chartDocuments[symbol][colorTheme]} style={{height:500}}/></WidgetCard>
-        <WidgetCard aria-label="Live market snapshot"><CompactHeader><h2>Market snapshot</h2><Small>TradingView</Small></CompactHeader><iframe title="TradingView market snapshot" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={snapshotDocuments[colorTheme]} style={{height:520}}/></WidgetCard>
+        <WidgetCard aria-label="Live price chart"><iframe key={`chart-${symbol}-${colorTheme}`} title="TradingView stock chart" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={chartDocuments[symbol][colorTheme]} style={{height:500}}/></WidgetCard>
+        <WidgetCard aria-label="Live market snapshot"><CompactHeader><h2>Market snapshot</h2><Small>TradingView</Small></CompactHeader><iframe key={`snapshot-${colorTheme}`} title="TradingView market snapshot" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={snapshotDocuments[colorTheme]} style={{height:520}}/></WidgetCard>
       </LiveGrid>
-      <WidgetCard aria-label="Company fundamentals"><CompactHeader><h2>Company fundamentals</h2><Small>TradingView</Small></CompactHeader><iframe title="TradingView company fundamentals" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={detailDocuments[symbol][colorTheme].financials} style={{height:540}}/></WidgetCard>
+      <WidgetCard aria-label="Company fundamentals"><CompactHeader><h2>Company fundamentals</h2><Small>TradingView</Small></CompactHeader><iframe key={`financials-${symbol}-${colorTheme}`} title="TradingView company fundamentals" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={detailDocuments[symbol][colorTheme].financials} style={{height:540}}/></WidgetCard>
       <Small>Live data is provided by TradingView and is never mixed with FinVision&apos;s calculations. <TextButton type="button" onClick={()=>setConsent(false)}>Turn off live prices</TextButton></Small>
     </>}
     <PriceFileImport/>
