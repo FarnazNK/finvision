@@ -17,7 +17,7 @@ const revealItem: Variants = {
 const inView = { initial: 'hidden', whileInView: 'show', viewport: { once: true, amount: 0.15 } } as const;
 
 const MCP_DOCS_URL =
-  'https://github.com/FarnazNK/finvision#use-finvision-from-a-coding-agent-mcp';
+  'https://github.com/FarnazNK/finvision#financial-mcp-tools';
 
 const STACK = [
   {
@@ -76,25 +76,25 @@ export function LandingPage() {
               <Dot aria-hidden="true" /> AI research with cited sources
             </Pill>
             <Title>
-              See your whole portfolio <Gradient>in one clear view.</Gradient>
+              Investment research. <Gradient>Quantitative insight.</Gradient>
             </Title>
             <Subtitle>
-              Track holdings, allocation and performance, follow the markets, and ask
-              AI questions that are answered from your own data, with sources you can check.
+              Explore published FX and government bond data, evaluate portfolio risk and
+              allocation, and investigate financial questions with cited, deterministic analytics.
             </Subtitle>
             <Actions>
-              <ButtonLink to="/auth?mode=register" $size="lg">
-                Create a free account
+              <ButtonLink to="/app" $size="lg">
+                Open research dashboard
                 <Arrow aria-hidden="true">→</Arrow>
               </ButtonLink>
-              <ButtonLink to="/app" $size="lg" $variant="secondary">
-                Try the live demo
+              <ButtonLink to="/markets" $size="lg" $variant="secondary">
+                Explore markets
               </ButtonLink>
             </Actions>
             <TrustList>
-              <li><Check /> Free to start</li>
+              <li><Check /> Published market sources</li>
               <li><Check /> No brokerage login needed</li>
-              <li><Check /> Your data stays private</li>
+              <li><Check /> Masked AI figures by default</li>
             </TrustList>
           </HeroText>
 
@@ -124,8 +124,8 @@ export function LandingPage() {
         <Stats aria-label="At a glance">
           <Stat><StatValue>5</StatValue><StatLabel>portfolio analytics tools</StatLabel></Stat>
           <Stat><StatValue>Cited</StatValue><StatLabel>AI answers show their sources</StatLabel></Stat>
-          <Stat><StatValue>24/7</StatValue><StatLabel>access from any device</StatLabel></Stat>
-          <Stat><StatValue>$0</StatValue><StatLabel>to get started</StatLabel></Stat>
+          <Stat><StatValue>3</StatValue><StatLabel>published CAD FX pairs</StatLabel></Stat>
+          <Stat><StatValue>6</StatValue><StatLabel>government yield series</StatLabel></Stat>
         </Stats>
 
         <Section id="features" aria-labelledby="features-heading">
@@ -148,22 +148,22 @@ export function LandingPage() {
             <Feature
               icon={<path d="M3 17l5-5 4 4 8-9M15 7h5v5" />}
               title="Market monitoring"
-              text="Quotes, price history and symbol search, with a watchlist for what you're following."
+              text="Published FX and government yields, plus optional provider-hosted equity charts."
             />
             <Feature
               icon={<><path d="M4 5h16v11H8l-4 4z" /><path d="M8 9h8M8 12h5" /></>}
               title="AI that shows its work"
-              text="Ask about your portfolio or a company. Every answer lists the tools and sources it used."
+              text="Explore supported portfolio and published-market questions with calculation citations and deterministic fallback."
             />
             <Feature
               icon={<><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 9h8M8 13h8M8 17h5" /></>}
               title="Transactions"
-              text="A searchable history of buys, sells and dividends that feeds straight into your returns."
+              text="Inspect sample transaction activity and cash-flow-aware performance calculations."
             />
             <Feature
               icon={<><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></>}
               title="Private by design"
-              text="Secure sign-in, your data scoped to your account, and no selling of personal information."
+              text="Account-scoped access and default masking of customer figures before optional model calls."
             />
             <Feature
               wide
@@ -178,23 +178,23 @@ export function LandingPage() {
         <Section id="how-it-works" aria-labelledby="how-heading">
           <SectionHead variants={revealItem} {...inView}>
             <Eyebrow>How it works</Eyebrow>
-            <SectionTitle id="how-heading">From sign-up to insight in three steps</SectionTitle>
+            <SectionTitle id="how-heading">From market data to investment insight</SectionTitle>
           </SectionHead>
           <Steps variants={revealGroup} {...inView}>
             <Step variants={revealItem}>
               <StepNum>1</StepNum>
-              <StepTitle>Create your account</StepTitle>
-              <StepText>Sign up with your email. It takes under a minute and costs nothing.</StepText>
+              <StepTitle>Explore published data</StepTitle>
+              <StepText>Review dated exchange rates and benchmark yields with source attribution.</StepText>
             </Step>
             <Step variants={revealItem}>
               <StepNum>2</StepNum>
-              <StepTitle>Add your holdings</StepTitle>
-              <StepText>Enter your positions and transactions. FinVision does the math for you.</StepText>
+              <StepTitle>Evaluate portfolio risk</StepTitle>
+              <StepText>Explore allocation, concentration and quantitative risk using the clearly labeled sample portfolio.</StepText>
             </Step>
             <Step variants={revealItem}>
               <StepNum>3</StepNum>
-              <StepTitle>Ask and explore</StepTitle>
-              <StepText>Review your dashboard, follow markets, and ask AI for context with sources.</StepText>
+              <StepTitle>Investigate with AI</StepTitle>
+              <StepText>Ask supported research questions and inspect calculation citations and data limitations.</StepText>
             </Step>
           </Steps>
         </Section>
@@ -224,16 +224,6 @@ export function LandingPage() {
           </SourceLink>
         </Section>
 
-        <Cta aria-labelledby="cta-heading">
-          <div>
-            <CtaTitle id="cta-heading">Start tracking your portfolio today</CtaTitle>
-            <CtaText>Free to start. Explore the demo first if you'd like to look around.</CtaText>
-          </div>
-          <Actions>
-            <ButtonLink to="/auth?mode=register" $size="lg" $variant="light">Create a free account</ButtonLink>
-            <ButtonLink to="/app" $size="lg" $variant="outlineLight">Open demo</ButtonLink>
-          </Actions>
-        </Cta>
       </main>
 
       <Footer>
@@ -375,7 +365,7 @@ const TextLink = styled(Link)`
   font-weight: ${({ theme }) => theme.fontWeight.medium};
 `;
 
-type BtnVariant = 'primary' | 'secondary' | 'light' | 'outlineLight';
+type BtnVariant = 'primary' | 'secondary';
 
 const ButtonLink = styled(Link)<{ $size?: 'sm' | 'lg'; $variant?: BtnVariant }>`
   display: inline-flex;
@@ -403,19 +393,6 @@ const ButtonLink = styled(Link)<{ $size?: 'sm' | 'lg'; $variant?: BtnVariant }>`
           color: ${theme.color.text};
           border-color: ${theme.color.border};
           &:hover { border-color: ${theme.color.borderStrong}; }
-        `;
-      case 'light':
-        return css`
-          background: #fff;
-          color: #0b1220;
-          &:hover { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2); }
-        `;
-      case 'outlineLight':
-        return css`
-          background: transparent;
-          color: #fff;
-          border-color: rgba(255, 255, 255, 0.5);
-          &:hover { border-color: #fff; }
         `;
       default:
         return css`
@@ -888,42 +865,6 @@ const SourceLink = styled.a`
   display: inline-block;
   margin-top: ${({ theme }) => theme.space[6]};
   font-weight: ${({ theme }) => theme.fontWeight.semibold};
-`;
-
-const Cta = styled.section`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: ${({ theme }) => theme.space[6]};
-  margin-top: ${({ theme }) => theme.space[20]};
-  padding: ${({ theme }) => `${theme.space[12]} ${theme.space[10]}`};
-  border-radius: 24px;
-  color: #fff;
-  background:
-    radial-gradient(60% 55% at 15% 5%, rgba(109, 148, 255, 0.7), transparent 70%),
-    radial-gradient(55% 55% at 95% 30%, rgba(167, 139, 250, 0.55), transparent 70%),
-    radial-gradient(50% 45% at 30% 100%, rgba(34, 211, 238, 0.4), transparent 70%),
-    #0a0f26;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 40px 80px -30px rgba(109, 148, 255, 0.5);
-
-  ${Actions} { margin-top: 0; }
-
-  @media (max-width: 520px) {
-    padding: ${({ theme }) => `${theme.space[8]} ${theme.space[5]}`};
-  }
-`;
-
-const CtaTitle = styled.h2`
-  font-size: clamp(1.5rem, 3vw, 2.2rem);
-  font-weight: ${({ theme }) => theme.fontWeight.bold};
-  letter-spacing: -0.03em;
-`;
-
-const CtaText = styled.p`
-  margin-top: ${({ theme }) => theme.space[2]};
-  opacity: 0.85;
 `;
 
 const Footer = styled.footer`
