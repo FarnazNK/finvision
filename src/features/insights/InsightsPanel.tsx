@@ -161,6 +161,14 @@ export function InsightsPanel() {
       )}
 
       {result && !error && <CitedAnswer result={result} />}
+
+      {!result && !error && !loading && (
+        <HowItWorks aria-label="How answers are produced">
+          <li><strong>Calculated, not generated.</strong> Every figure comes from a deterministic analytics tool.</li>
+          <li><strong>Checked and cited.</strong> Numbers in the answer are verified against those tools and linked to their source.</li>
+          <li><strong>Private by default.</strong> Amounts, weights and returns are masked before anything reaches the model.</li>
+        </HowItWorks>
+      )}
     </Card>
   );
 }
@@ -171,6 +179,19 @@ const Upgrade = styled.div`
   align-items: flex-start;
   gap: 8px;
   margin-top: 8px;
+`;
+
+const HowItWorks = styled.ol`
+  display: grid;
+  gap: 10px;
+  margin: 20px 0 0;
+  padding: 16px 16px 16px 34px;
+  border: 1px dashed ${({ theme }) => theme.color.border};
+  border-radius: 8px;
+  color: ${({ theme }) => theme.color.textMuted};
+  font-size: 0.875rem;
+  line-height: 1.5;
+  strong { color: ${({ theme }) => theme.color.text}; }
 `;
 
 const Notice = styled.p`

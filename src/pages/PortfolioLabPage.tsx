@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { hypotheticalPortfolioSchema, savedHypotheticalPortfoliosSchema, type HypotheticalPortfolio } from '@/app/persistedSchema';
 import { Link } from 'react-router-dom';
 import { z } from 'zod';
-import { Card } from '@/components/primitives';
+import { Button, Card } from '@/components/primitives';
 import { seedHoldings } from '@/services/seed';
 import { simulateHistory } from '@/services/priceModel';
 import { API_BASE_URL } from '@/services/apiConfig';
@@ -111,7 +111,7 @@ export function PortfolioLabPage() {
   const fixed = result?.data.walkForward.strategies.fixed;
   const reference = result?.data.walkForward.strategies.equal_weight;
   return <Workspace>
-    <WorkspaceHeader><div><Eyebrow>Portfolio Lab</Eyebrow><h1>Portfolio construction</h1><p>Hypothetical allocation · USD · not connected to an account</p></div><Controls><Action variant="secondary" disabled={busy} onClick={reset}>Reset sample</Action><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>save(true)}>Duplicate</Action><Action disabled={busy || !valid || !name.trim()} onClick={()=>save()}>Save changes</Action><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>downloadModel({mode:'synthetic',currency:'USD',portfolio:model(selected || 'export',name),backtest:result ?? null})}>Export</Action><Link to="/holdings">View demo holdings</Link></Controls></WorkspaceHeader>
+    <WorkspaceHeader><div><Eyebrow>Investment research</Eyebrow><h1>Portfolio Lab</h1><p>Build a hypothetical allocation, backtest it and save it in this browser · USD · not connected to an account</p></div><Controls><Action variant="secondary" disabled={busy} onClick={reset}>Reset sample</Action><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>save(true)}>Duplicate</Action><Button disabled={busy || !valid || !name.trim()} onClick={()=>save()}>Save changes</Button><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>downloadModel({mode:'synthetic',currency:'USD',portfolio:model(selected || 'export',name),backtest:result ?? null})}>Export</Action><Link to="/holdings">View demo holdings</Link></Controls></WorkspaceHeader>
     <Warning>All changes are hypothetical. Saved models stay in this browser, not in an account. No trades or account changes.</Warning>
     <Card title="Sample portfolio" description="Choose a saved hypothetical model, or edit the current model.">
       <Form>
@@ -145,6 +145,6 @@ export function PortfolioLabPage() {
     <Card title="Backtest results" description={result?.label ?? 'Run a backtest to see calculated results. No sample result is prefilled.'}>
       {fixed && reference && result ? <TableScroll><table><thead><tr><th>Strategy</th><th>Total return</th><th>Annual volatility</th><th>Max drawdown</th><th>Sharpe ratio</th></tr></thead><tbody>{[['Target weights',fixed.metrics],['Equal weight',reference.metrics]].map(([name,m])=>{const v=m as z.infer<typeof metrics>;return <tr key={String(name)}><td>{String(name)}</td><td>{formatPercent(v.totalReturn)}</td><td>{formatPercent(v.annualizedVolatility)}</td><td>{formatPercent(v.maxDrawdown)}</td><td>{v.sharpeRatio?.toFixed(2) ?? 'Unavailable'}</td></tr>;})}</tbody></table><Muted>Modeled ending value: {formatMoney(result.capital*(1+fixed.metrics.totalReturn),{currency:'USD'})}. Synthetic results do not predict future performance.</Muted></TableScroll> : <Muted>Results not calculated.</Muted>}
     </Card>
-    <details><summary>Risk, investment review and cash-flow performance (separate fixed synthetic examples)</summary><Workspace><Muted>These existing analyses use their own fixed synthetic portfolios, not the edited weights above.</Muted><RiskDecisionPanel/><InvestmentReviewPanel/><PerformancePanel/></Workspace></details>
+    <details><summary>More analyses: risk, investment review and cash-flow performance (fixed synthetic examples)</summary><Workspace><Muted>These existing analyses use their own fixed synthetic portfolios, not the edited weights above.</Muted><RiskDecisionPanel/><InvestmentReviewPanel/><PerformancePanel/></Workspace></details>
   </Workspace>;
 }

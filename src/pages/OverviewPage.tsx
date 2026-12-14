@@ -193,11 +193,25 @@ export function OverviewPage() {
           </HoldingList>
         </Card>
       </Grid>
-      <Card title="Research your portfolio" description="The analyst identifies whether answers use demo or saved account holdings." actions={<QuickLink to="/research">Open AI Research</QuickLink>} />
-      <Card title="Risk and performance analysis" description="Use the hypothetical Portfolio Lab for backtesting, risk and investment review." actions={<QuickLink to="/portfolio-lab">Open Portfolio Lab</QuickLink>} />
+      <SectionLabel>Keep exploring</SectionLabel>
+      <ExploreGrid aria-label="Keep exploring">
+        {EXPLORE.map(item => (
+          <ExploreTile key={item.to} to={item.to}>
+            <strong>{item.title}</strong>
+            <span>{item.body}</span>
+            <ExploreCta aria-hidden="true">{item.cta} →</ExploreCta>
+          </ExploreTile>
+        ))}
+      </ExploreGrid>
     </Page>
   );
 }
+
+const EXPLORE = [
+  { to: '/markets', title: 'Live stock and ETF prices', body: 'TradingView quotes, charts and fundamentals, plus published exchange rates and yields.', cta: 'Market Explorer' },
+  { to: '/research', title: 'Ask about this portfolio', body: 'Plain-language answers whose figures come from deterministic tools and are cited.', cta: 'AI Research Analyst' },
+  { to: '/portfolio-lab', title: 'Test a different allocation', body: 'Change target weights, run an out-of-sample backtest and compare with equal weight.', cta: 'Portfolio Lab' },
+];
 
 function rangeLabel(r: Range): string {
   return { '1W': 'week', '1M': 'month', '3M': '3 months', '6M': '6 months', '1Y': 'year' }[r];
@@ -385,4 +399,32 @@ const ActivityRow = styled.li`
 
 const RowAmount = styled.strong<{ $positive: boolean }>`
   color: ${({ $positive, theme }) => ($positive ? theme.color.success : theme.color.text)};
+`;
+
+const ExploreGrid = styled.nav`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: ${({ theme }) => theme.space[4]};
+  ${media.md`grid-template-columns: repeat(3, minmax(0, 1fr));`}
+`;
+
+const ExploreTile = styled(Link)`
+  display: grid;
+  gap: ${({ theme }) => theme.space[2]};
+  align-content: start;
+  padding: ${({ theme }) => theme.space[5]};
+  border: 1px solid ${({ theme }) => theme.color.border};
+  border-radius: ${({ theme }) => theme.radius.lg};
+  background: ${({ theme }) => theme.color.surface};
+  color: ${({ theme }) => theme.color.text};
+  text-decoration: none;
+  transition: border-color ${({ theme }) => theme.motion.fast}, transform ${({ theme }) => theme.motion.fast};
+  strong { font-size: ${({ theme }) => theme.fontSize.md}; }
+  span { color: ${({ theme }) => theme.color.textMuted}; font-size: ${({ theme }) => theme.fontSize.sm}; line-height: 1.5; }
+  &:hover { border-color: ${({ theme }) => theme.color.primary}; transform: translateY(-1px); }
+  @media (prefers-reduced-motion: reduce) { &:hover { transform: none; } }
+`;
+
+const ExploreCta = styled.span`
+  && { color: ${({ theme }) => theme.color.primary}; font-weight: ${({ theme }) => theme.fontWeight.medium}; }
 `;

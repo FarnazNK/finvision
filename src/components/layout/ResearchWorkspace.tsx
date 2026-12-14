@@ -8,9 +8,12 @@ export const Workspace = styled.div`
   h3 { font-size: 14px; }
   p { overflow-wrap: anywhere; }
 `;
+/** Same scale as the dashboard page headers (Overview, Holdings, Market Explorer). */
 export const WorkspaceHeader = styled.header`
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-  p { color: ${({ theme }) => theme.color.textMuted}; font-size: 12px; margin-top: 5px; }
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px;
+  && h1 { font-size: ${({ theme }) => theme.fontSize['2xl']}; letter-spacing: -0.02em; margin-top: 4px; }
+  @media (min-width: 768px) { && h1 { font-size: ${({ theme }) => theme.fontSize['3xl']}; } }
+  p { color: ${({ theme }) => theme.color.textMuted}; font-size: ${({ theme }) => theme.fontSize.sm}; margin-top: 4px; }
 `;
 export const Eyebrow = styled.div`
   color: ${({ theme }) => theme.color.textMuted}; font-size: 11px; font-weight: 600; text-transform: uppercase; margin-bottom: 7px;
