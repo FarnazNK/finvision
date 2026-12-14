@@ -11,7 +11,7 @@ FinVision is an open-source, full-stack investment analytics and financial AI pl
 
 **[Live demo](https://farnaznk.github.io/finvision/) · [Open dashboard](https://farnaznk.github.io/finvision/app) · [Explore API](https://finvision-api.vercel.app/docs)**
 
-![FinVision portfolio dashboard](docs/screenshots/dashboard.png)
+![FinVision portfolio dashboard — current sample workspace](docs/screenshots/dashboard.jpg)
 
 ## Engineering at a glance
 
@@ -161,9 +161,26 @@ The account workspace uses authenticated saved holdings and supports adding USD 
 
 The React dashboard includes a Market Explorer with official datasets, historical charts, optional external stock charts, local price CSV and data health, alongside portfolio performance charts, allocation, sortable holdings, transaction activity, market movers, watchlists and a cited AI insights panel. It supports responsive layouts, light/dark themes, keyboard navigation and reduced-motion preferences.
 
-| Holdings | AI insights |
+### Current application screenshots
+
+Captured from the December 14, 2026 production-equivalent frontend build in Chromium ([capture run](https://github.com/FarnazNK/finvision/actions/runs/49419821616)). The captures use the sample portfolio; external requests were blocked, so provider availability and live account access are not demonstrated.
+
+| Landing page | Holdings |
 | --- | --- |
-| ![Holdings and returns](docs/screenshots/holdings.png) | ![Cited financial insights](docs/screenshots/ai-insights.png) |
+| ![Landing page](docs/screenshots/landing.jpg) | ![Holdings](docs/screenshots/holdings.jpg) |
+| **Market Explorer** | **Portfolio Lab** |
+| ![Market Explorer](docs/screenshots/markets.jpg) | ![Portfolio Lab](docs/screenshots/portfolio-lab.jpg) |
+| **AI Research** | **System Health** |
+| ![AI Research](docs/screenshots/research.jpg) | ![System Health](docs/screenshots/system-health.jpg) |
+| **Transactions** | **Watchlist** |
+| ![Transactions](docs/screenshots/transactions.jpg) | ![Watchlist](docs/screenshots/watchlist.jpg) |
+
+<details>
+<summary>Mobile dashboard (390 px viewport)</summary>
+
+<img src="docs/screenshots/mobile.jpg" width="390" alt="Current responsive mobile dashboard">
+
+</details>
 
 The frontend uses Zustand/Immer state slices, Zod-validated API responses and persisted user state, charting with Recharts, a three.js portfolio visualization, and Vite code splitting. The backend uses FastAPI/Pydantic, SQLAlchemy persistence and authenticated read-only GraphQL.
 
