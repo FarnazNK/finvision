@@ -57,6 +57,13 @@ and an append-only ingestion history are not implemented. The archive is not
 connected to the portfolio risk engine yet. Verify against synthetic fixtures,
 then perform live checks after approved configuration and deployment.
 
+## Stock prices and licensing
+
+Tiingo's free (Starter) plan forbids saving its data in persistent storage and
+public redistribution, so FinVision does not use it. The ingestion job deletes any
+`EOD_` snapshots an earlier version stored. A stock-price source is added only if
+its free licence allows both storage and public display.
+
 ## Read-through archive and native historical equities
 
 The API now lazily initializes only the existing public snapshot table and records

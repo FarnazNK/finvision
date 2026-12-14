@@ -5,7 +5,7 @@ import os
 from datetime import datetime, timezone
 from threading import Lock
 
-from sqlalchemy import JSON, Column, MetaData, String, Table, create_engine, select
+from sqlalchemy import JSON, Column, MetaData, String, Table, create_engine, delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -50,6 +50,13 @@ class MarketArchive:
         )
         with self.engine.begin() as connection:
             connection.execute(statement)
+
+    def delete_prefix(self, prefix: str) -> int:
+        """Permanently delete every snapshot whose series id starts with prefix."""
+        if not prefix:
+            raise ValueError("A non-empty prefix is required")
+        with self.engine.begin() as connection:
+            return connection.execute(delete(snapshots).where(snapshots.c.series.startswith(prefix, autoescape=True))).rowcount
 
     def get(self, series: str) -> dict | None:
         with self.engine.connect() as connection:
