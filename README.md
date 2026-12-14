@@ -157,6 +157,8 @@ The [research service](ai-service/app/rag.py) implements overlapping document ch
 
 ## Application experience
 
+The account workspace uses authenticated saved holdings and supports adding USD positions and signing out; the sample dashboard remains separate. No current marks are invented for saved positions. AI Research displays measured server processing time and outcome on completed portfolio/market responses; this is not a full span trace. System Health reads actual provider configuration and archived ingestion status, not provider uptime.
+
 The React dashboard includes a Market Explorer with official datasets, historical charts, optional external stock charts, local price CSV and data health, alongside portfolio performance charts, allocation, sortable holdings, transaction activity, market movers, watchlists and a cited AI insights panel. It supports responsive layouts, light/dark themes, keyboard navigation and reduced-motion preferences.
 
 | Holdings | AI insights |

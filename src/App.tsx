@@ -8,6 +8,7 @@ import { TransactionsPage } from '@/pages/TransactionsPage';
 import { WatchlistPage } from '@/pages/WatchlistPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { AuthPage } from '@/pages/AuthPage';
+import { AccountPage } from '@/pages/AccountPage';
 import { LandingPage } from '@/pages/LandingPage';
 import { PortfolioLabPage } from '@/pages/PortfolioLabPage';
 import { ResearchPage } from '@/pages/ResearchPage';
@@ -20,7 +21,7 @@ export function App() {
   const isPublicRoute = pathname === '/' || pathname === '/welcome' || pathname === '/auth';
 
   useEffect(() => {
-    const titles: Record<string, string> = {'/':'Investment analytics','/welcome':'Investment analytics','/app':'Overview','/holdings':'Holdings','/markets':'Market Explorer','/portfolio-lab':'Portfolio Lab','/research':'AI Research Analyst','/system-health':'System Health','/transactions':'Transactions','/watchlist':'Watchlist','/auth':'Account'};
+    const titles: Record<string, string> = {'/':'Investment analytics','/welcome':'Investment analytics','/app':'Overview','/holdings':'Holdings','/markets':'Market Explorer','/portfolio-lab':'Portfolio Lab','/research':'AI Research Analyst','/system-health':'System Health','/transactions':'Transactions','/watchlist':'Watchlist','/auth':'Sign in','/account':'Account'};
     document.title = (titles[pathname] ?? 'Page not found') + ' | FinVision';
   }, [pathname]);
   const routes = (
@@ -36,6 +37,7 @@ export function App() {
         <Route path="/transactions" element={<TransactionsPage />} />
         <Route path="/watchlist" element={<WatchlistPage />} />
         <Route path="/auth" element={<AuthPage />} />
+        <Route path="/account" element={<AccountPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
   );
