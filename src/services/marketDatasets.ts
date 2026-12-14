@@ -27,7 +27,7 @@ export const datasetSchema = z.object({
       (d.frequency === 'annual' && (d.source !== 'SEC EDGAR' || d.unit !== 'USD' ||
         d.observations.some(r => r.value <= 0 || !r.filed || !r.accession || r.filed < r.date))) ||
       (d.frequency === 'daily' && d.source === 'SEC EDGAR') ||
-      ((d.ageDays > (d.frequency === 'daily' ? 4 : 550)) !== (d.freshness === 'older_than_expected'))) {
+      ((d.ageDays > (d.frequency === 'annual' ? 550 : d.source === 'Statistics Canada' ? 6 : 4)) !== (d.freshness === 'older_than_expected'))) {
     ctx.addIssue({ code: 'custom', message: 'Inconsistent dataset' });
   }
 });

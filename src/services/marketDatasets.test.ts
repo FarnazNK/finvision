@@ -21,6 +21,11 @@ it('validates provenance and permits negative government yields', () => {
     lastAttempt: null, lastStatus: null, observations: [{ date: '2025-01-03', value: -0.1 }],
   };
   expect(datasetSchema.safeParse(dataset).success).toBe(true);
+  expect(datasetSchema.safeParse({ ...dataset, ageDays: 5 }).success).toBe(true);
+  expect(datasetSchema.safeParse({ ...dataset, ageDays: 7 }).success).toBe(false);
+  expect(datasetSchema.safeParse({ ...dataset, ageDays: 7, freshness: 'older_than_expected' }).success).toBe(true);
+  expect(datasetSchema.safeParse({ ...dataset, ageDays: 5, source: 'U.S. Treasury', series: 'UST10Y',
+    sourceUrl: 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve' }).success).toBe(false);
   expect(datasetSchema.safeParse({ ...dataset, asOf: '2025-01-01' }).success).toBe(false);
   expect(datasetSchema.safeParse({ ...dataset, series: 'UST10Y', source: 'U.S. Treasury',
     sourceUrl: 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve' }).success).toBe(true);

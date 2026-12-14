@@ -14,14 +14,25 @@ interface Props {
 export function AppShell({ children }: Props) {
   const { pathname } = useLocation();
   const drawer = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => { if (drawer.current?.open) drawer.current.close(); }, [pathname]);
+  // A link closes the drawer immediately. React Router may commit the new
+  // location later; do not close a drawer already reopened on that URL.
+  const openedAt = useRef<string>();
+  useLayoutEffect(() => {
+    if (drawer.current?.open && openedAt.current !== window.location.pathname) drawer.current.close();
+  }, [pathname]);
+  const openMenu = () => {
+    const dialog = drawer.current;
+    if (!dialog || dialog.open) return;
+    openedAt.current = window.location.pathname;
+    dialog.showModal();
+  };
   return (
     <ThemeProvider theme={workspaceTheme}>
     <Root>
       <SkipLink href="#main-content">Skip to main content</SkipLink>
       <Sidebar />
       <Stack>
-        <Topbar onOpenMenu={() => drawer.current?.showModal()} />
+        <Topbar onOpenMenu={openMenu} />
         <Main id="main-content" tabIndex={-1}>
           {children}
         </Main>

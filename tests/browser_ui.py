@@ -2,6 +2,7 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 import os
+import re
 
 base = os.environ.get("UI_BASE_URL", "http://127.0.0.1:4173")
 out = Path("ui-artifacts")
@@ -74,10 +75,11 @@ with sync_playwright() as playwright:
             menu.click()
             drawer.get_by_role("link", name="Holdings", exact=True).click()
             expect(page).to_have_url(base + "/holdings")
-            expect(page.locator("main h1")).to_be_visible()
+            expect(page.get_by_role("heading", name=re.compile(r"^\d+ positions$"))).to_be_visible()
             expect(drawer).not_to_be_visible()
             menu.click()
             expect(drawer).to_be_visible()
+            expect(drawer.get_by_role("link", name="Holdings", exact=True)).to_have_attribute("aria-current", "page")
             drawer.get_by_role("link", name="Overview", exact=True).click()
             expect(page.get_by_role("heading", name="Portfolio overview")).to_be_visible()
             expect(drawer).not_to_be_visible()
@@ -113,7 +115,11 @@ with sync_playwright() as playwright:
                         "asOf": "2025-12-30", "count": 12, "missing": 1}]
         }))
         page.route("**/health", lambda route: route.fulfill(json={"status": "ok"}))
+        # Exercise mount-time loading without the newer AbortSignal.timeout API.
+        page.add_init_script("Object.defineProperty(AbortSignal, 'timeout', {value: undefined, configurable: true})")
         page.goto(base + "/system-health")
+        expect(page.get_by_text("Synthetic USD/CAD health fixture")).to_be_visible()
+        expect(page.get_by_role("button", name="Refresh", exact=True)).to_be_enabled()
         page.get_by_role("button", name="Refresh", exact=True).click()
         expect(page.get_by_text("Synthetic USD/CAD health fixture")).to_be_visible()
         expect(page.get_by_text("Responded", exact=True)).to_be_visible()
@@ -121,6 +127,12 @@ with sync_playwright() as playwright:
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Health overflow: {width}"
         page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=str(out / f"system-health-{width}.png"), full_page=True, animations="disabled")
+        page.route("**/api/markets/data-health", lambda route: route.fulfill(status=503))
+        page.route("**/health", lambda route: route.fulfill(status=503))
+        page.get_by_role("button", name="Refresh", exact=True).click()
+        expect(page.get_by_text("Public data health unavailable.", exact=False)).to_be_visible()
+        expect(page.get_by_role("button", name="Refresh", exact=True)).to_be_enabled()
+        expect(page.get_by_role("row", name=re.compile(r"API health probe.*Unavailable"))).to_be_visible()
         page.goto(base + "/markets")
         expect(page.get_by_role("heading", name="Market Explorer", exact=True)).to_be_visible()
         page.get_by_role("button", name="Stock and ETF research", exact=True).click()

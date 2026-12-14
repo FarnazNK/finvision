@@ -10,8 +10,10 @@ No UI, model, account, billing or deployment configuration changes are required.
 | POST /api/analytics/cad-portfolio-risk | Historical CAD-denominated risk for submitted local-currency prices and same-date published FX |
 
 GET ranges: 30, 90 or 365 calendar days. At least 20 common observations are
-required. All three series must be fresh under the catalog's four-calendar-day
-threshold; archived fallback is rejected. Intersection counts are reported.
+required, except the 30-day Canadian yield report requires 15 to accommodate
+publication lag. FX uses a four-calendar-day freshness threshold; Statistics
+Canada yields use six calendar days. All series must be fresh; archived fallback
+is rejected. Intersection counts are reported.
 Provenance includes source, retrieval date, observation date, archive/provider
 origin and a SHA-256 fingerprint of the exact aligned observation mapping
 (serialized as sorted compact JSON). No prices are simulated or imputed.
