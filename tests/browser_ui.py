@@ -74,7 +74,8 @@ with sync_playwright() as playwright:
             menu.click()
             drawer.get_by_role("link", name="Holdings", exact=True).click()
             expect(page).to_have_url(base + "/holdings")
-            expect(page.locator("main h1")).to_be_visible()
+            # Wait for the Holdings render itself; the URL changes before the route transition commits.
+            expect(page.locator("main h1")).to_contain_text("positions")
             expect(drawer).not_to_be_visible()
             menu.click()
             expect(drawer).to_be_visible()
