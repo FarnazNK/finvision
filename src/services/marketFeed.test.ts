@@ -61,9 +61,15 @@ describe('saved state', () => {
   });
 
   test('valid saved data is restored', () => {
-    const ui = { themeMode: 'light', sidebarCollapsed: true, liveFeed: false, currency: 'EUR' };
+    const ui = { themeMode: 'light', sidebarCollapsed: true, liveFeed: false, currency: 'EUR', tradingViewConsent: true };
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ui }));
     expect(loadPersistedData(localStorage)).toEqual({ ui });
+  });
+
+  test('saved state from before the TradingView opt-in defaults to not consented', () => {
+    const ui = { themeMode: 'light', sidebarCollapsed: true, liveFeed: false, currency: 'EUR' };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ui }));
+    expect(loadPersistedData(localStorage)?.ui?.tradingViewConsent).toBe(false);
   });
 
   test('tampered or malformed slices fall back to defaults', () => {

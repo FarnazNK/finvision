@@ -9,6 +9,7 @@ import { formatRelativeTime } from '@/utils/format';
 import { media } from '@/utils/responsive';
 import { quoteLink, quoteDocument } from '@/services/watchlistQuotes';
 import { TRADINGVIEW_SANDBOX } from '@/services/tradingViewWidget';
+import { selectTradingViewConsent } from '@/features/ui/uiSlice';
 
 export function WatchlistPage() {
   const watchlistItemAdded = useAppStore((s) => s.watchlistItemAdded);
@@ -17,7 +18,8 @@ export function WatchlistPage() {
   const [symbol, setSymbol] = useState('');
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [showQuotes, setShowQuotes] = useState(false);
+  const showQuotes = useAppStore(selectTradingViewConsent);
+  const setShowQuotes = useAppStore((s) => s.tradingViewConsentSet);
   const theme = useTheme();
   const colorTheme = theme.name === 'dark' ? 'dark' : 'light';
 
@@ -78,7 +80,7 @@ export function WatchlistPage() {
         </AddRow>
       </Card>
 
-      <Card title="Your watchlist" description="Provider-hosted quotes may be delayed. Loading them shares your connection with TradingView; no FinVision API key is required." actions={<Button size="sm" variant="ghost" onClick={() => setShowQuotes(v=>!v)}>{showQuotes ? 'Hide market quotes' : 'Load market quotes'}</Button>} padded={false}>
+      <Card title="Your watchlist" description="Provider-hosted quotes may be delayed. Loading them shares your connection with TradingView; your choice is remembered in this browser and also applies to Market Explorer." actions={<Button size="sm" variant="ghost" onClick={() => setShowQuotes(!showQuotes)}>{showQuotes ? 'Hide market quotes' : 'Load market quotes'}</Button>} padded={false}>
         {items.length === 0 ? (
           <Empty role="status">
             <EmptyTitle>Nothing here yet</EmptyTitle>

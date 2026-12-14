@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import styled, { useTheme } from 'styled-components';
-import { Link } from 'react-router-dom';
 import { useAppStore } from '@/app/hooks';
 import { selectWatchlist } from '@/features/watchlist/watchlistSlice';
+import { selectTradingViewConsent } from '@/features/ui/uiSlice';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Card } from '@/components/primitives';
 import { seedHoldings } from '@/services/seed';
 import { simulateHistory } from '@/services/priceModel';
 import { formatMoney, formatPercent } from '@/utils/format';
 import { fxWindow, alignFx } from '@/services/fxResearch';
-import { fetchDataset, fetchDataHealth, parseClosingPrices, type Dataset, type DataHealth } from '@/services/marketDatasets';
+import { fetchDataset, parseClosingPrices, type Dataset } from '@/services/marketDatasets';
 import { TRADINGVIEW_SANDBOX, tradingViewWidgetUrl } from '@/services/tradingViewWidget';
 
 const options = [
@@ -47,8 +47,8 @@ function HistoryChart({ rows, unit }: { rows: { date: string; value: number }[];
   </div>;
 }
 
-export function MarketDatasetPanel() {
-  const [series, setSeries] = useState('FXUSDCAD');
+export function MarketDatasetPanel({ initialSeries = 'FXUSDCAD' }: { initialSeries?: string } = {}) {
+  const [series, setSeries] = useState(initialSeries);
   const [days, setDays] = useState(90);
   const [request, setRequest] = useState(0);
   const key = series + ':' + days + ':' + request;
@@ -88,34 +88,6 @@ export function MarketDatasetPanel() {
         </tbody></table></details>
         <p>Source: <a href={data.sourceUrl} target="_blank" rel="noreferrer">{data.source}</a> · Explicit missing rows in fetch: {data.missing}. No missing dates are filled.</p>
         {data.frequency === 'annual' && <p>Annual 10-K total assets; latest available filing for each period, not a point-in-time backtest dataset.</p>}
-      </>}
-    </Panel>
-  </Card>;
-}
-
-export function MarketDataHealth() {
-  const [data, setData] = useState<DataHealth>();
-  const [failed, setFailed] = useState(false);
-  const [request, setRequest] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetchDataHealth(controller.signal).then(
-      value => { if (!controller.signal.aborted) { setData(value); setFailed(false); } },
-      () => { if (!controller.signal.aborted) { setData(undefined); setFailed(true); } },
-    );
-    return () => controller.abort();
-  }, [request]);
-  return <Card title="Public data health" description="Recorded ingestion results, not simulated service metrics.">
-    <Panel>
-      <button type="button" onClick={() => setRequest(v => v + 1)}>Refresh health</button>
-      {failed && <p role="alert">Health data unavailable.</p>}
-      {!data && !failed && <p role="status">Loading health…</p>}
-      {data && <>
-        <p>Archive configuration: {data.archiveConfigured ? 'Configured' : 'Not configured'}.</p>
-        <p>Not recorded does not mean healthy. Last attempt is a scheduled archive result, not a live probe.</p>
-        <details open><summary>Dataset status</summary><table><thead><tr><th>Dataset</th><th>Last status</th><th>Observation</th><th>Rows</th></tr></thead><tbody>
-          {data.series.map(row => <tr key={row.series}><td>{row.label}</td><td>{row.status.replace(/_/g, ' ')}<br />{row.lastAttempt || '—'}</td><td>{row.asOf || '—'}</td><td>{row.count}</td></tr>)}
-        </tbody></table></details>
       </>}
     </Panel>
   </Card>;
@@ -163,7 +135,7 @@ type DetailTheme = 'light' | 'dark';
 type DetailKind = 'symbol-info' | 'financials' | 'market-overview';
 function detailDocument(kind: DetailKind, symbol: StockSymbol, colorTheme: DetailTheme) {
   const settings = kind === 'market-overview' ? {
-    colorTheme, locale:'en', width:'100%', height:400, showChart:false,
+    colorTheme, locale:'en', width:'100%', height:500, showChart:false,
     showSymbolLogo:true, tabs:[{title:'US stocks and ETFs', symbols:stocks.map(s=>({s}))}],
   } : {
     symbol, colorTheme, locale:'en', width:'100%', isTransparent:false,
@@ -201,21 +173,7 @@ type FxId = typeof fxPairs[number]['id'];
 type FxLoad = {request:number; data?:Dataset; failed?:boolean};
 const fxNumber = (value:number) => value.toFixed(4);
 
-export function StockExplorer() {
-  const [mode, setMode] = useState<'fx'|'stocks'>('fx');
-  return <ResearchStack>
-    <ResearchHeader>
-      <div><h2>Market data source</h2><Small>Published exchange rates or separate illustrative stock research.</Small></div>
-      <RangeGroup aria-label="Market data source">
-        <button type="button" aria-pressed={mode==='fx'} onClick={()=>setMode('fx')}>Published FX</button>
-        <button type="button" aria-pressed={mode==='stocks'} onClick={()=>setMode('stocks')}>Stock and ETF research</button>
-      </RangeGroup>
-    </ResearchHeader>
-    {mode==='fx' ? <PublishedFxExplorer/> : <StockResearch/>}
-  </ResearchStack>;
-}
-
-function PublishedFxExplorer() {
+export function PublishedFxExplorer() {
   const theme = useTheme();
   const [symbol,setSymbol] = useState<FxId>('FXUSDCAD');
   const [days,setDays] = useState(90);
@@ -304,34 +262,51 @@ function PublishedFxExplorer() {
   </ResearchStack>;
 }
 
-function StockResearch() {
+const stockNames: Record<StockSymbol, string> = {
+  'NASDAQ:AAPL':'Apple Inc.', 'NASDAQ:MSFT':'Microsoft Corporation', 'NASDAQ:NVDA':'NVIDIA Corporation',
+  'AMEX:SPY':'SPDR S&P 500 ETF Trust', 'AMEX:VTI':'Vanguard Total Stock Market ETF',
+  'NASDAQ:BND':'Vanguard Total Bond Market ETF', 'NASDAQ:VXUS':'Vanguard Total International Stock ETF',
+  'AMEX:GLD':'SPDR Gold Shares', 'NASDAQ:TSLA':'Tesla, Inc.', 'NASDAQ:GOOGL':'Alphabet Inc.',
+  'NYSE:BRK.B':'Berkshire Hathaway Inc.',
+};
+
+export function LiveStockResearch() {
   const [symbol, setSymbol] = useState<StockSymbol>(stocks[0]);
   const theme = useTheme();
+  const colorTheme = theme.name === 'dark' ? 'dark' : 'light';
+  const consent = useAppStore(selectTradingViewConsent);
+  const setConsent = useAppStore(s => s.tradingViewConsentSet);
   const watchlist = useAppStore(selectWatchlist);
   const add = useAppStore(s => s.watchlistItemAdded);
   const ticker = symbol.split(':')[1];
   const alreadySaved = watchlist.some(item => item.symbol === ticker);
-  const [enabled, setEnabled] = useState(false);
-  const colorTheme = theme.name === 'dark' ? 'dark' : 'light';
-  const [range, setRange] = useState<Range>(253);
-  const [compare, setCompare] = useState('');
-  const [search,setSearch] = useState('');
-  const sample = sampleSeries.find(s=>s.asset.symbol===ticker);
-  const comparison = sampleSeries.find(s=>s.asset.symbol===compare && compare!==ticker);
-  const displayed = useMemo(()=>{
-    if (!sample) return [];
-    const values=sample.rows.slice(-range);
-    const other=comparison?.rows.slice(-range);
-    return values.map((row,i)=>({date:row.date,value:row.value, primary:row.value/values[0].value*100, comparison:other ? other[i].value/other[0].value*100 : undefined}));
-  },[sample,range,comparison]);
-  const displayedWatchlist = watchlist.filter(item=> (item.symbol+' '+item.name).toLowerCase().includes(search.toLowerCase()));
-  function exportSample() {
-    if (!sample) return;
-    const csv = ['source,symbol,date,close_usd',...displayed.map(r=>'synthetic,'+sample.asset.symbol+','+r.date+','+r.value.toFixed(6))].join('\n');
-    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-    const link=document.createElement('a'); link.href=url;link.download='finvision-synthetic-prices.csv';link.click();
-    setTimeout(()=>URL.revokeObjectURL(url),1000);
-  }
+  return <ResearchStack>
+    <ResearchHeader>
+      <div><Small>LIVE MARKET DATA · TRADINGVIEW</Small><h2>{stockNames[symbol]} ({ticker})</h2><Small>Quotes, chart and fundamentals hosted by TradingView · may be delayed</Small></div>
+      <Controls>
+        <SymbolPicker htmlFor="stock-explorer-symbol"><Small>Symbol</Small><select id="stock-explorer-symbol" aria-label="Symbol" value={symbol} onChange={e=>{const value=e.target.value;if(isStockSymbol(value))setSymbol(value);}}>{stocks.map(s=><option key={s} value={s}>{s.split(':')[1]} · {stockNames[s]}</option>)}</select></SymbolPicker>
+        <button type="button" disabled={alreadySaved} onClick={()=>add({symbol:ticker,name:stockNames[symbol]})}>{alreadySaved?'Saved to watchlist':'+ Add to watchlist'}</button>
+        <a href={chartLinks[symbol]} target="_blank" rel="noreferrer">Open on TradingView</a>
+      </Controls>
+    </ResearchHeader>
+    {!consent ? <ConsentCard aria-label="Live market data">
+      <h3>Show live stock and ETF prices</h3>
+      <p>Prices, the chart and company fundamentals come from TradingView and load inside this page, which shares your connection with TradingView. FinVision remembers your choice in this browser; you can turn it off at any time.</p>
+      <button type="button" onClick={()=>setConsent(true)}>Show live prices</button>
+    </ConsentCard> : <>
+      <WidgetCard aria-label="Live quote"><iframe title="TradingView selected instrument quote and summary" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={detailDocuments[symbol][colorTheme].info} style={{height:200}}/></WidgetCard>
+      <LiveGrid>
+        <WidgetCard aria-label="Live price chart"><iframe title="TradingView stock chart" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={chartDocuments[symbol][colorTheme]} style={{height:500}}/></WidgetCard>
+        <WidgetCard aria-label="Live market snapshot"><CompactHeader><h2>Market snapshot</h2><Small>TradingView</Small></CompactHeader><iframe title="TradingView market snapshot" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={snapshotDocuments[colorTheme]} style={{height:520}}/></WidgetCard>
+      </LiveGrid>
+      <WidgetCard aria-label="Company fundamentals"><CompactHeader><h2>Company fundamentals</h2><Small>TradingView</Small></CompactHeader><iframe title="TradingView company fundamentals" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={detailDocuments[symbol][colorTheme].financials} style={{height:540}}/></WidgetCard>
+      <Small>Live data is provided by TradingView and is never mixed with FinVision&apos;s calculations. <TextButton type="button" onClick={()=>setConsent(false)}>Turn off live prices</TextButton></Small>
+    </>}
+    <PriceFileImport/>
+  </ResearchStack>;
+}
+
+function PriceFileImport() {
   const [rows, setRows] = useState<{ date: string; value: number }[]>([]);
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState('');
@@ -348,51 +323,53 @@ function StockResearch() {
       if (id === generation.current) setError(e instanceof Error ? e.message : 'Invalid file');
     }
   }
+  return <Card><Panel>
+    <details><summary>Chart your own price history (CSV)</summary><p>Use licensed data. Header: date,close; ISO dates, positive prices, max 5,000 unique rows and 512 KiB. No server upload.</p><label>Choose price CSV<input type="file" accept=".csv,text/csv" onChange={e=>{void load(e.target.files?.[0]);}}/></label>{error&&<p role="alert">{error}</p>}{rows.length>0&&<><p>{fileName} · {rows.length} observations · User-supplied, currency unspecified, not independently verified.</p><HistoryChart rows={rows} unit="Close (user supplied)"/></>}</details>
+  </Panel></Card>;
+}
+
+export function DemoStockResearch() {
+  const [ticker, setTicker] = useState(sampleSeries[0].asset.symbol);
+  const theme = useTheme();
+  const [range, setRange] = useState<Range>(253);
+  const [compare, setCompare] = useState('');
+  const sample = sampleSeries.find(s=>s.asset.symbol===ticker)!;
+  const comparison = sampleSeries.find(s=>s.asset.symbol===compare && compare!==ticker);
+  const displayed = useMemo(()=>{
+    const values=sample.rows.slice(-range);
+    const other=comparison?.rows.slice(-range);
+    return values.map((row,i)=>({date:row.date,value:row.value, primary:row.value/values[0].value*100, comparison:other ? other[i].value/other[0].value*100 : undefined}));
+  },[sample,range,comparison]);
+  function exportSample() {
+    const csv = ['source,symbol,date,close_usd',...displayed.map(r=>'synthetic,'+sample.asset.symbol+','+r.date+','+r.value.toFixed(6))].join('\n');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const link=document.createElement('a'); link.href=url;link.download='finvision-synthetic-prices.csv';link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
   return <ResearchStack>
     <ResearchHeader>
-      <div><Small>MARKET OVERVIEW</Small><h2>Research / {sample?.asset.name ?? ticker}</h2><Small>Illustrative end-of-day prices · USD · 2025-12-31</Small></div>
-      <Controls><button type="button" onClick={()=>setEnabled(v=>!v)}>{enabled?'Hide provider market data':'Load provider market data'}</button><button type="button" disabled={alreadySaved} onClick={()=>add({symbol:ticker,name:sample?.asset.name ?? ticker})}>{alreadySaved?'Saved to watchlist':'+ Add to watchlist'}</button><button type="button" disabled={!sample} onClick={exportSample}>Export CSV</button></Controls>
+      <div><Small>DEMO PRICES · SIMULATED</Small><h2>Demo / {sample.asset.name}</h2><Small>Made-up end-of-day prices used by the demo portfolio and Portfolio Lab · not real market data</Small></div>
+      <Controls><button type="button" onClick={exportSample}>Export CSV</button></Controls>
     </ResearchHeader>
     <ExplorerGrid>
-      <ResearchCard aria-label="Watchlist">
-        <CompactHeader><div><h2>Watchlist</h2><Small>{watchlist.length} saved instruments</Small></div><Link to="/watchlist">Edit</Link></CompactHeader>
-        <SearchBox aria-label="Search saved instruments" placeholder="Search symbols" value={search} onChange={e=>setSearch(e.target.value)}/>
+      <ResearchCard aria-label="Demo instruments">
+        <CompactHeader><h2>Demo instruments</h2><Small>{sampleSeries.length} simulated</Small></CompactHeader>
         <WatchHead><span>Symbol</span><span>Last</span><span>1D</span></WatchHead>
-        <InstrumentList aria-label="Saved instruments">
-          {displayedWatchlist.length===0 && <Small>No matching saved instruments.</Small>}
-          {displayedWatchlist.map(item => {
-            const supported = stocks.find(s => s.split(':')[1] === item.symbol);
-            const quote = sampleSeries.find(s=>s.asset.symbol===item.symbol);
-            return <li key={item.symbol}><InstrumentButton type="button" disabled={!supported} aria-pressed={symbol===supported} onClick={()=>{if(supported)setSymbol(supported);}}>
-              <div><strong>{item.symbol}</strong><Small>{item.name}</Small></div><span>{quote?money(quote.last):'—'}</span><Change $positive={!!quote && quote.change>=0}>{quote?formatPercent(quote.change):'—'}</Change>
-            </InstrumentButton></li>;
-          })}
+        <InstrumentList aria-label="Demo instruments">
+          {sampleSeries.map(s => <li key={s.asset.symbol}><InstrumentButton type="button" aria-pressed={ticker===s.asset.symbol} onClick={()=>setTicker(s.asset.symbol)}>
+            <div><strong>{s.asset.symbol}</strong><Small>{s.asset.name}</Small></div><span>{money(s.last)}</span><Change $positive={s.change>=0}>{formatPercent(s.change)}</Change>
+          </InstrumentButton></li>)}
         </InstrumentList>
-        <SourceNote>DATA SOURCE<br/>Simulated closing prices only. Dashes mean unavailable.</SourceNote>
+        <SourceNote>Simulated closing prices only.</SourceNote>
       </ResearchCard>
-      <ResearchCard aria-label="Price research">
-        <CompactHeader><div><h2>Stock and ETF explorer</h2><Small>{ticker} · {sample?.asset.name ?? 'External chart supported'}</Small></div><label htmlFor="stock-explorer-symbol"><Small>Symbol</Small><select id="stock-explorer-symbol" aria-label="Symbol" value={symbol} onChange={e=>{const value=e.target.value;if(isStockSymbol(value))setSymbol(value);}}>{stocks.map(s=><option key={s} value={s}>{s.split(':')[1]}</option>)}</select></label></CompactHeader>
-        <Quote><div><Small>{ticker} · Price analysis</Small><strong>{sample?money(sample.last):'Unavailable'}</strong></div>{sample&&<Change $positive={sample.change>=0}>{money(sample.last-sample.prior)} ({formatPercent(sample.change)}) · 1D</Change>}</Quote>
+      <ResearchCard aria-label="Demo price research">
+        <CompactHeader><div><h2>Demo price explorer</h2><Small>{ticker} · {sample.asset.name}</Small></div></CompactHeader>
+        <Quote><div><Small>{ticker} · Price analysis</Small><strong>{money(sample.last)}</strong></div><Change $positive={sample.change>=0}>{money(sample.last-sample.prior)} ({formatPercent(sample.change)}) · 1D</Change></Quote>
         <ChartToolbar><Small>Price · {comparison?'Indexed to 100':'USD'}</Small><RangeGroup aria-label="Price chart timeframe">{ranges.map(r=><button key={r.days} type="button" aria-pressed={range===r.days} onClick={()=>setRange(r.days)}>{r.label}</button>)}</RangeGroup><label><Small>Compare</Small><select aria-label="Compare instrument" value={comparison?compare:''} onChange={e=>setCompare(e.target.value)}><option value="">None</option>{sampleSeries.filter(s=>s.asset.symbol!==ticker).map(s=><option key={s.asset.symbol} value={s.asset.symbol}>{s.asset.symbol}</option>)}</select></label></ChartToolbar>
-        {sample ? <ChartFrame aria-label="Simulated closing price chart"><ResponsiveContainer width="100%" height={270}><LineChart data={displayed} margin={{top:12,right:12,left:0,bottom:4}}><CartesianGrid stroke={theme.color.border} strokeDasharray="3 4"/><XAxis dataKey="date" tick={{fontSize:10,fill:theme.color.textMuted}} tickFormatter={v=>String(v).slice(5)} minTickGap={28} axisLine={false} tickLine={false}/><YAxis domain={['auto','auto']} width={50} tick={{fontSize:10,fill:theme.color.textMuted}} tickFormatter={v=>Number(v).toFixed(0)} axisLine={false} tickLine={false}/><Tooltip contentStyle={{background:theme.color.surfaceSolid,border:'1px solid '+theme.color.border,color:theme.color.text}} formatter={(v:number)=>v.toFixed(2)}/><Line dataKey={comparison?'primary':'value'} name={ticker} stroke={theme.color.primary} strokeWidth={1.6} dot={false} isAnimationActive={false}/>{comparison&&<Line dataKey="comparison" name={comparison.asset.symbol} stroke={theme.color.success} strokeWidth={1.5} dot={false} isAnimationActive={false}/>}</LineChart></ResponsiveContainer></ChartFrame> : <SourceNote>Native closing-price history is unavailable for {ticker}. Use the optional provider chart below.</SourceNote>}
-        <Stats><div><Small>Prior close</Small><strong>{sample?money(sample.prior):'—'}</strong></div><div><Small>1Y close low</Small><strong>{sample?money(sample.low):'—'}</strong></div><div><Small>1Y close high</Small><strong>{sample?money(sample.high):'—'}</strong></div><div><Small>Volume</Small><strong>Unavailable</strong></div><div><Small>Market cap</Small><strong>Unavailable</strong></div></Stats>
+        <ChartFrame aria-label="Simulated closing price chart"><ResponsiveContainer width="100%" height={270}><LineChart data={displayed} margin={{top:12,right:12,left:0,bottom:4}}><CartesianGrid stroke={theme.color.border} strokeDasharray="3 4"/><XAxis dataKey="date" tick={{fontSize:10,fill:theme.color.textMuted}} tickFormatter={v=>String(v).slice(5)} minTickGap={28} axisLine={false} tickLine={false}/><YAxis domain={['auto','auto']} width={50} tick={{fontSize:10,fill:theme.color.textMuted}} tickFormatter={v=>Number(v).toFixed(0)} axisLine={false} tickLine={false}/><Tooltip contentStyle={{background:theme.color.surfaceSolid,border:'1px solid '+theme.color.border,color:theme.color.text}} formatter={(v:number)=>v.toFixed(2)}/><Line dataKey={comparison?'primary':'value'} name={ticker} stroke={theme.color.primary} strokeWidth={1.6} dot={false} isAnimationActive={false}/>{comparison&&<Line dataKey="comparison" name={comparison.asset.symbol} stroke={theme.color.success} strokeWidth={1.5} dot={false} isAnimationActive={false}/>}</LineChart></ResponsiveContainer></ChartFrame>
+        <Stats><div><Small>Prior close</Small><strong>{money(sample.prior)}</strong></div><div><Small>1Y close low</Small><strong>{money(sample.low)}</strong></div><div><Small>1Y close high</Small><strong>{money(sample.high)}</strong></div></Stats>
       </ResearchCard>
     </ExplorerGrid>
-    <ResearchCard aria-label="Market snapshot"><CompactHeader><h2>Market snapshot</h2><Small>Simulated · USD</Small></CompactHeader><SnapshotScroll><table><thead><tr><th>Instrument</th><th>Last close</th><th>1D change</th><th>1Y closing range</th><th>P/E</th><th>Volume</th></tr></thead><tbody>{sampleSeries.map(s=><tr key={s.asset.symbol}><td><button type="button" onClick={()=>{const found=stocks.find(x=>x.split(':')[1]===s.asset.symbol);if(found)setSymbol(found);}}><strong>{s.asset.symbol}</strong> <Small>{s.asset.name}</Small></button></td><td>{money(s.last)}</td><td><Change $positive={s.change>=0}>{formatPercent(s.change)}</Change></td><td>{money(s.low)} – {money(s.high)}</td><td>—</td><td>—</td></tr>)}</tbody></table></SnapshotScroll></ResearchCard>
-    <Card title="External chart and local price files" description="Separate sources; never mixed with simulated prices."><Panel>
-      <p>Provider data is separate from the illustrative research above. Loading shares your connection with TradingView. Data may be delayed; FinVision does not extract prices.</p>
-      <p><a href={chartLinks[symbol]} target="_blank" rel="noreferrer">Open chart on TradingView</a></p>
-      <button type="button" onClick={()=>setEnabled(v=>!v)}>{enabled?'Unload external chart':'Load external chart'}</button>
-      {enabled&&<>
-        <iframe title="TradingView selected instrument quote and summary" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={detailDocuments[symbol][colorTheme].info} style={{width:'100%',height:230,border:0}}/>
-        <iframe title="TradingView stock chart" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={chartDocuments[symbol][colorTheme]} style={{width:'100%',height:510,border:0}}/>
-        <h3>Provider market snapshot</h3>
-        <iframe title="TradingView market snapshot" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={snapshotDocuments[colorTheme]} style={{width:'100%',height:440,border:0}}/>
-        <h3>Provider company fundamentals</h3>
-        <iframe title="TradingView company fundamentals" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={detailDocuments[symbol][colorTheme].financials} style={{width:'100%',height:540,border:0}}/>
-      </>}
-      <details><summary>Historical closing prices (local CSV)</summary><p>Use licensed data. Header: date,close; ISO dates, positive prices, max 5,000 unique rows and 512 KiB. No server upload.</p><label>Choose price CSV<input type="file" accept=".csv,text/csv" onChange={e=>{void load(e.target.files?.[0]);}}/></label>{error&&<p role="alert">{error}</p>}{rows.length>0&&<><p>{fileName} · {rows.length} observations · User-supplied, currency unspecified, not independently verified.</p><HistoryChart rows={rows} unit="Close (user supplied)"/></>}</details>
-    </Panel></Card>
   </ResearchStack>;
 }
 
@@ -435,7 +412,6 @@ const ExplorerGrid=styled.div`
  @media(min-width:1100px){grid-template-columns:minmax(205px,1fr) minmax(0,3.3fr);}
  @media(max-width:1099px){>section:first-child{order:2;}}
 `;
-const SearchBox=styled.input`margin:10px 12px;`;
 const WatchHead=styled.div`
  display:grid;grid-template-columns:minmax(0,1fr) 64px 54px;gap:4px;padding:6px 10px;border-block:1px solid ${({theme})=>theme.color.border};font-size:10px;text-transform:uppercase;color:${({theme})=>theme.color.textMuted};span:not(:first-child){text-align:right;}
 `;
@@ -450,4 +426,15 @@ const ChartToolbar=styled.div`display:flex;align-items:center;justify-content:sp
 const RangeGroup=styled.div`display:flex;gap:2px;button{border:0;background:transparent;color:${({theme})=>theme.color.textMuted};font-size:11px;min-height:40px;padding:4px 8px;border-bottom:2px solid transparent;}button[aria-pressed="true"]{color:${({theme})=>theme.color.text};border-bottom-color:${({theme})=>theme.color.primary};}`;
 const ChartFrame=styled.div`min-width:0;width:100%;padding:6px 8px 0;`;
 const Stats=styled.div`display:grid;grid-template-columns:repeat(auto-fit,minmax(98px,1fr));gap:10px;padding:12px 14px;border-top:1px solid ${({theme})=>theme.color.border};strong{display:block;font-size:12px;font-variant-numeric:tabular-nums;}`;
-const SnapshotScroll=styled.div`overflow:auto;max-width:100%;table{width:100%;min-width:640px;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid ${({theme})=>theme.color.border};}th{font-size:10px;color:${({theme})=>theme.color.textMuted};}button{border:0;padding:4px 0;color:${({theme})=>theme.color.text};background:transparent;text-align:left;}tr:last-child td{border-bottom:0;}`;
+const SymbolPicker=styled.label`display:flex;align-items:center;gap:6px;flex:1 1 220px;>span{white-space:nowrap;}select{flex:1;min-width:0;font:inherit;font-size:13px;min-height:40px;max-width:100%;padding:6px 8px;color:${({theme})=>theme.color.text};background:${({theme})=>theme.color.bg};border:1px solid ${({theme})=>theme.color.border};border-radius:4px;}`;
+const ConsentCard=styled.section`
+  display:grid;gap:12px;justify-items:start;padding:24px;border:1px solid ${({theme})=>theme.color.border};border-radius:8px;background:${({theme})=>theme.color.surface};
+  h3{margin:0;font-size:18px;} p{margin:0;max-width:62ch;font-size:14px;line-height:1.55;color:${({theme})=>theme.color.textMuted};}
+  button{min-height:44px;padding:10px 18px;border:0;border-radius:6px;font-weight:600;cursor:pointer;color:${({theme})=>theme.color.primaryText};background:${({theme})=>theme.color.primary};}
+`;
+const WidgetCard=styled.section`
+  min-width:0;overflow:hidden;border:1px solid ${({theme})=>theme.color.border};border-radius:8px;background:${({theme})=>theme.color.surface};
+  h2{font-size:14px;margin:0;} iframe{display:block;width:100%;border:0;}
+`;
+const LiveGrid=styled.div`display:grid;grid-template-columns:minmax(0,1fr);gap:14px;@media(min-width:1100px){grid-template-columns:minmax(0,2fr) minmax(280px,1fr);}`;
+const TextButton=styled.button`border:0;padding:0;background:none;font:inherit;color:${({theme})=>theme.color.primary};text-decoration:underline;cursor:pointer;`;
