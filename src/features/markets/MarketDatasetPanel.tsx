@@ -10,6 +10,7 @@ import { simulateHistory } from '@/services/priceModel';
 import { formatMoney, formatPercent } from '@/utils/format';
 import { fxWindow, alignFx } from '@/services/fxResearch';
 import { fetchDataset, fetchDataHealth, parseClosingPrices, type Dataset, type DataHealth } from '@/services/marketDatasets';
+import { TRADINGVIEW_SANDBOX, tradingViewWidgetUrl } from '@/services/tradingViewWidget';
 
 const options = [
   ['FXUSDCAD', 'USD/CAD'], ['FXEURCAD', 'EUR/CAD'], ['FXGBPCAD', 'GBP/CAD'],
@@ -122,12 +123,9 @@ export function MarketDataHealth() {
 
 function widgetDocument(symbol: StockSymbol, theme: 'light' | 'dark') {
   // Build only from fixed catalog entries, never DOM or persisted user text.
-  const settings = JSON.stringify({ symbol, interval: 'D', timezone: 'Etc/UTC', theme,
-    style: '1', locale: 'en', allow_symbol_change: true, hide_side_toolbar: false, withdateranges: true, autosize: true }).replace(/</g, '\\u003c');
-  return '<!doctype html><html><body style="margin:0"><div class="tradingview-widget-container" style="height:480px;width:100%">' +
-    '<div class="tradingview-widget-container__widget" style="height:calc(100% - 32px);width:100%"></div>' +
-    '<div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">Chart by TradingView</a></div>' +
-    '<script src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>' + settings + '</script></div></body></html>';
+  return tradingViewWidgetUrl('advanced-chart', { symbol, interval: 'D', timezone: 'Etc/UTC', theme,
+    style: '1', locale: 'en', allow_symbol_change: true, hide_side_toolbar: false, withdateranges: true,
+    width: '100%', height: 500 });
 }
 
 // Prebuild documents from literals. A DOM value can only select an existing
@@ -171,8 +169,7 @@ function detailDocument(kind: DetailKind, symbol: StockSymbol, colorTheme: Detai
     symbol, colorTheme, locale:'en', width:'100%', isTransparent:false,
     ...(kind === 'financials' ? {height:500,displayMode:'regular'} : {}),
   };
-  const json = JSON.stringify(settings).replace(/</g, '\\u003c');
-  return '<!doctype html><html><body style="margin:0"><div class="tradingview-widget-container" style="width:100%"><div class="tradingview-widget-container__widget"></div><div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">Market data by TradingView</a></div><script src="https://s3.tradingview.com/external-embedding/embed-widget-'+kind+'.js" async>'+json+'</script></div></body></html>';
+  return tradingViewWidgetUrl(kind, settings);
 }
 const detailDocuments = Object.fromEntries(stocks.map(symbol => [symbol, {
   light:{info:detailDocument('symbol-info',symbol,'light'), financials:detailDocument('financials',symbol,'light')},
@@ -387,12 +384,12 @@ function StockResearch() {
       <p><a href={chartLinks[symbol]} target="_blank" rel="noreferrer">Open chart on TradingView</a></p>
       <button type="button" onClick={()=>setEnabled(v=>!v)}>{enabled?'Unload external chart':'Load external chart'}</button>
       {enabled&&<>
-        <iframe title="TradingView selected instrument quote and summary" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={detailDocuments[symbol][colorTheme].info} style={{width:'100%',height:230,border:0}}/>
-        <iframe title="TradingView stock chart" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={chartDocuments[symbol][colorTheme]} style={{width:'100%',height:510,border:0}}/>
+        <iframe title="TradingView selected instrument quote and summary" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={detailDocuments[symbol][colorTheme].info} style={{width:'100%',height:230,border:0}}/>
+        <iframe title="TradingView stock chart" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={chartDocuments[symbol][colorTheme]} style={{width:'100%',height:510,border:0}}/>
         <h3>Provider market snapshot</h3>
-        <iframe title="TradingView market snapshot" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={snapshotDocuments[colorTheme]} style={{width:'100%',height:440,border:0}}/>
+        <iframe title="TradingView market snapshot" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={snapshotDocuments[colorTheme]} style={{width:'100%',height:440,border:0}}/>
         <h3>Provider company fundamentals</h3>
-        <iframe title="TradingView company fundamentals" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={detailDocuments[symbol][colorTheme].financials} style={{width:'100%',height:540,border:0}}/>
+        <iframe title="TradingView company fundamentals" sandbox={TRADINGVIEW_SANDBOX} referrerPolicy="no-referrer" src={detailDocuments[symbol][colorTheme].financials} style={{width:'100%',height:540,border:0}}/>
       </>}
       <details><summary>Historical closing prices (local CSV)</summary><p>Use licensed data. Header: date,close; ISO dates, positive prices, max 5,000 unique rows and 512 KiB. No server upload.</p><label>Choose price CSV<input type="file" accept=".csv,text/csv" onChange={e=>{void load(e.target.files?.[0]);}}/></label>{error&&<p role="alert">{error}</p>}{rows.length>0&&<><p>{fileName} · {rows.length} observations · User-supplied, currency unspecified, not independently verified.</p><HistoryChart rows={rows} unit="Close (user supplied)"/></>}</details>
     </Panel></Card>

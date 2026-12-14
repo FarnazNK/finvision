@@ -1,10 +1,10 @@
 import { quoteDocument, quoteLink } from './watchlistQuotes';
 it.each([['NVDA','NASDAQ:NVDA'],['TSLA','NASDAQ:TSLA'],['GOOGL','NASDAQ:GOOGL'],['BRK.B','NYSE:BRK.B']])('renders a fixed provider widget for %s',(symbol,exchange)=>{
-  const html = quoteDocument(symbol,'dark');
-  expect(html).toContain(exchange);
-  expect(html).toContain('embed-widget-ticker-tape.js');
-  expect(html).toContain('"colorTheme":"dark"');
-  expect(html).toContain('Quotes by TradingView');
+  const url = quoteDocument(symbol,'dark')!;
+  expect(url.startsWith('https://www.tradingview-widget.com/embed-widget/ticker-tape/?locale=en#')).toBe(true);
+  const settings = JSON.parse(decodeURIComponent(url.split('#')[1]));
+  expect(settings.symbols).toEqual([{proName:exchange}]);
+  expect(settings.colorTheme).toBe('dark');
 });
 it.each(['unknown','__proto__','constructor','<script>alert(1)</script>'])('does not embed arbitrary input %s',symbol=>{
   expect(quoteDocument(symbol,'light')).toBeUndefined();
