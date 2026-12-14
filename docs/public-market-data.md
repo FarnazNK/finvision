@@ -57,6 +57,25 @@ and an append-only ingestion history are not implemented. The archive is not
 connected to the portfolio risk engine yet. Verify against synthetic fixtures,
 then perform live checks after approved configuration and deployment.
 
+## Daily closing prices (Tiingo)
+
+The sample portfolio is valued at real end-of-day prices when the archive holds
+Tiingo snapshots. The scheduled ingestion job fetches about two years of daily
+`close` and `adjClose` for VTI, VXUS, BND, AAPL, MSFT, GLD, NVDA, TSLA, GOOGL,
+BRK.B, SPY and AMZN when the `TIINGO_API_KEY` repository secret is set (a free
+Tiingo account key). The key is sent as an `Authorization` header, never in the URL.
+
+GET /api/markets/closing-prices serves the revalidated archive. When the API's own
+environment has `TIINGO_API_KEY` and an archive database, it also reads through:
+a symbol is refetched at most once per 12 hours (failures included), so traffic
+never multiplies Tiingo requests. The key never reaches the browser or responses. Symbols with invalid or missing data are omitted; with no
+data it returns HTTP 503. The dashboard switches to these prices only when every
+invested holding is covered, so provider and simulated prices are never mixed;
+otherwise it stays on simulated prices and says so. Portfolio Lab backtests use
+`adjClose` (split and dividend adjusted) when every selected asset is covered.
+Tiingo's free plan is licensed for personal use; a commercial deployment needs a
+commercial Tiingo licence. Attribution is shown wherever these prices are used.
+
 ## Read-through archive and native historical equities
 
 The API now lazily initializes only the existing public snapshot table and records

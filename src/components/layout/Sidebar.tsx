@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import styled, { css } from 'styled-components';
 import { useAppStore } from '@/app/hooks';
 import { selectSidebarCollapsed, } from '@/features/ui/uiSlice';
+import { selectClosingPrices } from '@/features/portfolio/portfolioSlice';
 import { media } from '@/utils/responsive';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { glass } from '@/theme/glass';
@@ -255,7 +256,8 @@ function iconStar() {
 
 const GroupLabel = styled.li`list-style: none; color: ${({ theme }) => theme.color.textMuted}; text-transform: uppercase; font-size: 11px; font-weight: 600; padding: 0 8px 8px;`;
 function SidebarNote() {
-  return <p>Sample portfolio with simulated prices. Real quotes are in Market Explorer.</p>;
+  const closing = useAppStore(selectClosingPrices);
+  return <p>{closing ? `Sample positions at Tiingo closing prices (${closing.asOf}).` : 'Sample portfolio with simulated prices. Real quotes are in Market Explorer.'}</p>;
 }
 
 const FooterLinks = styled.div`display: flex; flex-wrap: wrap; gap: 12px;`;

@@ -5,6 +5,7 @@ import { useAppStore } from '@/app/hooks';
 import {
   makeSelectTopHoldings,
   selectAllocationByAssetClass,
+  selectClosingPrices,
   selectCurve,
   selectDayChange,
   selectDayChangePct,
@@ -47,6 +48,7 @@ export function OverviewPage() {
   const dayChange = useAppStore(selectDayChange);
   const dayChangePct = useAppStore(selectDayChangePct);
   const curve = useAppStore(selectCurve);
+  const closing = useAppStore(selectClosingPrices);
   const allocation = useAppStore(selectAllocationByAssetClass);
   const holdingsCount = useAppStore(selectHoldingsCount);
   const topHoldingsSelector = useMemo(() => makeSelectTopHoldings(5), []);
@@ -60,12 +62,14 @@ export function OverviewPage() {
       <PageHeader>
         <div>
           <Eyebrow>
-            Sample portfolio · USD · {formatDate(Date.now(), 'medium')}
+            {closing ? `Sample positions · Tiingo closing prices · ${formatDate(closing.asOf + 'T12:00:00Z', 'medium')}` : `Sample portfolio · USD · ${formatDate(Date.now(), 'medium')}`}
           </Eyebrow>
           <Title>
             Portfolio overview
           </Title>
-          <Subtitle>Positions and prices are simulated. Real stock quotes are in <Link to="/markets">Market Explorer</Link>.</Subtitle>
+          <Subtitle>{closing
+            ? <>Sample positions valued at real end-of-day prices. <a href={closing.sourceUrl} target="_blank" rel="noreferrer">{closing.attribution}</a></>
+            : <>Positions and prices are simulated. Real stock quotes are in <Link to="/markets">Market Explorer</Link>.</>}</Subtitle>
         </div>
       </PageHeader>
 
@@ -75,7 +79,7 @@ export function OverviewPage() {
           <KpiTile
             label="Total value"
             value={formatMoney(totalValue, { currency })}
-            secondary="USD"
+            secondary={closing ? 'USD · last close' : 'USD · simulated prices'}
           />
         </Card>
         <Card padded>
