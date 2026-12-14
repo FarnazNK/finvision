@@ -7,6 +7,8 @@ export interface UIState {
   liveFeed: boolean;
   /** ISO 4217 currency for display formatting. */
   currency: string;
+  /** User opted in to TradingView widgets, which connect the browser to TradingView. */
+  tradingViewConsent: boolean;
 }
 
 export function initialUIState(): UIState {
@@ -15,6 +17,7 @@ export function initialUIState(): UIState {
     sidebarCollapsed: false,
     liveFeed: true,
     currency: 'USD',
+    tradingViewConsent: false,
   };
 }
 
@@ -25,6 +28,7 @@ export interface UIActions {
   liveFeedToggled: () => void;
   liveFeedSet: (on: boolean) => void;
   currencyChanged: (currency: string) => void;
+  tradingViewConsentSet: (on: boolean) => void;
 }
 
 export function createUIActions(mutate: Mutate): UIActions {
@@ -53,6 +57,10 @@ export function createUIActions(mutate: Mutate): UIActions {
       mutate(({ ui }) => {
         ui.currency = currency;
       }),
+    tradingViewConsentSet: (on) =>
+      mutate(({ ui }) => {
+        ui.tradingViewConsent = on;
+      }),
   };
 }
 
@@ -60,3 +68,4 @@ export const selectThemeMode = (s: RootState) => s.ui.themeMode;
 export const selectSidebarCollapsed = (s: RootState) => s.ui.sidebarCollapsed;
 export const selectLiveFeed = (s: RootState) => s.ui.liveFeed;
 export const selectCurrency = (_s: RootState) => 'USD';
+export const selectTradingViewConsent = (s: RootState) => s.ui.tradingViewConsent;

@@ -1,13 +1,23 @@
 import { useMemo } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { useAppStore } from '@/app/hooks';
 import { selectHoldings } from '@/features/portfolio/portfolioSlice';
 import { selectMarketHistory } from '@/features/markets/marketsSlice';
-import { Card, TickerBadge } from '@/components/primitives';
+import { Card, TabPanel, Tabs, TickerBadge } from '@/components/primitives';
 import { Sparkline } from '@/components/charts/Sparkline';
 import { formatMoney, formatPercent } from '@/utils/format';
 import { media } from '@/utils/responsive';
-import { MarketDatasetPanel, MarketDataHealth, StockExplorer } from '@/features/markets/MarketDatasetPanel';
+import { DemoStockResearch, LiveStockResearch, MarketDatasetPanel, PublishedFxExplorer } from '@/features/markets/MarketDatasetPanel';
+
+const tabs = [
+  { value: 'stocks', label: 'Stocks & ETFs' },
+  { value: 'fx', label: 'Exchange rates' },
+  { value: 'datasets', label: 'Yields & filings' },
+  { value: 'demo', label: 'Demo prices' },
+] as const;
+type MarketTab = typeof tabs[number]['value'];
+const isMarketTab = (v: string | null): v is MarketTab => tabs.some(t => t.value === v);
 
 interface Mover {
   symbol: string;
@@ -17,6 +27,10 @@ interface Mover {
 }
 
 export function MarketsPage() {
+  const [params, setParams] = useSearchParams();
+  const requested = params.get('tab');
+  const tab: MarketTab = isMarketTab(requested) ? requested : 'stocks';
+  const selectTab = (value: MarketTab) => setParams(value === 'stocks' ? {} : { tab: value }, { replace: true });
   const holdings = useAppStore(selectHoldings);
   const history = useAppStore(selectMarketHistory);
   // Demo prices and charts deliberately use the same simulated source.
@@ -46,36 +60,46 @@ export function MarketsPage() {
         <div>
           <Eyebrow>Investment research</Eyebrow>
           <Title>Market Explorer</Title>
-          <Subtitle>Price research, saved instruments and published financial datasets.</Subtitle>
+          <Subtitle>Live stock prices, published exchange rates and yields, and the demo price set.</Subtitle>
         </div>
       </PageHeader>
 
-      <StockExplorer />
-      <details open><summary>Official financial datasets and ingestion status</summary><MarketDatasetPanel /><MarketDataHealth /></details>
-      <div><h2>Simulated market data</h2><Subtitle>Illustrative portfolio movements only. Not exchange quotes.</Subtitle></div>
-      <Breadth aria-label="Simulated market breadth">
-        <BreadthItem>
-          <BreadthLabel>Up today</BreadthLabel>
-          <BreadthValue $tone="positive">{upCount}</BreadthValue>
-        </BreadthItem>
-        <BreadthItem>
-          <BreadthLabel>Down today</BreadthLabel>
-          <BreadthValue $tone="negative">{downCount}</BreadthValue>
-        </BreadthItem>
-        <BreadthItem>
-          <BreadthLabel>Average move</BreadthLabel>
-          <BreadthValue $tone={avgMove >= 0 ? 'positive' : 'negative'}>{formatPercent(avgMove)}</BreadthValue>
-        </BreadthItem>
-      </Breadth>
+      <Tabs label="Market data" idBase="markets" value={tab} onChange={selectTab} options={tabs} />
+      <TabPanel idBase="markets" value={tab}>
+        {tab === 'stocks' && <LiveStockResearch />}
+        {tab === 'fx' && <PublishedFxExplorer />}
+        {tab === 'datasets' && <>
+          <MarketDatasetPanel initialSeries="V39055" />
+          <Subtitle>Ingestion status for every dataset is on <Link to="/system-health">System Health</Link>.</Subtitle>
+        </>}
+        {tab === 'demo' && <>
+          <DemoStockResearch />
+        <div><h2>Demo portfolio movers</h2><Subtitle>Simulated movements of the demo holdings. Not exchange quotes.</Subtitle></div>
+        <Breadth aria-label="Simulated market breadth">
+          <BreadthItem>
+            <BreadthLabel>Up today</BreadthLabel>
+            <BreadthValue $tone="positive">{upCount}</BreadthValue>
+          </BreadthItem>
+          <BreadthItem>
+            <BreadthLabel>Down today</BreadthLabel>
+            <BreadthValue $tone="negative">{downCount}</BreadthValue>
+          </BreadthItem>
+          <BreadthItem>
+            <BreadthLabel>Average move</BreadthLabel>
+            <BreadthValue $tone={avgMove >= 0 ? 'positive' : 'negative'}>{formatPercent(avgMove)}</BreadthValue>
+          </BreadthItem>
+        </Breadth>
 
-      <Grid>
-        <Card title="Top gainers" description="Largest day's percentage gains">
-          <MoverList movers={gainers} history={history} tone="positive" empty="Nothing is up today." />
-        </Card>
-        <Card title="Top losers" description="Largest day's percentage drops">
-          <MoverList movers={losers} history={history} tone="negative" empty="Nothing is down today." />
-        </Card>
-      </Grid>
+        <Grid>
+          <Card title="Top gainers" description="Largest day's percentage gains">
+            <MoverList movers={gainers} history={history} tone="positive" empty="Nothing is up today." />
+          </Card>
+          <Card title="Top losers" description="Largest day's percentage drops">
+            <MoverList movers={losers} history={history} tone="negative" empty="Nothing is down today." />
+          </Card>
+        </Grid>
+        </>}
+      </TabPanel>
     </Page>
   );
 }

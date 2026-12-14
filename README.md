@@ -361,4 +361,4 @@ The public market API uses a read-through archive for recent official data and p
 
 ### Published FX research
 
-Market Explorer opens on the genuine published Bank of Canada FX workspace. Three currency pairs share the existing validated dataset API, with observation dates, range controls, date-aligned indexed comparisons and CSV export. Stock and ETF sample research is a separate explicit mode. No equity prices or intraday data are inferred from currency rates.
+Market Explorer has four tabs, kept in the URL (`/markets?tab=fx`): **Stocks & ETFs** (default) puts the TradingView quote, chart, market snapshot and fundamentals at the top after a one-time opt-in that is remembered in this browser and shared with the Watchlist quotes; **Exchange rates** is the published Bank of Canada FX workspace with date-aligned comparisons and CSV export; **Yields & filings** is the official dataset browser (Statistics Canada, U.S. Treasury, SEC); **Demo prices** holds the simulated price set and demo movers, labelled as not real. No equity prices or intraday data are inferred from currency rates.

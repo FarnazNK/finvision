@@ -42,6 +42,7 @@ const uiStateSchema = z.object({
   sidebarCollapsed: z.boolean(),
   liveFeed: z.boolean(),
   currency: z.string().regex(/^[A-Z]{3}$/),
+  tradingViewConsent: z.boolean().default(false),
 });
 
 const SCHEMAS = {

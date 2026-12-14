@@ -11,3 +11,5 @@ export { SegmentedControl } from './SegmentedControl';
 export type { SegmentedOption } from './SegmentedControl';
 export { Skeleton } from './Skeleton';
 export { TickerBadge } from './TickerBadge';
+export { Tabs, TabPanel } from './Tabs';
+export type { TabOption } from './Tabs';
