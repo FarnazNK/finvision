@@ -1,6 +1,6 @@
 # FinVision
 
-**Quantitative finance · Investment analytics · Governed financial AI**
+**Governed financial AI · Full-stack engineering · Quantitative finance**
 
 [![CI](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml)
 [![Security](https://github.com/FarnazNK/finvision/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/security.yml)
@@ -8,6 +8,12 @@
 [![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 FinVision is an open-source, full-stack investment analytics and financial AI platform. It combines numerical risk models, constrained optimization, statistical backtesting, market-data adapters and cash-flow-aware performance measurement with tool-calling LLMs, privacy controls and deterministic verification.
+
+**AI engineering:** bounded Anthropic tool calling, five shared read-only MCP tools, default customer-figure masking, deterministic numeric validation and safe fallback.
+
+**Evaluation:** 20/20 offline cases and 20/20 runner-local Qwen2.5 7B cases via Ollama; no published Anthropic evaluation result. AWS Bedrock AgentCore integration is implemented and regression-tested, not verified against live AWS.
+
+**Reliable application services:** Stripe test-mode checkout with idempotency keys, signed webhooks, event deduplication and subscription reconciliation; authenticated FastAPI and read-only GraphQL.
 
 **[Live demo](https://farnaznk.github.io/finvision/) · [Open dashboard](https://farnaznk.github.io/finvision/app) · [Explore API](https://finvision-api.vercel.app/docs)**
 
@@ -24,6 +30,7 @@ FinVision is an open-source, full-stack investment analytics and financial AI pl
 | Model Context Protocol (MCP) | [Read-only MCP server](ai-service/app/mcp_server.py), [client configuration](.mcp.json), [MCP regression tests](ai-service/tests/test_mcp_server.py); five shared portfolio analytics tools |
 | Financial AI governance | [Privacy masking](ai-service/app/privacy.py), [numeric verification and refusal rules](ai-service/app/guardrails.py), [bounded tool loop and fallback](ai-service/app/llm.py); no claim of complete anonymization or universal accuracy |
 | Official financial data | [Catalog](ai-service/app/market_catalog.py), [archive](ai-service/app/market_archive.py), [published quant analytics](ai-service/app/market_quant.py); three CAD FX pairs and six Canadian/U.S. government yield series, separate from synthetic demo holdings |
+| Payment reliability | [Stripe billing](ai-service/app/billing.py), [API routes](ai-service/app/main.py); server-side entitlement, idempotency, signed webhooks, deduplication and subscription reconciliation in optional test mode |
 | Full-stack delivery | [Merged CI](https://github.com/FarnazNK/finvision/actions/runs/49190166854), [Pages deployment](https://github.com/FarnazNK/finvision/actions/runs/49190166759), [security](https://github.com/FarnazNK/finvision/actions/runs/49190166807), [Docker publishing](https://github.com/FarnazNK/finvision/actions/runs/49190166873), [Kubernetes validation](https://github.com/FarnazNK/finvision/actions/runs/49190166775); latest [browser journey](https://github.com/FarnazNK/finvision/actions/runs/49190166798) failed reopening mobile navigation |
 
 ### Recent merged development (including Devin)
@@ -53,10 +60,11 @@ FinVision separates published official financial datasets from the simulated inv
 
 ## Contents
 
+- [Resume claims and evidence](#resume-claims--verified-evidence)
+- [Financial AI and governance](#financial-ai-and-governance)
 - [Financial decision support](#financial-decision-support)
 - [Quantitative finance](#quantitative-finance)
 - [Market data and q analytics](#market-data-and-q-analytics)
-- [Financial AI and governance](#financial-ai-and-governance)
 - [Application experience](#application-experience)
 - [Architecture](#architecture)
 - [Validation and evidence](#validation-and-evidence)
@@ -362,30 +370,9 @@ No paid model key is required for deterministic assistant responses. Optional in
 | [Market-data quantitative integration](docs/market-quant-integration.md) | Published FX risk, benchmark yield spreads and dated CAD portfolio risk |
 | [Public market data operations](docs/public-market-data.md) | Dataset provenance, scheduling, archive and data health |
 | [Market data lab](docs/market-data-lab.md) | Local q analytics, free IEX feed and licensing boundaries |
+| [Dashboard and market workspace](docs/dashboard-workspace.md) | Mobile navigation, provider-hosted widgets, published FX and historical equity boundaries |
 | [Setup](docs/setup.md) | Installation, integrations and test-mode billing |
 | [Limitations](docs/limitations.md) | Detailed constraints, local infrastructure and roadmap |
 | [Security policy](SECURITY.md) | Security reporting |
 
 MIT licensed. Built by **Farnaz Nasehi** · [LinkedIn](https://www.linkedin.com/in/farnaz-nasehi/) · [GitHub](https://github.com/FarnazNK)
-
-### Mobile dashboard
-On phones, the portfolio snapshot uses two columns, the performance chart comes before secondary research shortcuts, and a hamburger button in the header opens a left-side navigation drawer with all eight destinations. No bottom navigation is rendered. The compact header remains accessible while scrolling; the drawer closes on navigation, Escape, or backdrop click. Desktop navigation and the public landing page are unchanged.
-
-### Market Explorer presentation
-The native research view shows a compact saved watchlist, closing-price chart with trading-period ranges and indexed comparison, a market snapshot and CSV export from the existing deterministic synthetic seed. Missing volume, P/E and market cap remain unavailable. Published datasets, optional provider charts and local licensed CSV prices remain separate. No ingestion, storage, backend or API contract changes.
-
-### Watchlist quote availability
-
-The public Watchlist uses opt-in TradingView-hosted quote widgets for a fixed catalog of instruments, independent of the demo simulator and FINNHUB_API_KEY. The provider displays latest prices and daily changes where licensed and available; quotes can be delayed. Links are provided for other symbols. No raw provider prices are extracted or simulated, and no more than the first 20 watchlist rows load widgets. The existing Finnhub backend adapter remains optional and is not a public-demo dependency.
-
-The Market Explorer's opt-in TradingView displays include a selected-instrument quote/summary, price chart, multi-instrument market snapshot and company fundamentals for a fixed catalog including the default watchlist. These are provider-hosted displays, not a native historical price or fundamentals feed. Availability, delays and applicable terms remain provider-dependent. Finnhub remains an optional backend integration; the public demo does not depend on it. Its personal-use free plan does not itself authorize public redistribution.
-
-Bank of Canada daily FX may also be fetched directly by the browser when the API is unavailable or stale. This key-free fallback validates observations and labels provenance; it does not generate synthetic substitutes.
-
-### Market data pipeline
-
-The public market API uses a read-through archive for recent official data and provides `/api/markets/pipeline-status` plus `/api/markets/equity-history` for explicitly imported, licensed IEX historical daily OHLCV. The equity endpoint returns unavailable until a verified operator import exists; it is not a real-time feed. See [pipeline and ingestion instructions](docs/public-market-data.md). No new paid data feed is enabled.
-
-### Published FX research
-
-Market Explorer opens on the genuine published Bank of Canada FX workspace. Three currency pairs share the existing validated dataset API, with observation dates, range controls, date-aligned indexed comparisons and CSV export. Stock and ETF sample research is a separate explicit mode. No equity prices or intraday data are inferred from currency rates.
