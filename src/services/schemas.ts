@@ -48,6 +48,7 @@ export const insightsResponseSchema = z.object({
   model: z.string(),
   /** Set when a code-level guardrail shaped the answer, e.g. "refused:advice". */
   guardrail: z.string().nullish(),
+  execution: z.object({route:z.enum(['portfolio','published_market','account']),durationMs:z.number().finite().nonnegative(),outcome:z.string()}).nullish(),
 });
 export type InsightsResponse = z.infer<typeof insightsResponseSchema>;
 

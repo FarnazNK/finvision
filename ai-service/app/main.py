@@ -54,6 +54,7 @@ from .schemas import (
     Holding,
     PortfolioSnapshot,
     InsightsResponse,
+    InsightExecution,
     Citation,
     ResearchCitation,
     ResearchIngestRequest,
@@ -687,6 +688,7 @@ def portfolio_valuation(req: ValuationRequest, _: None = Depends(enforce_rate_li
 
 
 def _grounded_insight(question: str, snapshot: PortfolioSnapshot) -> InsightsResponse:
+    started = time.perf_counter()
     # Existing refusal checks apply before public market research, too.
     intent = market_intent(question)
     if intent and screen_question(question, snapshot).allowed:
@@ -697,8 +699,13 @@ def _grounded_insight(question: str, snapshot: PortfolioSnapshot) -> InsightsRes
                 if exc.status_code == 503:
                     raise MarketDataError("Published data unavailable") from exc
                 raise
-        return market_answer(intent, load)
-    return generate_insight(question, snapshot)
+        result = market_answer(intent, load)
+        route = 'published_market'
+    else:
+        result = generate_insight(question, snapshot)
+        route = 'portfolio'
+    result.execution = InsightExecution(route=route, durationMs=round((time.perf_counter()-started)*1000, 2), outcome=result.guardrail or 'completed')
+    return result
 
 
 @app.post("/api/insights", response_model=InsightsResponse)
@@ -776,7 +783,10 @@ def account_insights(
     from .guardrails import screen_question
     if screen_question(req.question, snapshot).allowed and route_question(req.question, snapshot) == "get_recent_activity":
         return InsightsResponse(answer="Account transaction history is not available from server records.", model="account-data")
-    return _grounded_insight(req.question, snapshot)
+    result = _grounded_insight(req.question, snapshot)
+    if result.execution and result.execution.route == 'portfolio':
+        result.execution.route = 'account'
+    return result
 
 
 @app.post(

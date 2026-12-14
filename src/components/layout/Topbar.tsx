@@ -4,6 +4,7 @@ import { useAppStore } from '@/app/hooks';
 import {
   selectThemeMode,
   } from '@/features/ui/uiSlice';
+import { getAccessToken } from '@/services/authClient';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { media } from '@/utils/responsive';
 import { CommandPalette, Kbd, useCommandPaletteHotkey } from '@/components/command/CommandPalette';
@@ -57,7 +58,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z" /></svg>
           )}
         </ThemeToggle>
-        <SignInLink to="/auth">Sign in</SignInLink>
+        <SignInLink to={getAccessToken() ? "/account" : "/auth"}>{getAccessToken() ? "Account" : "Sign in"}</SignInLink>
       </Right>
     </Bar>
   );
@@ -202,6 +203,7 @@ function pageName(path: string): string {
   const names: Record<string, string> = {
     '/app': 'Overview',
     '/holdings': 'Holdings',
+    '/account': 'Account',
     '/markets': 'Market Explorer',
     '/portfolio-lab': 'Portfolio Lab',
     '/research': 'AI Research Analyst',

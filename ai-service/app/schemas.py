@@ -67,6 +67,13 @@ class Citation(BaseModel):
     value: Optional[float] = None
 
 
+class InsightExecution(BaseModel):
+    route: Literal["portfolio", "published_market", "account"]
+    durationMs: float = Field(ge=0)
+    outcome: str
+    # This is a completed request summary, not a detailed span or model reasoning trace.
+
+
 class InsightsResponse(BaseModel):
     answer: str
     citations: list[Citation] = Field(default_factory=list)
@@ -75,6 +82,7 @@ class InsightsResponse(BaseModel):
     # "fallback:api_error" or "fallback:unverified_numbers". None for a normal,
     # fully verified model answer.
     guardrail: Optional[str] = None
+    execution: Optional[InsightExecution] = None
 
 
 class ResearchDocument(BaseModel):

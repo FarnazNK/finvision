@@ -79,6 +79,7 @@ export function InsightsPanel() {
     const controller = new AbortController();
     abortRef.current = controller;
 
+    const requestToken = getAccessToken();
     requestStarted(trimmed);
     try {
       const res = await askInsight(
@@ -88,8 +89,9 @@ export function InsightsPanel() {
         currency,
         controller.signal,
       );
-      requestSucceeded(res);
+      if (getAccessToken() === requestToken && !controller.signal.aborted) requestSucceeded(res);
     } catch (e) {
+      if (getAccessToken() !== requestToken) return;
       if ((e as Error).name === 'AbortError') {
         requestCancelled();
       } else if (e instanceof SignInRequiredError) {

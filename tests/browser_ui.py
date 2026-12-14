@@ -41,6 +41,32 @@ with sync_playwright() as playwright:
     assert fx.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "FX mobile overflow"
     fx.screenshot(path=str(out / "published-fx.png"), full_page=True, animations="disabled")
     fx.close()
+    account = browser.new_page(viewport={"width": 390, "height": 900})
+    account.route("https://**/*", lambda route: route.abort())
+    account.route("**/api/auth/login", lambda route: route.fulfill(json={"accessToken":"fixture-token","tokenType":"bearer"}))
+    account.route("**/api/auth/me", lambda route: route.fulfill(json={"id":1,"email":"demo@example.com"}))
+    def holdings_fixture(route):
+        if route.request.method == "POST":
+            assert route.request.headers.get("authorization") == "Bearer fixture-token"
+            route.fulfill(status=201,json={"id":2,**route.request.post_data_json})
+        else:
+            route.fulfill(json=[])
+    account.route("**/api/portfolio/holdings", holdings_fixture)
+    account.goto(base + "/auth")
+    account.get_by_label("Email",exact=True).fill("demo@example.com")
+    account.get_by_label("Password",exact=True).fill("fixture-password")
+    account.get_by_role("button",name="Sign in",exact=True).click()
+    expect(account.get_by_role("heading",name="Saved holdings")).to_be_visible()
+    expect(account.get_by_text("No saved holdings yet.",exact=False)).to_be_visible()
+    account.get_by_label("Symbol",exact=True).fill("AAPL")
+    account.get_by_label("Name",exact=True).fill("Apple")
+    account.get_by_label("Quantity",exact=True).fill("2")
+    account.get_by_label("Cost per unit (USD)").fill("100")
+    account.get_by_role("button",name="Save holding").click()
+    expect(account.get_by_role("cell",name="AAPL",exact=True)).to_be_visible()
+    account.get_by_role("button",name="Sign out").click()
+    expect(account.get_by_role("heading",name="Welcome back")).to_be_visible()
+    account.close()
     for width in (320, 390, 768, 1024, 1440, 1920):
         page = browser.new_page(viewport={"width": width, "height": 900}, reduced_motion="reduce")
         errors = []

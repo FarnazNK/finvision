@@ -18,7 +18,7 @@ export function ResearchPage() {
           <div><Eyebrow>Data boundary</Eyebrow><p>{signedIn?'Saved account holdings':'Synthetic demo holdings and activity'}</p><Muted>{signedIn?'Account transaction history is unavailable.':'Not connected to a brokerage account.'}</Muted></div>
           <div><Eyebrow>Calculation sources</Eyebrow>{tools.length ? <ul>{tools.map(t=><li key={t}>{sourceName(t)}</li>)}</ul>:<Muted>No response sources recorded yet.</Muted>}</div>
           <div><Eyebrow>Verification</Eyebrow><Muted>{result ? result.citations.filter(c=>c.kind==='figure').length+' figure citations returned. See the response for details.' : 'No calculation result yet.'}</Muted></div>
-          <div><Eyebrow>Execution trace</Eyebrow><Muted>Full agent tracing is not connected.</Muted></div>
+          <div><Eyebrow>Measured execution</Eyebrow>{result?.execution ? <><p>{result.execution.route.replace(/_/g," ")} · {result.execution.durationMs.toFixed(1)} ms server processing</p><Muted>Outcome: {result.execution.outcome}. Model: {result.model}</Muted></> : <Muted>No server execution summary returned yet.</Muted>}<Muted>Completed request summary only; excludes network latency and account loading. Full tool spans are not recorded.</Muted></div>
           <Warning>Decision support, not investment advice.</Warning>
         </Workspace>
       </Card>
