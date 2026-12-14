@@ -1,35 +1,22 @@
-import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import styled, { useTheme } from 'styled-components';
 import { useAppStore } from '@/app/hooks';
 import {
-  selectLiveFeed,
   selectThemeMode,
   } from '@/features/ui/uiSlice';
-import { selectLastUpdated } from '@/features/portfolio/portfolioSlice';
-import { formatRelativeTime } from '@/utils/format';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { media } from '@/utils/responsive';
 import { CommandPalette, Kbd, useCommandPaletteHotkey } from '@/components/command/CommandPalette';
 
 export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
-  const liveFeedToggled = useAppStore((s) => s.liveFeedToggled);
   const themeModeChanged = useAppStore((s) => s.themeModeChanged);
   const location = useLocation();
   const themeMode = useAppStore(selectThemeMode);
   const theme = useTheme();
   const isDark = themeMode === 'dark' || (themeMode === 'system' && theme.name === 'dark');
-  const liveFeed = useAppStore(selectLiveFeed);
-  const lastUpdated = useAppStore(selectLastUpdated);
   const [paletteOpen, setPaletteOpen] = useCommandPaletteHotkey();
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
-  // Re-render every 15s so the relative-time label stays fresh.
-  const [, force] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => force((n) => n + 1), 15_000);
-    return () => clearInterval(id);
-  }, []);
 
   return (
     <Bar role="banner">
@@ -57,20 +44,6 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
 
       <Right>
         <CurrencyLabel title="Demo amounts are denominated in USD">USD</CurrencyLabel>
-        <LiveStatus
-          type="button"
-          onClick={() => liveFeedToggled()}
-          aria-pressed={liveFeed}
-          aria-label={liveFeed ? 'Pause simulated price updates' : 'Resume simulated price updates'}
-        >
-          <Dot $live={liveFeed} aria-hidden="true" />
-          <LiveLabel>
-            {liveFeed ? 'Demo prices' : 'Demo paused'}
-            {lastUpdated && (
-              <LiveSub aria-hidden="true">{formatRelativeTime(lastUpdated)}</LiveSub>
-            )}
-          </LiveLabel>
-        </LiveStatus>
 
         <ThemeToggle
           type="button"
@@ -184,51 +157,6 @@ const Right = styled.div`
   flex-wrap: nowrap;
   gap: 4px;
   ${media.md`flex-wrap: wrap; gap: ${({ theme }) => theme.space[2]};`}
-`;
-
-const Dot = styled.span<{ $live: boolean }>`
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: ${({ $live, theme }) =>
-    $live ? theme.color.success : theme.color.textSubtle};
-
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-`;
-
-const LiveStatus = styled.button`
-  display: inline-flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.space[2]};
-  padding: ${({ theme }) => `${theme.space[1]} ${theme.space[3]}`};
-  height: 44px;
-  background: ${({ theme }) => theme.color.surface};
-  border: 1px solid ${({ theme }) => theme.color.border};
-  box-shadow: ${({ theme }) => theme.glass.highlight};
-  border-radius: ${({ theme }) => theme.radius.pill};
-  color: ${({ theme }) => theme.color.text};
-  font-size: ${({ theme }) => theme.fontSize.xs};
-  cursor: pointer;
-  @media (max-width: 767px) { width: 44px; padding: 0; justify-content: center; }
-`;
-
-const LiveLabel = styled.span`
-  /* On phones the pulsing dot alone carries the state; the button keeps its aria-label. */
-  white-space: nowrap;
-  display: inline-flex;
-  @media (max-width: 767px) { display: none; }
-  align-items: baseline;
-  gap: ${({ theme }) => theme.space[2]};
-  font-weight: ${({ theme }) => theme.fontWeight.medium};
-`;
-
-const LiveSub = styled.span`
-  @media (max-width: 767px) { display: none; }
-  color: ${({ theme }) => theme.color.textMuted};
-  font-weight: ${({ theme }) => theme.fontWeight.regular};
 `;
 
 const ThemeToggle = styled.button`

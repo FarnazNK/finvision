@@ -55,7 +55,7 @@ export function HoldingsPage() {
         <div>
           <Eyebrow>Holdings</Eyebrow>
           <Title>{holdings.length} positions</Title>
-          <Subtitle>Simulated demo portfolio · {formatMoney(totalValue, { currency })} total market value</Subtitle>
+          <Subtitle>Sample portfolio · {formatMoney(totalValue, { currency })} total market value</Subtitle>
         </div>
       </PageHeader>
 

@@ -14,7 +14,6 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import styled, { keyframes, useTheme } from 'styled-components';
 import { useAppStore } from '@/app/hooks';
-import { selectLiveFeed } from '@/features/ui/uiSlice';
 import { glass } from '@/theme/glass';
 
 export interface Command {
@@ -67,9 +66,7 @@ export function useCommandPaletteHotkey() {
 function useCommands(close: () => void): Command[] {
   const navigate = useNavigate();
   const theme = useTheme();
-  const liveFeed = useAppStore(selectLiveFeed);
   const themeModeChanged = useAppStore((s) => s.themeModeChanged);
-  const liveFeedToggled = useAppStore((s) => s.liveFeedToggled);
 
   return useMemo(() => {
     const go = (path: string) => () => {
@@ -98,16 +95,9 @@ function useCommands(close: () => void): Command[] {
         keywords: 'theme appearance',
         run: act(() => themeModeChanged(theme.name === 'dark' ? 'light' : 'dark')),
       },
-      {
-        id: 'feed',
-        label: liveFeed ? 'Pause simulated prices' : 'Resume simulated prices',
-        group: 'Preferences',
-        keywords: 'feed ticker stream',
-        run: act(liveFeedToggled),
-      },
     ];
     return [...pages, ...prefs];
-  }, [navigate, close, theme.name, liveFeed, themeModeChanged, liveFeedToggled]);
+  }, [navigate, close, theme.name, themeModeChanged]);
 }
 
 const GROUP_RANK: Record<Command['group'], number> = { Navigate: 0, Preferences: 1 };

@@ -5,9 +5,7 @@ import { selectWatchlist } from '@/features/watchlist/watchlistSlice';
 import { selectTradingViewConsent } from '@/features/ui/uiSlice';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Card } from '@/components/primitives';
-import { seedHoldings } from '@/services/seed';
-import { simulateHistory } from '@/services/priceModel';
-import { formatMoney, formatPercent } from '@/utils/format';
+import { formatPercent } from '@/utils/format';
 import { fxWindow, alignFx } from '@/services/fxResearch';
 import { fetchDataset, parseClosingPrices, type Dataset } from '@/services/marketDatasets';
 import { TRADINGVIEW_SANDBOX, tradingViewWidgetUrl } from '@/services/tradingViewWidget';
@@ -151,18 +149,6 @@ const snapshotDocuments = {
   light:detailDocument('market-overview','NASDAQ:AAPL','light'),
   dark:detailDocument('market-overview','NASDAQ:AAPL','dark'),
 };
-
-// Fixed synthetic dataset only; existing provider and archive paths are unchanged.
-const sampleAssets = seedHoldings.filter(h => h.assetClass !== 'cash');
-const sampleHistory = simulateHistory(sampleAssets, {days:253,end:Date.UTC(2025,11,31)});
-const sampleSeries = sampleAssets.map((asset,i) => {
-  const rows = sampleHistory.dates.map((date,j) => ({date:new Date(date).toISOString().slice(0,10),value:sampleHistory.prices[j][i]}));
-  const last = rows[rows.length-1].value, prior = rows[rows.length-2].value;
-  return {asset, rows, last, prior, change:last/prior-1, low:Math.min(...rows.slice(1).map(r=>r.value)), high:Math.max(...rows.slice(1).map(r=>r.value))};
-});
-const ranges = [{label:'1W',days:6},{label:'1M',days:22},{label:'3M',days:64},{label:'6M',days:127},{label:'1Y',days:253}] as const;
-type Range = typeof ranges[number]['days'];
-const money = (n: number) => formatMoney(n,{currency:'USD'});
 
 const fxPairs = [
   {id:'FXUSDCAD', label:'USD/CAD', unit:'CAD per USD'},
@@ -326,51 +312,6 @@ function PriceFileImport() {
   return <Card><Panel>
     <details><summary>Chart your own price history (CSV)</summary><p>Use licensed data. Header: date,close; ISO dates, positive prices, max 5,000 unique rows and 512 KiB. No server upload.</p><label>Choose price CSV<input type="file" accept=".csv,text/csv" onChange={e=>{void load(e.target.files?.[0]);}}/></label>{error&&<p role="alert">{error}</p>}{rows.length>0&&<><p>{fileName} · {rows.length} observations · User-supplied, currency unspecified, not independently verified.</p><HistoryChart rows={rows} unit="Close (user supplied)"/></>}</details>
   </Panel></Card>;
-}
-
-export function DemoStockResearch() {
-  const [ticker, setTicker] = useState(sampleSeries[0].asset.symbol);
-  const theme = useTheme();
-  const [range, setRange] = useState<Range>(253);
-  const [compare, setCompare] = useState('');
-  const sample = sampleSeries.find(s=>s.asset.symbol===ticker)!;
-  const comparison = sampleSeries.find(s=>s.asset.symbol===compare && compare!==ticker);
-  const displayed = useMemo(()=>{
-    const values=sample.rows.slice(-range);
-    const other=comparison?.rows.slice(-range);
-    return values.map((row,i)=>({date:row.date,value:row.value, primary:row.value/values[0].value*100, comparison:other ? other[i].value/other[0].value*100 : undefined}));
-  },[sample,range,comparison]);
-  function exportSample() {
-    const csv = ['source,symbol,date,close_usd',...displayed.map(r=>'synthetic,'+sample.asset.symbol+','+r.date+','+r.value.toFixed(6))].join('\n');
-    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-    const link=document.createElement('a'); link.href=url;link.download='finvision-synthetic-prices.csv';link.click();
-    setTimeout(()=>URL.revokeObjectURL(url),1000);
-  }
-  return <ResearchStack>
-    <ResearchHeader>
-      <div><Small>DEMO PRICES · SIMULATED</Small><h2>Demo / {sample.asset.name}</h2><Small>Made-up end-of-day prices used by the demo portfolio and Portfolio Lab · not real market data</Small></div>
-      <Controls><button type="button" onClick={exportSample}>Export CSV</button></Controls>
-    </ResearchHeader>
-    <ExplorerGrid>
-      <ResearchCard aria-label="Demo instruments">
-        <CompactHeader><h2>Demo instruments</h2><Small>{sampleSeries.length} simulated</Small></CompactHeader>
-        <WatchHead><span>Symbol</span><span>Last</span><span>1D</span></WatchHead>
-        <InstrumentList aria-label="Demo instruments">
-          {sampleSeries.map(s => <li key={s.asset.symbol}><InstrumentButton type="button" aria-pressed={ticker===s.asset.symbol} onClick={()=>setTicker(s.asset.symbol)}>
-            <div><strong>{s.asset.symbol}</strong><Small>{s.asset.name}</Small></div><span>{money(s.last)}</span><Change $positive={s.change>=0}>{formatPercent(s.change)}</Change>
-          </InstrumentButton></li>)}
-        </InstrumentList>
-        <SourceNote>Simulated closing prices only.</SourceNote>
-      </ResearchCard>
-      <ResearchCard aria-label="Demo price research">
-        <CompactHeader><div><h2>Demo price explorer</h2><Small>{ticker} · {sample.asset.name}</Small></div></CompactHeader>
-        <Quote><div><Small>{ticker} · Price analysis</Small><strong>{money(sample.last)}</strong></div><Change $positive={sample.change>=0}>{money(sample.last-sample.prior)} ({formatPercent(sample.change)}) · 1D</Change></Quote>
-        <ChartToolbar><Small>Price · {comparison?'Indexed to 100':'USD'}</Small><RangeGroup aria-label="Price chart timeframe">{ranges.map(r=><button key={r.days} type="button" aria-pressed={range===r.days} onClick={()=>setRange(r.days)}>{r.label}</button>)}</RangeGroup><label><Small>Compare</Small><select aria-label="Compare instrument" value={comparison?compare:''} onChange={e=>setCompare(e.target.value)}><option value="">None</option>{sampleSeries.filter(s=>s.asset.symbol!==ticker).map(s=><option key={s.asset.symbol} value={s.asset.symbol}>{s.asset.symbol}</option>)}</select></label></ChartToolbar>
-        <ChartFrame aria-label="Simulated closing price chart"><ResponsiveContainer width="100%" height={270}><LineChart data={displayed} margin={{top:12,right:12,left:0,bottom:4}}><CartesianGrid stroke={theme.color.border} strokeDasharray="3 4"/><XAxis dataKey="date" tick={{fontSize:10,fill:theme.color.textMuted}} tickFormatter={v=>String(v).slice(5)} minTickGap={28} axisLine={false} tickLine={false}/><YAxis domain={['auto','auto']} width={50} tick={{fontSize:10,fill:theme.color.textMuted}} tickFormatter={v=>Number(v).toFixed(0)} axisLine={false} tickLine={false}/><Tooltip contentStyle={{background:theme.color.surfaceSolid,border:'1px solid '+theme.color.border,color:theme.color.text}} formatter={(v:number)=>v.toFixed(2)}/><Line dataKey={comparison?'primary':'value'} name={ticker} stroke={theme.color.primary} strokeWidth={1.6} dot={false} isAnimationActive={false}/>{comparison&&<Line dataKey="comparison" name={comparison.asset.symbol} stroke={theme.color.success} strokeWidth={1.5} dot={false} isAnimationActive={false}/>}</LineChart></ResponsiveContainer></ChartFrame>
-        <Stats><div><Small>Prior close</Small><strong>{money(sample.prior)}</strong></div><div><Small>1Y close low</Small><strong>{money(sample.low)}</strong></div><div><Small>1Y close high</Small><strong>{money(sample.high)}</strong></div></Stats>
-      </ResearchCard>
-    </ExplorerGrid>
-  </ResearchStack>;
 }
 
 const Panel = styled.div`

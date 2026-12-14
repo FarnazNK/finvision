@@ -60,19 +60,13 @@ export function OverviewPage() {
       <PageHeader>
         <div>
           <Eyebrow>
-            Simulated market data · USD · {formatDate(Date.now(), 'medium')}
+            Sample portfolio · USD · {formatDate(Date.now(), 'medium')}
           </Eyebrow>
           <Title>
             Portfolio overview
           </Title>
-          <Subtitle>Simulated demo portfolio only. Saved account holdings are not displayed here.</Subtitle>
+          <Subtitle>Positions and prices are simulated. Real stock quotes are in <Link to="/markets">Market Explorer</Link>.</Subtitle>
         </div>
-        <QuickNav aria-label="Quick links">
-          <QuickLink to="/holdings">Holdings</QuickLink>
-          <QuickLink to="/markets">Market Explorer</QuickLink>
-          <QuickLink to="/portfolio-lab">Portfolio Lab</QuickLink>
-          <QuickLink to="/watchlist">Watchlist</QuickLink>
-        </QuickNav>
       </PageHeader>
 
       <SectionLabel>Portfolio snapshot</SectionLabel>
@@ -81,7 +75,7 @@ export function OverviewPage() {
           <KpiTile
             label="Total value"
             value={formatMoney(totalValue, { currency })}
-            secondary="USD · simulated"
+            secondary="USD"
           />
         </Card>
         <Card padded>
@@ -347,36 +341,7 @@ const SectionLabel = styled.h2`
   text-transform: uppercase;
 `;
 
-const QuickNav = styled.nav`
-  display: none;
-  ${media.md`display: flex;`}
-  flex-wrap: wrap;
-  gap: ${({ theme }) => theme.space[2]};
-`;
 
-const QuickLink = styled(Link)`
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  ${media.md`min-height: 36px;`}
-  padding: 0 ${({ theme }) => theme.space[4]};
-  border: 1px solid ${({ theme }) => theme.color.border};
-  border-radius: ${({ theme }) => theme.radius.pill};
-  background: ${({ theme }) => theme.color.surface};
-  -webkit-backdrop-filter: ${({ theme }) => theme.glass.blur};
-  backdrop-filter: ${({ theme }) => theme.glass.blur};
-  box-shadow: ${({ theme }) => theme.glass.highlight};
-  color: ${({ theme }) => theme.color.text};
-  font-size: ${({ theme }) => theme.fontSize.sm};
-  font-weight: ${({ theme }) => theme.fontWeight.medium};
-  transition: border-color ${({ theme }) => theme.motion.fast}, color ${({ theme }) => theme.motion.fast};
-
-  &:hover {
-    text-decoration: none;
-    border-color: ${({ theme }) => theme.color.primary};
-    color: ${({ theme }) => theme.color.primary};
-  }
-`;
 
 const CardLink = styled(Link)`
   font-size: ${({ theme }) => theme.fontSize.sm};
