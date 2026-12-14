@@ -12,14 +12,12 @@ import { LandingPage } from '@/pages/LandingPage';
 import { PortfolioLabPage } from '@/pages/PortfolioLabPage';
 import { ResearchPage } from '@/pages/ResearchPage';
 import { SystemHealthPage } from '@/pages/SystemHealthPage';
-import { useClosingPrices } from '@/hooks/useClosingPrices';
 
 export function App() {
   const location = useLocation();
   // The marketing page is the front door; the dashboard lives at /app.
   const pathname = location.pathname.replace(/\/+$/, '') || '/';
   const isPublicRoute = pathname === '/' || pathname === '/welcome' || pathname === '/auth';
-  useClosingPrices(!isPublicRoute);
 
   useEffect(() => {
     const titles: Record<string, string> = {'/':'Investment analytics','/welcome':'Investment analytics','/app':'Overview','/holdings':'Holdings','/markets':'Market Explorer','/portfolio-lab':'Portfolio Lab','/research':'AI Research Analyst','/system-health':'System Health','/transactions':'Transactions','/watchlist':'Watchlist','/auth':'Account'};

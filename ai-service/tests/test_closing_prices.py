@@ -3,7 +3,6 @@ from datetime import date
 import pytest
 
 from app import closing_prices
-from app.market_archive import MarketArchive
 from app.market_data import MarketDataError
 
 TODAY = date(2026, 12, 14)
@@ -67,58 +66,38 @@ def test_present_omits_invalid_symbols_and_fails_when_empty():
         closing_prices.present({"MSFT": retired}, now=TODAY)
 
 
-def test_endpoint_serves_archive_and_503_without_data(monkeypatch):
+@pytest.mark.parametrize("key_present", [False, True])
+def test_public_endpoint_disabled_even_with_key_or_old_archive(monkeypatch, key_present):
     from fastapi.testclient import TestClient
     from app import main
 
-    client = TestClient(main.app)
-    monkeypatch.setattr(main, "_archive_entry", lambda series: None)
-    assert client.get("/api/markets/closing-prices").status_code == 503
-    payload = closing_prices.normalize("VTI", bars("2026-12-10", "2026-12-11"), now=TODAY)
-    monkeypatch.setattr(main, "_archive_entry",
-                        lambda series: {"payload": payload} if series == "EOD_VTI" else None)
-    body = client.get("/api/markets/closing-prices").json()
-    assert body["source"] == "Tiingo" and list(body["series"]) == ["VTI"]
+    if key_present:
+        monkeypatch.setenv("TIINGO_API_KEY", "synthetic-test-key")
+    else:
+        monkeypatch.delenv("TIINGO_API_KEY", raising=False)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Disabled route must not read archive or contact provider")
+
+    monkeypatch.setattr(main, "_archive_entry", forbidden)
+    monkeypatch.setattr(main, "_archive_record", forbidden)
+    monkeypatch.setattr(closing_prices, "fetch", forbidden)
+    response = TestClient(main.app).get("/api/markets/closing-prices")
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Public equity closing prices unavailable"}
 
 
-def test_ingestion_records_failures_without_losing_last_good(tmp_path, monkeypatch):
+def test_scheduled_ingestion_ignores_tiingo_key(tmp_path, monkeypatch):
     from app import market_ingest
 
-    archive = MarketArchive("sqlite:///" + str(tmp_path / "eod.db"))
-    archive.initialize()
-    monkeypatch.setattr(market_ingest.time, "sleep", lambda seconds: None)
-    good = closing_prices.normalize("AAPL", bars("2026-12-10", "2026-12-11"), now=TODAY)
-    monkeypatch.setattr(closing_prices, "fetch", lambda symbol, key: good if symbol == "AAPL" else (_ for _ in ()).throw(MarketDataError("x")))
-    failures = market_ingest.ingest_closing_prices(archive, "k")
-    assert failures == len(closing_prices.SYMBOLS) - 1
-    assert archive.get("EOD_AAPL")["payload"]["observations"][-1]["date"] == "2026-12-11"
-    monkeypatch.setattr(closing_prices, "fetch", lambda symbol, key: (_ for _ in ()).throw(MarketDataError("x")))
-    market_ingest.ingest_closing_prices(archive, "k")
-    record = archive.get("EOD_AAPL")
-    assert record["status"] == "failed" and record["payload"]["symbol"] == "AAPL"
+    monkeypatch.setenv("TIINGO_API_KEY", "synthetic-test-key")
+    monkeypatch.setenv("FINVISION_MARKET_DATABASE_URL", "sqlite:///" + str(tmp_path / "official.db"))
+    monkeypatch.setattr(market_ingest, "ingest", lambda *args, **kwargs: 0)
 
+    def forbidden(*args, **kwargs):
+        pytest.fail("Scheduled ingestion must not contact Tiingo")
 
-def test_endpoint_reads_through_with_server_key_and_throttles(tmp_path, monkeypatch):
-    from fastapi.testclient import TestClient
-    from app import main
-
-    archive = MarketArchive("sqlite:///" + str(tmp_path / "rt.db"))
-    monkeypatch.setattr(main, "market_archive", archive)
-    monkeypatch.setenv("TIINGO_API_KEY", "server-only-key")
-    calls = []
-
-    def fake_fetch(symbol, key):
-        calls.append(symbol)
-        if symbol != "AAPL":
-            raise MarketDataError("down")
-        return closing_prices.normalize("AAPL", bars("2026-12-10", "2026-12-11"), now=TODAY)
-
-    monkeypatch.setattr(closing_prices, "fetch", fake_fetch)
-    monkeypatch.setattr(closing_prices, "market_day", lambda: TODAY)
-    client = TestClient(main.app)
-    response = client.get("/api/markets/closing-prices")
-    assert response.status_code == 200 and list(response.json()["series"]) == ["AAPL"]
-    assert "server-only-key" not in response.text
-    assert len(calls) == len(closing_prices.SYMBOLS)
-    client.get("/api/markets/closing-prices")
-    assert len(calls) == len(closing_prices.SYMBOLS)  # throttled for 12 hours
+    monkeypatch.setattr(closing_prices, "fetch", forbidden)
+    with pytest.raises(SystemExit) as exc:
+        market_ingest.main()
+    assert exc.value.code == 0

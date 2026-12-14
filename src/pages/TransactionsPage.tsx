@@ -37,7 +37,7 @@ export function TransactionsPage() {
         <div>
           <Eyebrow>Transactions</Eyebrow>
           <Title>{items.length} {items.length === 1 ? 'transaction' : 'transactions'}</Title>
-          <Subtitle>All buys, sells, dividends, and cash movement.</Subtitle>
+          <Subtitle>Sample buys, sells, dividends and cash movements · not an account ledger.</Subtitle>
         </div>
       </PageHeader>
 

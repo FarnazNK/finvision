@@ -267,7 +267,7 @@ flowchart TD
 | Delivery and engineering | Automated tests, security checks and deployment | GitHub Actions, GitHub Pages, Vercel, Docker/GHCR |
 | Local infrastructure | Container orchestration and monitoring demonstrations | Kubernetes, Prometheus, Grafana; optional AWS AgentCore demonstration |
 
-**Deployment boundaries:** GitHub Pages hosts the frontend and Vercel hosts the API. The local MCP server and market-data lab are separate from the public application. The dashboard connects to risk, optimization, investment review and performance APIs; backtesting and currency valuation remain API-only. The investment review is for human decision support, not trade execution or certified compliance. Published Bank of Canada data requires no provider credentials; scheduled archive ingestion, SEC contact identification, optional equity quotes, billing and AgentCore require configuration.
+**Deployment boundaries:** GitHub Pages hosts the frontend and Vercel hosts the API. The local MCP server and market-data lab are separate from the public application. The dashboard connects to risk, optimization, investment review and performance APIs; Portfolio Lab offers a synthetic fixed-weight versus equal-weight backtest; other backtest modes and currency valuation remain API-only. The investment review is for human decision support, not trade execution or certified compliance. Published Bank of Canada data requires no provider credentials; scheduled archive ingestion, SEC contact identification, optional equity quotes, billing and AgentCore require configuration.
 
 ### Infrastructure and delivery
 
@@ -280,6 +280,7 @@ Docker Compose defines local web/API services; GitHub Actions builds and publish
 | Evidence | What it establishes |
 | --- | --- |
 | Earlier reviewed source commit | [Application CI](https://github.com/FarnazNK/finvision/actions/runs/48876909959), [security](https://github.com/FarnazNK/finvision/actions/runs/48876909927), [browser journeys](https://github.com/FarnazNK/finvision/actions/runs/48876909904), [Kubernetes manifest validation](https://github.com/FarnazNK/finvision/actions/runs/48876909909), [public demo deployment](https://github.com/FarnazNK/finvision/actions/runs/48876909898) and [Docker publishing](https://github.com/FarnazNK/finvision/actions/runs/48876909869) passed for commit `8990a06` |
+| Latest verified baseline `4796f7b` | [CI](https://github.com/FarnazNK/finvision/actions/runs/49355064376): 503 application tests passed (168 frontend + 335 backend; one skipped), 20/20 offline AI cases, 11 separate AgentCore tests. [Browser journeys](https://github.com/FarnazNK/finvision/actions/runs/49355064313) passed with external requests blocked; production provider availability is not established. |
 | 371 application tests (earlier merged run) | [Verified merged CI run](https://github.com/FarnazNK/finvision/actions/runs/47595659443): 119 frontend and 252 backend passed; 1 backend test skipped |
 | 79 quantitative tests (included in backend count) | Independent numerical references, analytical solutions, statistical checks and no-look-ahead tests |
 | 20/20 offline AI evaluations | Deterministic tool grounding and tested refusal cases |
@@ -315,7 +316,7 @@ No paid model key is required for deterministic assistant responses. Optional in
 ## Limitations and next priorities
 
 - **Financial correctness:** The legacy dashboard does not normalize mixed-currency holdings; the assistant rejects mixed-currency inputs rather than summing nominal amounts. Use the currency-aware API for valuation. Historical FX cost basis is not established. Cash-flow-aware returns are available through the performance API, not reconstructed from the account ledger.
-- **Product integration:** A synthetic risk and optimization panel is implemented; backtesting and currency valuation remain API-only. A synthetic TWR/XIRR performance panel uses the performance API; ledger-based returns, historical account reconciliation and attribution remain priorities.
+- **Product integration:** A synthetic risk and optimization panel is implemented; Portfolio Lab offers a synthetic fixed-weight versus equal-weight backtest; other backtest modes and currency valuation remain API-only. A synthetic TWR/XIRR performance panel uses the performance API; ledger-based returns, historical account reconciliation and attribution remain priorities.
 - **Data and models:** Portfolio demo history is simulated; official daily FX and yields and annual company facts are separate, not yet used to revalue the portfolio. Public real-time equity redistribution is not implemented. Historical mean return estimates are noisy; Gaussian VaR simplifies tail risk.
 - **AI and privacy:** The runner-local Qwen2.5 7B evaluation passed all 20 cases in the linked validation run; this is a bounded synthetic evaluation, not a production accuracy guarantee. Optional paid AI review requires explicit opt-in. Signed-in insights load saved holdings and verified USD quotes server-side; anonymous demo snapshots are browser-supplied. Free-text exposure and pattern-based screening limit assurance.
 - **Research:** In-memory retrieval prototype without persistent, user-isolated document storage.
@@ -357,7 +358,7 @@ Bank of Canada daily FX and yields may also be fetched directly by the browser w
 
 ### Market data pipeline
 
-The public market API uses a read-through archive for recent official data and provides `/api/markets/pipeline-status` plus `/api/markets/equity-history` for explicitly imported, licensed IEX historical daily OHLCV. The equity endpoint returns unavailable until a verified operator import exists; it is not a real-time feed. See [pipeline and ingestion instructions](docs/public-market-data.md). No new paid data feed is enabled. When the free `TIINGO_API_KEY` secret is set, `/api/markets/closing-prices` serves archived Tiingo end-of-day prices and the sample portfolio is valued at them; see [daily closing prices](docs/public-market-data.md#daily-closing-prices-tiingo).
+The public market API uses a read-through archive for recent official data and provides `/api/markets/pipeline-status` plus `/api/markets/equity-history` for explicitly imported, licensed IEX historical daily OHLCV. The equity endpoint returns unavailable until a verified operator import exists; it is not a real-time feed. See [pipeline and ingestion instructions](docs/public-market-data.md). No new paid data feed is enabled. Public Tiingo ingestion and serving are disabled pending documented storage and redistribution rights. The legacy closing-price endpoint returns unavailable without reading the archive. See [daily closing prices](docs/public-market-data.md#daily-closing-prices-disabled).
 
 ### Published FX research
 

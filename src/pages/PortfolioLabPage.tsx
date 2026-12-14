@@ -6,9 +6,6 @@ import { Button, Card } from '@/components/primitives';
 import { seedHoldings } from '@/services/seed';
 import { simulateHistory } from '@/services/priceModel';
 import { API_BASE_URL } from '@/services/apiConfig';
-import { adjustedHistory } from '@/services/closingPrices';
-import { useAppStore } from '@/app/hooks';
-import { selectClosingPrices } from '@/features/portfolio/portfolioSlice';
 import { ASSET_CLASS_LABEL, formatMoney, formatPercent } from '@/utils/format';
 import { RiskDecisionPanel } from '@/features/risk/RiskDecisionPanel';
 import { InvestmentReviewPanel } from '@/features/risk/InvestmentReviewPanel';
@@ -44,7 +41,6 @@ export function PortfolioLabPage() {
   const [saveMessage, setSaveMessage] = useState('');
   const [addSymbol, setAddSymbol] = useState('');
   const assets = symbols.map(symbol => catalog.find(h => h.symbol === symbol)!);
-  const closing = useAppStore(selectClosingPrices);
   const [capital, setCapital] = useState('100000');
   const [rebalance, setRebalance] = useState('63');
   const [period, setPeriod] = useState('252');
@@ -101,10 +97,9 @@ export function PortfolioLabPage() {
     setBusy(true); setError(''); setResult(undefined);
     const lookback = 63;
     const sessions = Number(period) + lookback + 1;
-    const provider = closing ? adjustedHistory(closing, symbols, sessions) : null;
-    const history = provider ? null : simulateHistory(assets, { days: sessions, end: Date.UTC(2025, 11, 31) });
-    const prices = provider?.prices ?? Object.fromEntries(assets.map((h, i) => [h.symbol, history!.prices.map(row => row[i])]));
-    const priceLabel = provider ? 'Tiingo adjusted closes to ' + provider.end : 'simulated prices to 2025-12-31';
+    const history = simulateHistory(assets, { days: sessions, end: Date.UTC(2025, 11, 31) });
+    const prices = Object.fromEntries(assets.map((h, i) => [h.symbol, history.prices.map(row => row[i])]));
+    const priceLabel = 'simulated prices to 2025-12-31';
     const request = { prices,
       weights: Object.fromEntries(assets.map((h, i) => [h.symbol, Number(weights[i]) / 100])), baseCurrency: 'USD',
       lookback, rebalanceEvery: Number(rebalance), costBps: Number(cost) };
@@ -144,7 +139,7 @@ export function PortfolioLabPage() {
           <label htmlFor="lab-period">Backtest period<Select id="lab-period" value={period} disabled={busy} onChange={e=>{setPeriod(e.target.value);setResult(undefined);}}><option value="126">6 months (126 trading days)</option><option value="252">1 year (252 trading days)</option></Select></label>
           <label htmlFor="lab-rebalance">Rebalancing<Select id="lab-rebalance" value={rebalance} disabled={busy} onChange={e=>{setRebalance(e.target.value);setResult(undefined);}}><option value="21">Monthly (every 21 trading days)</option><option value="63">Quarterly (every 63 trading days)</option></Select></label>
           <label htmlFor="lab-cost">Transaction cost (basis points)<Field id="lab-cost" type="number" min="0" max="500" value={cost} disabled={busy} onChange={e=>{setCost(e.target.value);setResult(undefined);}} /></label>
-          <Muted>Compared with an equal-weight portfolio using the same prices and costs. {closing ? 'Uses Tiingo adjusted closing prices.' : 'Uses simulated prices.'}</Muted>
+          <Muted>Compared with an equal-weight portfolio using the same prices and costs. Uses simulated prices, not historical market returns.</Muted>
           <Action disabled={!valid || busy} onClick={()=>void run()}>{busy?'Running backtest…':'Run backtest'}</Action>
           {error && <p role="alert">{error}</p>}
         </Form>
