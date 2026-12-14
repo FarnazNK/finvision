@@ -769,6 +769,9 @@ const FeatureCard = styled(motion.article)<{ $wide?: boolean }>`
     border-color: ${({ theme }) => theme.color.borderStrong};
     box-shadow: ${({ theme }) => theme.shadow.md};
   }
+  @media (prefers-reduced-motion: reduce) {
+    background: ${({ theme }) => theme.color.surface};
+  }
 `;
 
 const FeatureIcon = styled.div`
