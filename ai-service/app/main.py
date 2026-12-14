@@ -402,12 +402,38 @@ def public_equity_history(symbol: str, days: int = 90, _: None = Depends(enforce
         raise HTTPException(status_code=503, detail="Historical equity data unavailable for requested range") from exc
 
 
+CLOSING_REFRESH_SECONDS = 12 * 3600
+
+
+def _closing_refresh_due(stored: dict | None) -> bool:
+    """At most one Tiingo request per symbol per 12 hours, keeping well inside the free tier."""
+    if not stored:
+        return True
+    try:
+        previous = datetime.fromisoformat(stored["last_attempt"])
+    except (KeyError, TypeError, ValueError):
+        return True
+    return (datetime.now(timezone.utc) - previous).total_seconds() >= CLOSING_REFRESH_SECONDS
+
+
 @app.get("/api/markets/closing-prices")
 def public_closing_prices(_: None = Depends(enforce_rate_limit)) -> dict:
-    """Archived Tiingo daily closes for the catalog symbols; never a simulation."""
+    """Tiingo daily closes, read through the archive with the server-side key; never a simulation."""
     payloads = {}
+    api_key = os.getenv("TIINGO_API_KEY", "").strip()
     for symbol in closing_prices.SYMBOLS:
-        stored = _archive_entry(closing_prices.series_key(symbol))
+        key = closing_prices.series_key(symbol)
+        stored = _archive_entry(key)
+        if api_key and market_archive is not None and _closing_refresh_due(stored):
+            attempted = utc_now()
+            try:
+                fresh = closing_prices.fetch(symbol, api_key)
+            except MarketDataError:
+                _archive_record(key, None, attempted)
+                market_log.warning("closing_prices_fetch_failed series=%s", key)
+            else:
+                _archive_record(key, fresh, attempted)
+                stored = {"payload": fresh}
         payloads[symbol] = stored["payload"] if stored else None
     try:
         return closing_prices.present(payloads)

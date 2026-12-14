@@ -65,8 +65,10 @@ Tiingo snapshots. The scheduled ingestion job fetches about two years of daily
 BRK.B, SPY and AMZN when the `TIINGO_API_KEY` repository secret is set (a free
 Tiingo account key). The key is sent as an `Authorization` header, never in the URL.
 
-GET /api/markets/closing-prices serves the archived, revalidated snapshot and
-never calls Tiingo. Symbols with invalid or missing data are omitted; with no
+GET /api/markets/closing-prices serves the revalidated archive. When the API's own
+environment has `TIINGO_API_KEY` and an archive database, it also reads through:
+a symbol is refetched at most once per 12 hours (failures included), so traffic
+never multiplies Tiingo requests. The key never reaches the browser or responses. Symbols with invalid or missing data are omitted; with no
 data it returns HTTP 503. The dashboard switches to these prices only when every
 invested holding is covered, so provider and simulated prices are never mixed;
 otherwise it stays on simulated prices and says so. Portfolio Lab backtests use
