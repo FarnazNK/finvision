@@ -13,6 +13,32 @@ FinVision is an open-source, full-stack investment analytics and financial AI pl
 
 ![FinVision portfolio dashboard](docs/screenshots/dashboard.png)
 
+## Resume claims → verified evidence
+
+**481 application tests passed** (160 frontend across 27 Jest suites + 321 backend; one backend test skipped), plus 11 separate AgentCore security tests and 20/20 offline assistant evaluation cases, in [merged CI for `76c2e03`](https://github.com/FarnazNK/finvision/actions/runs/49190166854). The earlier 371-test milestone is documented below; counts are not cumulative across runs.
+
+| Claim | Evidence and scope |
+| --- | --- |
+| Quantitative finance engine | [Risk](ai-service/app/risk_engine.py), [Markowitz optimization](ai-service/app/portfolio_optimizer.py), [walk-forward backtesting](ai-service/app/risk_backtesting.py), [FX valuation](ai-service/app/fx_valuation.py), [TWR/XIRR](ai-service/app/investment_process.py); deterministic calculations and numerical regression tests |
+| AI evaluation | 20/20 offline cases in latest merged CI; [20/20 runner-local Qwen2.5 7B cases](https://github.com/FarnazNK/finvision/actions/runs/47593258181) in an earlier experiment (10 grounded cases and 10 code-enforced refusals), not a production LLM accuracy measurement |
+| Model Context Protocol (MCP) | [Read-only MCP server](ai-service/app/mcp_server.py), [client configuration](.mcp.json), [MCP regression tests](ai-service/tests/test_mcp_server.py); five shared portfolio analytics tools |
+| Financial AI governance | [Privacy masking](ai-service/app/privacy.py), [numeric verification and refusal rules](ai-service/app/guardrails.py), [bounded tool loop and fallback](ai-service/app/llm.py); no claim of complete anonymization or universal accuracy |
+| Official financial data | [Catalog](ai-service/app/market_catalog.py), [archive](ai-service/app/market_archive.py), [published quant analytics](ai-service/app/market_quant.py); three CAD FX pairs and six Canadian/U.S. government yield series, separate from synthetic demo holdings |
+| Full-stack delivery | [Merged CI](https://github.com/FarnazNK/finvision/actions/runs/49190166854), [Pages deployment](https://github.com/FarnazNK/finvision/actions/runs/49190166759), [security](https://github.com/FarnazNK/finvision/actions/runs/49190166807), [Docker publishing](https://github.com/FarnazNK/finvision/actions/runs/49190166873), [Kubernetes validation](https://github.com/FarnazNK/finvision/actions/runs/49190166775); latest [browser journey](https://github.com/FarnazNK/finvision/actions/runs/49190166798) failed reopening mobile navigation |
+
+### Recent merged development (including Devin)
+
+| Pull request | Delivered change |
+| --- | --- |
+| [#115](https://github.com/FarnazNK/finvision/pull/115) | TradingView quote, chart, market snapshot and fundamentals widgets now use provider-hosted cross-origin iframe URLs rather than opaque-origin loader frames; consent and fixed-symbol restrictions retained. Provider rendering was reported in the PR's local production-build check. |
+| [#113](https://github.com/FarnazNK/finvision/pull/113) | Reject archive snapshots from retired sources; refresh System Health on mount; serve client-side Pages routes directly. |
+| [#112](https://github.com/FarnazNK/finvision/pull/112) | Switch Canadian yields to Statistics Canada WDS and add U.S. Treasury 2/5/10-year yields; extend dataset validation and health schema. Supersedes the Canadian yield source change in [#111](https://github.com/FarnazNK/finvision/pull/111). |
+| [#110](https://github.com/FarnazNK/finvision/pull/110), [#108](https://github.com/FarnazNK/finvision/pull/108) | Published FX-first Market Explorer; read-through archive, pipeline status and native historical IEX import endpoint. |
+| [#103](https://github.com/FarnazNK/finvision/pull/103), [#102](https://github.com/FarnazNK/finvision/pull/102) | Deterministic published-market assistant, reliability controls and published-data quantitative research. |
+| [#93](https://github.com/FarnazNK/finvision/pull/93) | Synthetic cash-flow performance panel with TWR/XIRR and direct Pages route support. |
+
+**Data and AI boundaries:** anonymous portfolio holdings, transactions and portfolio price history remain simulated. Public FX and yield research uses published observations; signed-in account analysis requires saved holdings and verified quotes. Historical equity import, SEC contact configuration and optional hosted model access are separate prerequisites. Full agent execution tracing is not connected. The public assistant can run without a paid language-model key using deterministic fallback. Unmerged work is not counted as shipped.
+
 ## Engineering at a glance
 
 | Domain | Implementation and source |
@@ -23,7 +49,7 @@ FinVision is an open-source, full-stack investment analytics and financial AI pl
 | Application and security | [React/TypeScript/Zustand state](src/app/store.ts), [FastAPI REST](ai-service/app/main.py), [authenticated read-only GraphQL](ai-service/app/graphql_portfolio.py), [SQLAlchemy persistence](ai-service/app/persistence.py), [Stripe subscriptions](ai-service/app/billing.py) |
 | Infrastructure and validation | [CI](.github/workflows/ci.yml), [browser journeys](.github/workflows/ui-browser.yml), [security](.github/workflows/security.yml), [Docker publishing](.github/workflows/docker-publish.yml), [Kubernetes](k8s/README.md), [Prometheus/Grafana](k8s/MONITORING.md) |
 
-FinVision separates published official financial datasets from the simulated investment portfolio. The Market Explorer supports daily Bank of Canada FX and government bond yields, selected SEC annual company assets, opt-in TradingView stock/ETF charts and local CSV price exploration. The new data features are implemented but deployment verification is pending. See [deployment boundaries](#architecture) and [limitations](#limitations-and-next-priorities) for what is and is not verified.
+FinVision separates published official financial datasets from the simulated investment portfolio. The Market Explorer supports daily Bank of Canada FX, Canadian Statistics Canada benchmark yields, U.S. Treasury par yields, selected SEC annual company assets, opt-in TradingView stock/ETF charts and local CSV price exploration. The latest merged Pages deployment passed; individual provider availability and browser behavior are separate checks. See [deployment boundaries](#architecture) and [limitations](#limitations-and-next-priorities) for what is and is not verified.
 
 ## Contents
 
@@ -92,9 +118,9 @@ The optimizer supports per-asset and group constraints. Backtests use trailing o
 
 ## Market data and q analytics
 
-[Published market-data quantitative integration](docs/market-quant-integration.md) adds deterministic FX-basket risk, Canadian benchmark yield spreads and historical CAD risk analysis of user-supplied dated prices converted using same-date published FX observations. The APIs share the existing risk and currency-valuation engines, reject unavailable or stale published inputs, and return aligned observation provenance. A dated CAD portfolio research API additionally exposes in-sample optimization and efficient frontier, separate walk-forward strategies with transaction costs, optional benchmark comparison and historical stress-window replay. These backend features are pending deployment verification.
+[Published market-data quantitative integration](docs/market-quant-integration.md) adds deterministic FX-basket risk, Canadian benchmark yield spreads and historical CAD risk analysis of user-supplied dated prices converted using same-date published FX observations. The APIs share the existing risk and currency-valuation engines, reject unavailable or stale published inputs, and return aligned observation provenance. A dated CAD portfolio research API additionally exposes in-sample optimization and efficient frontier, separate walk-forward strategies with transaction costs, optional benchmark comparison and historical stress-window replay. These backend features are implemented; availability depends on validated published observations and supplied prices.
 
-The [official dataset catalog](ai-service/app/market_catalog.py) supports USD/CAD, EUR/CAD, GBP/CAD, Canadian 2-, 5- and 10-year benchmark bond yields, and annual SEC EDGAR total assets for AAPL, MSFT and NVDA. The Market Explorer exposes historical charts, source attribution, observation dates, freshness and ingestion status. Validated observations are cached and can be archived in PostgreSQL with a weekday GitHub Actions workflow, atomic upserts and explicit last-good fallback. The FX and bond adapters require no API keys; SEC requires a valid contact User-Agent, and scheduled archiving requires a database URL. The archive stores bounded snapshots, not an append-only tick warehouse. Opt-in TradingView charts remain provider-hosted; authorized historical closing prices can be explored locally from CSV. No synthetic prices replace unavailable published data. See [public market data operations](docs/public-market-data.md).
+The [official dataset catalog](ai-service/app/market_catalog.py) supports USD/CAD, EUR/CAD, GBP/CAD, Canadian 2-, 5- and 10-year benchmark bond yields (Statistics Canada), U.S. Treasury 2-, 5- and 10-year par yields, and annual SEC EDGAR total assets for AAPL, MSFT and NVDA. The Market Explorer exposes historical charts, source attribution, observation dates, freshness and ingestion status. Validated observations are cached and can be archived in PostgreSQL with a weekday GitHub Actions workflow, atomic upserts and explicit last-good fallback. The FX and bond adapters require no API keys; SEC requires a valid contact User-Agent, and scheduled archiving requires a database URL. The archive stores bounded snapshots, not an append-only tick warehouse. Opt-in TradingView charts remain provider-hosted; authorized historical closing prices can be explored locally from CSV. No synthetic prices replace unavailable published data. See [public market data operations](docs/public-market-data.md).
 
 The FastAPI [Finnhub adapter](ai-service/app/market_data.py) provides server-side quote, candle-history and symbol-search endpoints with bounded caching. Authenticated account insights retrieve saved holdings and provider quotes on the server; invalid or unavailable quotes fail explicitly rather than substituting demo prices.
 
@@ -141,7 +167,7 @@ Privacy masking is not anonymization: ticker symbols, ranks, asset classes and r
 
 ### Financial MCP tools
 
-The local read-only Model Context Protocol (MCP) server exposes the same deterministic portfolio analytics used by the assistant: summary, allocation, concentration, top movers and recent activity.
+The local read-only Model Context Protocol (MCP) server exposes the same deterministic portfolio analytics used by the assistant: summary, allocation, concentration, top movers and recent activity. See [server implementation](ai-service/app/mcp_server.py), [launcher](ai-service/run_mcp.py), [client configuration](.mcp.json) and [shared-calculation regression tests](ai-service/tests/test_mcp_server.py).
 
 ### Authenticated financial AI and AWS Bedrock AgentCore
 
@@ -247,7 +273,7 @@ flowchart TD
 
     H --> DB[("PostgreSQL · users and holdings")]
     M -.-> MD["Finnhub · optional"]
-    M --> PUBLIC["Public dataset catalog · Bank of Canada / SEC"]
+    M --> PUBLIC["Public dataset catalog · Bank of Canada / Statistics Canada / U.S. Treasury / SEC"]
     PUBLIC --> ARCHIVE[("Public market snapshots")]
     INGEST["Scheduled ingestion · GitHub Actions"] --> ARCHIVE
     AG["External AI client"] --> MCP["Local read-only MCP server"]
@@ -279,6 +305,7 @@ Docker Compose defines local web/API services; GitHub Actions builds and publish
 
 | Evidence | What it establishes |
 | --- | --- |
+| Latest merged source commit `76c2e03` | [CI](https://github.com/FarnazNK/finvision/actions/runs/49190166854): 160 frontend + 321 backend passed, 1 backend skipped; 11 separate AgentCore tests passed; 20/20 offline evaluations. [Pages](https://github.com/FarnazNK/finvision/actions/runs/49190166759), security, Docker and Kubernetes passed; [mobile browser journey failed](https://github.com/FarnazNK/finvision/actions/runs/49190166798). |
 | Earlier reviewed source commit | [Application CI](https://github.com/FarnazNK/finvision/actions/runs/48876909959), [security](https://github.com/FarnazNK/finvision/actions/runs/48876909927), [browser journeys](https://github.com/FarnazNK/finvision/actions/runs/48876909904), [Kubernetes manifest validation](https://github.com/FarnazNK/finvision/actions/runs/48876909909), [public demo deployment](https://github.com/FarnazNK/finvision/actions/runs/48876909898) and [Docker publishing](https://github.com/FarnazNK/finvision/actions/runs/48876909869) passed for commit `8990a06` |
 | 371 application tests (earlier merged run) | [Verified merged CI run](https://github.com/FarnazNK/finvision/actions/runs/47595659443): 119 frontend and 252 backend passed; 1 backend test skipped |
 | 79 quantitative tests (included in backend count) | Independent numerical references, analytical solutions, statistical checks and no-look-ahead tests |
@@ -353,7 +380,7 @@ The public Watchlist uses opt-in TradingView-hosted quote widgets for a fixed ca
 
 The Market Explorer's opt-in TradingView displays include a selected-instrument quote/summary, price chart, multi-instrument market snapshot and company fundamentals for a fixed catalog including the default watchlist. These are provider-hosted displays, not a native historical price or fundamentals feed. Availability, delays and applicable terms remain provider-dependent. Finnhub remains an optional backend integration; the public demo does not depend on it. Its personal-use free plan does not itself authorize public redistribution.
 
-Bank of Canada daily FX and yields may also be fetched directly by the browser when the API is unavailable or stale. This key-free fallback validates observations and labels provenance; it does not generate synthetic substitutes.
+Bank of Canada daily FX may also be fetched directly by the browser when the API is unavailable or stale. This key-free fallback validates observations and labels provenance; it does not generate synthetic substitutes.
 
 ### Market data pipeline
 
