@@ -19,21 +19,6 @@ const inView = { initial: 'hidden', whileInView: 'show', viewport: { once: true,
 const MCP_DOCS_URL =
   'https://github.com/FarnazNK/finvision#financial-mcp-tools';
 
-const STACK = [
-  {
-    label: 'Frontend',
-    items: ['React', 'TypeScript', 'Zustand', 'Zod', 'immer', 'three.js', 'Recharts'],
-  },
-  {
-    label: 'Backend & AI',
-    items: ['Python', 'FastAPI', 'Pydantic', 'SQLAlchemy', 'PostgreSQL', 'JWT auth', 'Anthropic tool use', 'MCP server'],
-  },
-  {
-    label: 'Delivery',
-    items: ['Docker', 'Kubernetes', 'GitHub Actions', 'Jest', 'pytest', 'CodeQL', 'Prometheus/Grafana'],
-  },
-];
-
 export function LandingPage() {
   const theme = useTheme();
   // Same seeded model as the dashboard, so the two pages show the same portfolio.
@@ -121,12 +106,6 @@ export function LandingPage() {
           </SceneWrap>
         </Hero>
 
-        <Stats aria-label="At a glance">
-          <Stat><StatValue>5</StatValue><StatLabel>portfolio analytics tools</StatLabel></Stat>
-          <Stat><StatValue>Cited</StatValue><StatLabel>AI answers show their sources</StatLabel></Stat>
-          <Stat><StatValue>3</StatValue><StatLabel>published CAD FX pairs</StatLabel></Stat>
-          <Stat><StatValue>6</StatValue><StatLabel>government yield series</StatLabel></Stat>
-        </Stats>
 
         <Section id="features" aria-labelledby="features-heading">
           <SectionHead variants={revealItem} {...inView}>
@@ -199,30 +178,6 @@ export function LandingPage() {
           </Steps>
         </Section>
 
-        <Section id="stack" aria-labelledby="stack-heading">
-          <SectionHead variants={revealItem} {...inView}>
-            <Eyebrow>Under the hood</Eyebrow>
-            <SectionTitle id="stack-heading">How FinVision is built</SectionTitle>
-            <SectionIntro>
-              A typed React frontend and a Python API, tested on every change and shipped as containers.
-            </SectionIntro>
-          </SectionHead>
-          <StackGrid variants={revealGroup} {...inView}>
-            {STACK.map((group) => (
-              <StackCard key={group.label} variants={revealItem}>
-                <StackLabel>{group.label}</StackLabel>
-                <TechList>
-                  {group.items.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </TechList>
-              </StackCard>
-            ))}
-          </StackGrid>
-          <SourceLink href="https://github.com/FarnazNK/finvision" target="_blank" rel="noreferrer">
-            View the source on GitHub →
-          </SourceLink>
-        </Section>
 
       </main>
 
@@ -651,41 +606,6 @@ const AllocBar = styled.div`
   }
 `;
 
-/* ---------- stats ---------- */
-
-const Stats = styled.section`
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  border: 1px solid ${({ theme }) => theme.color.border};
-  border-radius: ${({ theme }) => theme.radius.xl};
-  background: ${({ theme }) => theme.color.surface};
-  overflow: hidden;
-
-  @media (max-width: 760px) { grid-template-columns: repeat(2, 1fr); }
-`;
-
-const Stat = styled.div`
-  padding: ${({ theme }) => `${theme.space[6]} ${theme.space[5]}`};
-  & + & { border-left: 1px solid ${({ theme }) => theme.color.border}; }
-
-  @media (max-width: 760px) {
-    &:nth-child(3) { border-left: none; }
-    &:nth-child(n + 3) { border-top: 1px solid ${({ theme }) => theme.color.border}; }
-  }
-`;
-
-const StatValue = styled.div`
-  font-size: ${({ theme }) => theme.fontSize['2xl']};
-  font-weight: ${({ theme }) => theme.fontWeight.bold};
-  letter-spacing: -0.03em;
-`;
-
-const StatLabel = styled.div`
-  margin-top: 2px;
-  color: ${({ theme }) => theme.color.textMuted};
-  font-size: ${({ theme }) => theme.fontSize.sm};
-`;
-
 /* ---------- sections ---------- */
 
 const Section = styled.section`
@@ -816,55 +736,6 @@ const StepTitle = styled.h3`
 const StepText = styled.p`
   color: ${({ theme }) => theme.color.textMuted};
   line-height: 1.6;
-`;
-
-const StackGrid = styled(motion.div)`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: ${({ theme }) => theme.space[4]};
-
-  @media (min-width: 760px) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-`;
-
-const StackCard = styled(motion.div)`
-  padding: ${({ theme }) => theme.space[6]};
-  border: 1px solid ${({ theme }) => theme.color.border};
-  border-radius: ${({ theme }) => theme.radius.xl};
-  background: ${({ theme }) => theme.color.surface};
-`;
-
-const StackLabel = styled.h3`
-  margin: 0 0 ${({ theme }) => theme.space[4]};
-  font-size: ${({ theme }) => theme.fontSize.sm};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: ${({ theme }) => theme.color.textMuted};
-`;
-
-const TechList = styled.ul`
-  display: flex;
-  flex-wrap: wrap;
-  gap: ${({ theme }) => theme.space[2]};
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  li {
-    padding: 4px 10px;
-    border: 1px solid ${({ theme }) => theme.color.border};
-    border-radius: 999px;
-    color: ${({ theme }) => theme.color.text};
-    font-size: ${({ theme }) => theme.fontSize.sm};
-  }
-`;
-
-const SourceLink = styled.a`
-  display: inline-block;
-  margin-top: ${({ theme }) => theme.space[6]};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
 `;
 
 const Footer = styled.footer`
