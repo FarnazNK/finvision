@@ -1,4 +1,5 @@
-import { lazy, Suspense, useMemo, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, type PointerEvent, type ReactNode } from 'react';
+import { motion, MotionConfig, type Variants } from 'motion/react';
 import { Link } from 'react-router-dom';
 import styled, { css, keyframes, useTheme } from 'styled-components';
 import { BrandLogo } from '@/components/brand/BrandLogo';
@@ -7,6 +8,13 @@ import { formatMoney } from '@/utils/format';
 
 // three.js is ~150 kB gzipped, so the scene loads after the page text is on screen.
 const PortfolioScene = lazy(() => import('@/components/three/PortfolioScene'));
+
+const revealGroup: Variants = { hidden: {}, show: { transition: { staggerChildren: 0.06 } } };
+const revealItem: Variants = {
+  hidden: { opacity: 0, y: 18 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.2, 0, 0, 1] } },
+};
+const inView = { initial: 'hidden', whileInView: 'show', viewport: { once: true, amount: 0.15 } } as const;
 
 const MCP_DOCS_URL =
   'https://github.com/FarnazNK/finvision#use-finvision-from-a-coding-agent-mcp';
@@ -43,6 +51,7 @@ export function LandingPage() {
   );
 
   return (
+    <MotionConfig reducedMotion="user">
     <Page>
       <SkipLink href="#main">Skip to content</SkipLink>
 
@@ -61,6 +70,7 @@ export function LandingPage() {
 
       <main id="main">
         <Hero>
+          <Aurora aria-hidden="true"><span /><span /><span /></Aurora>
           <HeroText>
             <Pill>
               <Dot aria-hidden="true" /> AI research with cited sources
@@ -119,12 +129,12 @@ export function LandingPage() {
         </Stats>
 
         <Section id="features" aria-labelledby="features-heading">
-          <SectionHead>
+          <SectionHead variants={revealItem} {...inView}>
             <Eyebrow>Features</Eyebrow>
             <SectionTitle id="features-heading">Everything you need to understand your investments</SectionTitle>
             <SectionIntro>No more spreadsheets or jumping between five market websites.</SectionIntro>
           </SectionHead>
-          <FeatureGrid>
+          <FeatureGrid variants={revealGroup} {...inView}>
             <Feature
               icon={<path d="M4 19V9m6 10V5m6 14v-7m4 7H2" />}
               title="Portfolio overview"
@@ -166,22 +176,22 @@ export function LandingPage() {
         </Section>
 
         <Section id="how-it-works" aria-labelledby="how-heading">
-          <SectionHead>
+          <SectionHead variants={revealItem} {...inView}>
             <Eyebrow>How it works</Eyebrow>
             <SectionTitle id="how-heading">From sign-up to insight in three steps</SectionTitle>
           </SectionHead>
-          <Steps>
-            <Step>
+          <Steps variants={revealGroup} {...inView}>
+            <Step variants={revealItem}>
               <StepNum>1</StepNum>
               <StepTitle>Create your account</StepTitle>
               <StepText>Sign up with your email. It takes under a minute and costs nothing.</StepText>
             </Step>
-            <Step>
+            <Step variants={revealItem}>
               <StepNum>2</StepNum>
               <StepTitle>Add your holdings</StepTitle>
               <StepText>Enter your positions and transactions. FinVision does the math for you.</StepText>
             </Step>
-            <Step>
+            <Step variants={revealItem}>
               <StepNum>3</StepNum>
               <StepTitle>Ask and explore</StepTitle>
               <StepText>Review your dashboard, follow markets, and ask AI for context with sources.</StepText>
@@ -190,16 +200,16 @@ export function LandingPage() {
         </Section>
 
         <Section id="stack" aria-labelledby="stack-heading">
-          <SectionHead>
+          <SectionHead variants={revealItem} {...inView}>
             <Eyebrow>Under the hood</Eyebrow>
             <SectionTitle id="stack-heading">How FinVision is built</SectionTitle>
             <SectionIntro>
               A typed React frontend and a Python API, tested on every change and shipped as containers.
             </SectionIntro>
           </SectionHead>
-          <StackGrid>
+          <StackGrid variants={revealGroup} {...inView}>
             {STACK.map((group) => (
-              <StackCard key={group.label}>
+              <StackCard key={group.label} variants={revealItem}>
                 <StackLabel>{group.label}</StackLabel>
                 <TechList>
                   {group.items.map((item) => (
@@ -234,6 +244,7 @@ export function LandingPage() {
         </Disclaimer>
       </Footer>
     </Page>
+    </MotionConfig>
   );
 }
 
@@ -245,9 +256,16 @@ type FeatureProps = {
   link?: { href: string; label: string };
 };
 
+/** Spotlight follows the pointer (Vengeance UI / Forge UI style card). */
+function spotlight(e: PointerEvent<HTMLElement>) {
+  const box = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty('--spot-x', `${e.clientX - box.left}px`);
+  e.currentTarget.style.setProperty('--spot-y', `${e.clientY - box.top}px`);
+}
+
 function Feature({ icon, title, text, wide = false, link }: FeatureProps) {
   return (
-    <FeatureCard $wide={wide}>
+    <FeatureCard $wide={wide} variants={revealItem} whileHover={{ y: -3 }} onPointerMove={spotlight}>
       <FeatureIcon aria-hidden="true">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           {icon}
@@ -283,6 +301,17 @@ const rise = keyframes`
 const float = keyframes`
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-8px); }
+`;
+
+const drift = keyframes`
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(6%, -4%, 0) scale(1.08); }
+  66% { transform: translate3d(-5%, 5%, 0) scale(0.95); }
+`;
+
+const sweep = keyframes`
+  from { transform: translateX(-120%) skewX(-20deg); }
+  to { transform: translateX(220%) skewX(-20deg); }
 `;
 
 const shimmer = keyframes`
@@ -390,10 +419,24 @@ const ButtonLink = styled(Link)<{ $size?: 'sm' | 'lg'; $variant?: BtnVariant }>`
         `;
       default:
         return css`
+          position: relative;
+          overflow: hidden;
           background: ${theme.color.primary};
           color: ${theme.color.primaryText};
           box-shadow: 0 6px 20px ${theme.color.primary}40;
           &:hover { background: ${theme.color.primaryHover}; box-shadow: 0 10px 28px ${theme.color.primary}55; }
+          /* Uiverse-style light sweep on hover. */
+          &::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            width: 40%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+            transform: translateX(-120%) skewX(-20deg);
+            pointer-events: none;
+          }
+          &:hover::after { animation: ${sweep} 700ms ease-out; }
+          @media (prefers-reduced-motion: reduce) { &:hover::after { animation: none; } }
         `;
     }
   }}
@@ -412,6 +455,8 @@ const Arrow = styled.span`
 /* ---------- hero ---------- */
 
 const Hero = styled.section`
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   align-items: center;
@@ -423,6 +468,34 @@ const Hero = styled.section`
     padding-top: ${({ theme }) => theme.space[6]};
     gap: ${({ theme }) => theme.space[4]};
   }
+`;
+
+/** Drifting aurora and fading grid behind the hero (Vengeance UI style), static for reduced motion. */
+const Aurora = styled.div`
+  position: absolute;
+  inset: -80px 0 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background-image:
+    linear-gradient(${({ theme }) => theme.color.border} 1px, transparent 1px),
+    linear-gradient(90deg, ${({ theme }) => theme.color.border} 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 35%, #000 20%, transparent 75%);
+  span {
+    position: absolute;
+    width: 46vw;
+    max-width: 620px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.32;
+    animation: ${drift} 18s ease-in-out infinite;
+  }
+  span:nth-child(1) { top: -10%; left: 2%; background: ${({ theme }) => theme.color.primary}; }
+  span:nth-child(2) { top: 20%; right: 0; background: ${({ theme }) => theme.color.success}; opacity: 0.18; animation-delay: -6s; }
+  span:nth-child(3) { bottom: -30%; left: 35%; background: ${({ theme }) => theme.color.info}; opacity: 0.16; animation-delay: -12s; }
+  @media (prefers-reduced-motion: reduce) { span { animation: none; } }
 `;
 
 const HeroText = styled.div`
@@ -645,7 +718,7 @@ const Section = styled.section`
   @media (max-width: 520px) { padding-top: ${({ theme }) => theme.space[16]}; }
 `;
 
-const SectionHead = styled.div`
+const SectionHead = styled(motion.div)`
   max-width: 640px;
   margin-bottom: ${({ theme }) => theme.space[10]};
 `;
@@ -672,7 +745,7 @@ const SectionIntro = styled.p`
   line-height: 1.6;
 `;
 
-const FeatureGrid = styled.div`
+const FeatureGrid = styled(motion.div)`
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: ${({ theme }) => theme.space[4]};
@@ -681,23 +754,23 @@ const FeatureGrid = styled.div`
   @media (max-width: 560px) { grid-template-columns: 1fr; }
 `;
 
-const FeatureCard = styled.article<{ $wide?: boolean }>`
+const FeatureCard = styled(motion.article)<{ $wide?: boolean }>`
   ${({ $wide }) => $wide && css`grid-column: 1 / -1;`}
+  position: relative;
   padding: ${({ theme }) => theme.space[6]};
   border: 1px solid ${({ theme }) => theme.color.border};
   border-radius: ${({ theme }) => theme.radius.xl};
-  background: ${({ theme }) => theme.color.surface};
-  transition: transform ${({ theme }) => theme.motion.base}, border-color ${({ theme }) => theme.motion.base},
-    box-shadow ${({ theme }) => theme.motion.base};
+  background:
+    radial-gradient(360px circle at var(--spot-x, 50%) var(--spot-y, -40%), ${({ theme }) => theme.color.primary}1f, transparent 70%),
+    ${({ theme }) => theme.color.surface};
+  transition: border-color ${({ theme }) => theme.motion.base}, box-shadow ${({ theme }) => theme.motion.base};
 
   &:hover {
-    transform: translateY(-3px);
     border-color: ${({ theme }) => theme.color.borderStrong};
     box-shadow: ${({ theme }) => theme.shadow.md};
   }
   @media (prefers-reduced-motion: reduce) {
-    transition: none;
-    &:hover { transform: none; }
+    background: ${({ theme }) => theme.color.surface};
   }
 `;
 
@@ -729,7 +802,7 @@ const FeatureLink = styled.a`
   font-weight: ${({ theme }) => theme.fontWeight.semibold};
 `;
 
-const Steps = styled.ol`
+const Steps = styled(motion.ol)`
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: ${({ theme }) => theme.space[6]};
@@ -741,7 +814,7 @@ const Steps = styled.ol`
   @media (max-width: 760px) { grid-template-columns: 1fr; }
 `;
 
-const Step = styled.li`
+const Step = styled(motion.li)`
   position: relative;
   padding-top: ${({ theme }) => theme.space[5]};
   border-top: 2px solid ${({ theme }) => theme.color.border};
@@ -768,7 +841,7 @@ const StepText = styled.p`
   line-height: 1.6;
 `;
 
-const StackGrid = styled.div`
+const StackGrid = styled(motion.div)`
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: ${({ theme }) => theme.space[4]};
@@ -778,7 +851,7 @@ const StackGrid = styled.div`
   }
 `;
 
-const StackCard = styled.div`
+const StackCard = styled(motion.div)`
   padding: ${({ theme }) => theme.space[6]};
   border: 1px solid ${({ theme }) => theme.color.border};
   border-radius: ${({ theme }) => theme.radius.xl};
