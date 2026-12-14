@@ -393,7 +393,7 @@ const Controls = styled.div`display: flex; flex-wrap: wrap; gap: 12px; align-ite
 `;
 
 
-const ResearchStack=styled.div`display:grid;gap:14px;min-width:0;`;
+const ResearchStack=styled.div`display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;`;
 const Small=styled.span`font-size:11px;color:${({theme})=>theme.color.textMuted};overflow-wrap:anywhere;`;
 const ResearchHeader=styled.div`
   display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;

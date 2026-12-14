@@ -62,6 +62,8 @@ const List = styled.div`
   display: flex;
   gap: 4px;
   overflow-x: auto;
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
   border-bottom: 1px solid ${({ theme }) => theme.color.border};
   scrollbar-width: none;
@@ -96,6 +98,7 @@ const Indicator = styled(motion.span)`
 
 const Panel = styled.div`
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   min-width: 0;
   padding-top: 16px;
