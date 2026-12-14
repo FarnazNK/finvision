@@ -89,7 +89,7 @@ export function LandingPage() {
               <PortfolioScene colors={sceneColors} />
             </Suspense>
             <FloatCard $pos="top" aria-hidden="true">
-              <FloatLabel>Demo portfolio</FloatLabel>
+              <FloatLabel>Illustrative portfolio</FloatLabel>
               <FloatValue>{formatMoney(Math.round(headline.value)).replace(/\.00$/, '')}</FloatValue>
               <FloatDelta>
                 {headline.pastYearPct >= 0 ? '▲' : '▼'} {Math.abs(headline.pastYearPct * 100).toFixed(1)}% past year

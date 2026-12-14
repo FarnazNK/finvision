@@ -2,6 +2,7 @@ import { makeStore } from '@/app/store';
 import {
   selectAllocationByAssetClass,
   selectDayChange,
+  selectDayChangePct,
   selectHoldingsCount,
   selectTotalCostBasis,
   selectTotalGain,
@@ -80,6 +81,21 @@ describe('portfolio selectors', () => {
     // For cash: 0
     const dayChange = selectDayChange(store.getState());
     expect(dayChange).toBeCloseTo(23.529 + -19.598, 1);
+  });
+
+  test.each([[110, 0.1], [90, -0.1]])('day return uses previous value for price %s', (price, expected) => {
+    const store = makeStore({ portfolio: {
+      holdings: [{ ...baseHoldings[0], quantity: 1, price, dayChangePct: expected }],
+      curve: [], lastUpdated: null, loading: false, error: null,
+    } });
+    expect(selectDayChangePct(store.getState())).toBeCloseTo(expected, 10);
+  });
+
+  test('day return includes cash and uses aggregate previous value', () => {
+    const store = withHoldings();
+    const state = store.getState();
+    const delta = selectDayChange(state);
+    expect(selectDayChangePct(state)).toBeCloseTo(delta / (6100 - delta), 10);
   });
 
   test('selectAllocationByAssetClass groups and sorts by value desc', () => {

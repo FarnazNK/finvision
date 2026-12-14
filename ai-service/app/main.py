@@ -31,7 +31,6 @@ from .market_data import FinnhubClient, MarketDataError
 from .public_market_data import FxDays, FxSeries, PublicFxClient
 from .market_catalog import CATALOG, CatalogProvider, presentation, series_source
 from .market_archive import configured_archive, utc_now
-from . import closing_prices
 from .equity_history import SYMBOLS as EQUITY_SYMBOLS, series_key as equity_series_key, present_equity, TERMS as IEX_TERMS, ATTRIBUTION as IEX_ATTRIBUTION
 from .market_quant import PublishedFxRiskRequest, PublishedPortfolioResearchRequest, cad_portfolio_risk, cad_portfolio_research, fx_basket_risk, yield_curve_report
 from .market_catalog import today as market_today
@@ -402,43 +401,11 @@ def public_equity_history(symbol: str, days: int = 90, _: None = Depends(enforce
         raise HTTPException(status_code=503, detail="Historical equity data unavailable for requested range") from exc
 
 
-CLOSING_REFRESH_SECONDS = 12 * 3600
-
-
-def _closing_refresh_due(stored: dict | None) -> bool:
-    """At most one Tiingo request per symbol per 12 hours, keeping well inside the free tier."""
-    if not stored:
-        return True
-    try:
-        previous = datetime.fromisoformat(stored["last_attempt"])
-    except (KeyError, TypeError, ValueError):
-        return True
-    return (datetime.now(timezone.utc) - previous).total_seconds() >= CLOSING_REFRESH_SECONDS
-
-
 @app.get("/api/markets/closing-prices")
 def public_closing_prices(_: None = Depends(enforce_rate_limit)) -> dict:
-    """Tiingo daily closes, read through the archive with the server-side key; never a simulation."""
-    payloads = {}
-    api_key = os.getenv("TIINGO_API_KEY", "").strip()
-    for symbol in closing_prices.SYMBOLS:
-        key = closing_prices.series_key(symbol)
-        stored = _archive_entry(key)
-        if api_key and market_archive is not None and _closing_refresh_due(stored):
-            attempted = utc_now()
-            try:
-                fresh = closing_prices.fetch(symbol, api_key)
-            except MarketDataError:
-                _archive_record(key, None, attempted)
-                market_log.warning("closing_prices_fetch_failed series=%s", key)
-            else:
-                _archive_record(key, fresh, attempted)
-                stored = {"payload": fresh}
-        payloads[symbol] = stored["payload"] if stored else None
-    try:
-        return closing_prices.present(payloads)
-    except MarketDataError as exc:
-        raise HTTPException(status_code=503, detail="No closing prices available") from exc
+    """Disabled until public storage and redistribution rights are established."""
+    # Fail closed even if an old key or previously archived prices still exist.
+    raise HTTPException(status_code=503, detail="Public equity closing prices unavailable")
 
 
 @app.get("/api/markets/pipeline-status")

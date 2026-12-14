@@ -57,24 +57,11 @@ and an append-only ingestion history are not implemented. The archive is not
 connected to the portfolio risk engine yet. Verify against synthetic fixtures,
 then perform live checks after approved configuration and deployment.
 
-## Daily closing prices (Tiingo)
+## Daily closing prices (disabled)
 
-The sample portfolio is valued at real end-of-day prices when the archive holds
-Tiingo snapshots. The scheduled ingestion job fetches about two years of daily
-`close` and `adjClose` for VTI, VXUS, BND, AAPL, MSFT, GLD, NVDA, TSLA, GOOGL,
-BRK.B, SPY and AMZN when the `TIINGO_API_KEY` repository secret is set (a free
-Tiingo account key). The key is sent as an `Authorization` header, never in the URL.
+The former Tiingo adapter is disconnected from the public API and scheduled ingestion. `GET /api/markets/closing-prices` returns HTTP 503 without reading archived prices or contacting Tiingo, even when an old key is configured. The public frontend no longer requests it. The sample dashboard and Portfolio Lab use clearly labeled synthetic data. TradingView widgets and official datasets are unchanged.
 
-GET /api/markets/closing-prices serves the revalidated archive. When the API's own
-environment has `TIINGO_API_KEY` and an archive database, it also reads through:
-a symbol is refetched at most once per 12 hours (failures included), so traffic
-never multiplies Tiingo requests. The key never reaches the browser or responses. Symbols with invalid or missing data are omitted; with no
-data it returns HTTP 503. The dashboard switches to these prices only when every
-invested holding is covered, so provider and simulated prices are never mixed;
-otherwise it stays on simulated prices and says so. Portfolio Lab backtests use
-`adjClose` (split and dividend adjusted) when every selected asset is covered.
-Tiingo's free plan is licensed for personal use; a commercial deployment needs a
-commercial Tiingo licence. Attribution is shown wherever these prices are used.
+Do not enable Tiingo storage or redistribution until appropriate rights are documented. Remove unused credentials from Vercel and GitHub Actions; separately review and remove any legacy Tiingo archive rows through an authorized operator process. This code change does not delete production data. See [Tiingo terms](https://www.tiingo.com/tos/).
 
 ## Read-through archive and native historical equities
 
