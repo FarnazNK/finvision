@@ -34,36 +34,6 @@ jobs:
             sleep 1
           done
           python tests/browser_ui.py
-      - name: Export public README captures
-        run: |
-          python - <<'PY'
-          from playwright.sync_api import sync_playwright, expect
-          from pathlib import Path
-          import base64
-          root = Path("ui-artifacts")
-          with sync_playwright() as playwright:
-              browser = playwright.chromium.launch()
-              page = browser.new_page(viewport={"width":1440,"height":900},reduced_motion="reduce")
-              page.route("https://**/*",lambda route:route.abort())
-              for name,path in [("landing","/"),("dashboard","/app"),("holdings","/holdings"),("markets","/markets"),("research","/research"),("portfolio-lab","/portfolio-lab"),("system-health","/system-health"),("transactions","/transactions"),("watchlist","/watchlist")]:
-                  page.goto("http://127.0.0.1:4173"+path)
-                  expect(page.locator("h1").first).to_be_visible()
-                  page.evaluate("document.fonts.ready")
-                  page.wait_for_timeout(400)
-                  page.screenshot(path=str(root/(name+".jpg")),type="jpeg",quality=78,animations="disabled")
-              page.close()
-              mobile=browser.new_page(viewport={"width":390,"height":900},reduced_motion="reduce")
-              mobile.route("https://**/*",lambda route:route.abort())
-              mobile.goto("http://127.0.0.1:4173/app")
-              expect(mobile.get_by_role("heading",name="Portfolio overview")).to_be_visible()
-              mobile.screenshot(path=str(root/"mobile.jpg"),type="jpeg",quality=78,animations="disabled")
-              mobile.close()
-              browser.close()
-          for name in ["landing","dashboard","holdings","markets","research","portfolio-lab","system-health","transactions","watchlist","mobile"]:
-              data=base64.b64encode((root/(name+".jpg")).read_bytes()).decode()
-              for i in range(0,len(data),2048):
-                  print("README_CAPTURE "+name+" "+str(i//2048)+" "+data[i:i+2048],flush=True)
-          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
