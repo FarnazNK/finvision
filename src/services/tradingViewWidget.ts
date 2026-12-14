@@ -5,7 +5,9 @@ export const TRADINGVIEW_SANDBOX = 'allow-scripts allow-same-origin allow-popups
 
 export type TradingViewWidget = 'ticker-tape' | 'advanced-chart' | 'symbol-info' | 'financials' | 'market-overview';
 
+// Some widgets (symbol-info) read the symbol only from the query string and ignore it in the hash.
 export function tradingViewWidgetUrl(kind: TradingViewWidget, settings: Record<string, unknown>): string {
-  return 'https://www.tradingview-widget.com/embed-widget/' + kind + '/?locale=en#' +
+  const symbol = typeof settings.symbol === 'string' ? '&symbol=' + encodeURIComponent(settings.symbol) : '';
+  return 'https://www.tradingview-widget.com/embed-widget/' + kind + '/?locale=en' + symbol + '#' +
     encodeURIComponent(JSON.stringify(settings));
 }

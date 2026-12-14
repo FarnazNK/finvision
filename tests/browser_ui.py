@@ -126,6 +126,18 @@ with sync_playwright() as playwright:
         expect(page.get_by_role("heading", name="Market Explorer", exact=True)).to_be_visible()
         expect(page.get_by_role("heading", name="Show live stock and ETF prices")).to_be_visible()
         assert page.locator("iframe[title^='TradingView']").count() == 0
+        page.route("https://www.tradingview-widget.com/**", lambda route: route.abort())
+        page.get_by_role("button", name="Show live prices", exact=True).click()
+        chart = page.locator("iframe[title='TradingView stock chart']")
+        expect(chart).to_be_attached()
+        page.evaluate("window.__tvChart = document.querySelector(\"iframe[title='TradingView stock chart']\")")
+        page.locator("#stock-explorer-symbol").select_option("NASDAQ:MSFT")
+        expect(page.get_by_role("heading", name="Microsoft Corporation (MSFT)")).to_be_visible()
+        assert "MSFT" in chart.get_attribute("src")
+        # Only the URL hash changes between symbols, so the frame must be replaced to load the new widget.
+        assert page.evaluate("document.querySelector(\"iframe[title='TradingView stock chart']\") !== window.__tvChart")
+        page.get_by_role("button", name="Turn off live prices", exact=True).click()
+        assert page.locator("iframe[title^='TradingView']").count() == 0
         page.get_by_role("tab", name="Demo prices", exact=True).click()
         expect(page.get_by_role("tab", name="Demo prices", exact=True)).to_have_attribute("aria-selected", "true")
         expect(page.get_by_role("heading", name="Demo price explorer")).to_be_visible()
