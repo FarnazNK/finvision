@@ -104,14 +104,14 @@ export function PortfolioLabPage() {
       const response = await fetch(API_BASE_URL + '/api/analytics/backtest', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(request), signal: AbortSignal.timeout(30000)});
       if (!response.ok) throw new Error('Backtest unavailable');
       const data = schema.parse(await response.json());
-      setResult({data, capital:Number(capital), label: Number(period) + ' out-of-sample trading periods · rebalance every ' + rebalance + ' periods · ' + cost + ' bps · synthetic ending 2025-12-31'});
+      setResult({data, capital:Number(capital), label: Number(period) + ' trading days · rebalanced every ' + rebalance + ' days · ' + cost + ' bps costs · simulated prices to 2025-12-31'});
     } catch { setError('Backtest unavailable. No substitute results were generated.'); }
     finally { setBusy(false); }
   }
   const fixed = result?.data.walkForward.strategies.fixed;
   const reference = result?.data.walkForward.strategies.equal_weight;
   return <Workspace>
-    <WorkspaceHeader><div><Eyebrow>Investment research</Eyebrow><h1>Portfolio Lab</h1><p>Build a hypothetical allocation, backtest it and save it in this browser · USD · not connected to an account</p></div><Controls><Action variant="secondary" disabled={busy} onClick={reset}>Reset sample</Action><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>save(true)}>Duplicate</Action><Button disabled={busy || !valid || !name.trim()} onClick={()=>save()}>Save changes</Button><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>downloadModel({mode:'synthetic',currency:'USD',portfolio:model(selected || 'export',name),backtest:result ?? null})}>Export</Action><Link to="/holdings">View demo holdings</Link></Controls></WorkspaceHeader>
+    <WorkspaceHeader><div><Eyebrow>Research</Eyebrow><h1>Portfolio Lab</h1><p>Build a hypothetical allocation, backtest it and save it in this browser · USD · not connected to an account</p></div><Controls><Action variant="secondary" disabled={busy} onClick={reset}>Reset sample</Action><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>save(true)}>Duplicate</Action><Button disabled={busy || !valid || !name.trim()} onClick={()=>save()}>Save changes</Button><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>downloadModel({mode:'synthetic',currency:'USD',portfolio:model(selected || 'export',name),backtest:result ?? null})}>Export</Action><Link to="/holdings">View demo holdings</Link></Controls></WorkspaceHeader>
     <Warning>All changes are hypothetical. Saved models stay in this browser, not in an account. No trades or account changes.</Warning>
     <Card title="Sample portfolio" description="Choose a saved hypothetical model, or edit the current model.">
       <Form>
@@ -123,7 +123,7 @@ export function PortfolioLabPage() {
     </Card>
     <TwoColumns>
       <Card title="Holdings & weights" description="Set target weights for this simulation.">
-        <Controls><Select aria-label="Asset to add" value={addSymbol} disabled={busy} onChange={e=>setAddSymbol(e.target.value)}><option value="">Select a synthetic asset</option>{catalog.filter(h=>!symbols.includes(h.symbol)).map(h=><option key={h.symbol} value={h.symbol}>{h.symbol} · {h.name}</option>)}</Select><Action variant="secondary" disabled={busy || !addSymbol || symbols.includes(addSymbol)} onClick={addAsset}>Add asset</Action></Controls>
+        <Controls><Select aria-label="Asset to add" value={addSymbol} disabled={busy} onChange={e=>setAddSymbol(e.target.value)}><option value="">Choose an asset</option>{catalog.filter(h=>!symbols.includes(h.symbol)).map(h=><option key={h.symbol} value={h.symbol}>{h.symbol} · {h.name}</option>)}</Select><Action variant="secondary" disabled={busy || !addSymbol || symbols.includes(addSymbol)} onClick={addAsset}>Add asset</Action></Controls>
         <Muted>Scroll the holdings table horizontally on narrow screens.</Muted>
         <TableScroll $minWidth={600} tabIndex={0} role="region" aria-label="Editable allocation table"><table><thead><tr><th>Asset</th><th>Asset class</th><th>Target weight (%)</th><th>Model value</th><th>Remove</th></tr></thead>
           <tbody>{assets.map((asset,i) => <tr key={asset.symbol}><td><strong>{asset.symbol}</strong><Muted>{asset.name}</Muted></td><td>{ASSET_CLASS_LABEL[asset.assetClass]}</td><td><Field style={{minWidth:72}} aria-label={asset.symbol + ' weight (%)'} type="number" min="0" max="100" step="0.1" disabled={busy} value={weights[i]} onChange={e => {setWeights(old => old.map((v,j) => i === j ? e.target.value : v)); setResult(undefined);}} /></td><td>{valid ? formatMoney(Number(capital)*Number(weights[i])/100,{currency:'USD'}) : '—'}</td><td><Action variant="secondary" size="sm" aria-label={'Remove '+asset.symbol} disabled={busy || symbols.length<=2} onClick={()=>removeAsset(i)}>×</Action></td></tr>)}</tbody>
@@ -133,10 +133,10 @@ export function PortfolioLabPage() {
       <Card title="Analysis settings" description="Configure before running the backtest.">
         <Form>
           <label htmlFor="lab-capital">Initial investment (USD)<Field id="lab-capital" type="number" min="1" max="1000000000" value={capital} disabled={busy} onChange={e=>{setCapital(e.target.value);setResult(undefined);}} /></label>
-          <label htmlFor="lab-period">Backtest period<Select id="lab-period" value={period} disabled={busy} onChange={e=>{setPeriod(e.target.value);setResult(undefined);}}><option value="126">126 trading periods</option><option value="252">252 trading periods</option></Select></label>
-          <label htmlFor="lab-rebalance">Rebalancing<Select id="lab-rebalance" value={rebalance} disabled={busy} onChange={e=>{setRebalance(e.target.value);setResult(undefined);}}><option value="21">Every 21 trading periods</option><option value="63">Every 63 trading periods</option></Select></label>
+          <label htmlFor="lab-period">Backtest period<Select id="lab-period" value={period} disabled={busy} onChange={e=>{setPeriod(e.target.value);setResult(undefined);}}><option value="126">6 months (126 trading days)</option><option value="252">1 year (252 trading days)</option></Select></label>
+          <label htmlFor="lab-rebalance">Rebalancing<Select id="lab-rebalance" value={rebalance} disabled={busy} onChange={e=>{setRebalance(e.target.value);setResult(undefined);}}><option value="21">Monthly (every 21 trading days)</option><option value="63">Quarterly (every 63 trading days)</option></Select></label>
           <label htmlFor="lab-cost">Transaction cost (basis points)<Field id="lab-cost" type="number" min="0" max="500" value={cost} disabled={busy} onChange={e=>{setCost(e.target.value);setResult(undefined);}} /></label>
-          <Muted>Reference: equal-weight strategy, same synthetic data and costs. 63-period warm-up.</Muted>
+          <Muted>Compared with an equal-weight portfolio using the same simulated prices and costs.</Muted>
           <Action disabled={!valid || busy} onClick={()=>void run()}>{busy?'Running backtest…':'Run backtest'}</Action>
           {error && <p role="alert">{error}</p>}
         </Form>

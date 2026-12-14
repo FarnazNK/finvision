@@ -49,10 +49,8 @@ with sync_playwright() as playwright:
         page.route("https://**/*", lambda route: route.abort())
         page.goto(base + "/app")
         expect(page.get_by_role("heading", name="Portfolio overview")).to_be_visible()
-        expect(page.get_by_text("Simulated market data", exact=False).first).to_be_visible()
-        pause = page.get_by_role("button", name="Pause simulated price updates")
-        if pause.count():
-            pause.click()
+        expect(page.locator("main").get_by_text("Sample portfolio", exact=False).first).to_be_visible()
+        assert page.get_by_role("button", name="Pause simulated price updates").count() == 0
         if width < 768:
             menu = page.get_by_role("button", name="Open navigation")
             drawer = page.get_by_role("dialog", name="Navigation menu")
@@ -66,7 +64,7 @@ with sync_playwright() as playwright:
             assert drawer.bounding_box()["x"] <= 1, "Drawer must open on left"
             assert drawer.bounding_box()["width"] < width
             expect(drawer.get_by_role("link", name="Overview")).to_have_attribute("aria-current", "page")
-            expect(drawer.get_by_role("link", name="System Health")).to_be_visible()
+            expect(drawer.get_by_role("link", name="System status")).to_be_visible()
             page.screenshot(path=str(out / f"mobile-sidebar-{width}.png"), animations="disabled")
             page.keyboard.press("Escape")
             expect(drawer).not_to_be_visible()
@@ -138,18 +136,7 @@ with sync_playwright() as playwright:
         assert page.evaluate("document.querySelector(\"iframe[title='TradingView stock chart']\") !== window.__tvChart")
         page.get_by_role("button", name="Turn off live prices", exact=True).click()
         assert page.locator("iframe[title^='TradingView']").count() == 0
-        page.get_by_role("tab", name="Demo prices", exact=True).click()
-        expect(page.get_by_role("tab", name="Demo prices", exact=True)).to_have_attribute("aria-selected", "true")
-        expect(page.get_by_role("heading", name="Demo price explorer")).to_be_visible()
-        demo = page.get_by_role("list", name="Demo instruments")
-        expect(demo).to_be_visible()
-        demo.get_by_role("button").filter(has_text="MSFT").click()
-        expect(page.get_by_text("MSFT · Price analysis", exact=True)).to_be_visible()
-        expect(page.get_by_label("Simulated closing price chart")).to_be_visible()
-        page.get_by_role("button", name="1M", exact=True).click()
-        expect(page.get_by_role("button", name="1M", exact=True)).to_have_attribute("aria-pressed", "true")
-        page.get_by_label("Compare instrument").select_option("AAPL")
-        expect(page.get_by_text("Price · Indexed to 100", exact=True)).to_be_visible()
+        assert page.get_by_role("tab", name="Demo prices").count() == 0
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Market explorer overflow: {width}"
         assert page.locator("iframe[title='TradingView stock chart']").count() == 0
         page.evaluate("window.scrollTo(0, 0)")

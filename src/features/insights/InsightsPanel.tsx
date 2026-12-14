@@ -109,7 +109,7 @@ export function InsightsPanel() {
   return (
     <Card
       title="Portfolio Insights"
-      description={signedIn ? 'Saved account holdings · verified quotes required · account transaction history unavailable.' : 'Simulated demo portfolio · USD · no brokerage connection.'}
+      description={signedIn ? 'Saved account holdings · verified quotes required · account transaction history unavailable.' : 'Sample portfolio · USD · no brokerage connection.'}
     >
       <Row>
         <Field

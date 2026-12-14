@@ -14,15 +14,24 @@ interface NavItem {
   icon: JSX.Element;
 }
 
-const NAV: NavItem[] = [
-  { to: '/markets', label: 'Market Explorer', icon: iconChart() },
-  { to: '/portfolio-lab', label: 'Portfolio Lab', icon: iconBriefcase() },
-  { to: '/research', label: 'AI Research Analyst', icon: <span>◇</span> },
-  { to: '/system-health', label: 'System Health', icon: <span>◉</span> },
-  { to: '/app', label: 'Overview', icon: iconHome() },
-  { to: '/holdings', label: 'Holdings', icon: iconBriefcase() },
-  { to: '/transactions', label: 'Transactions', icon: iconReceipt() },
-  { to: '/watchlist', label: 'Watchlist', icon: iconStar() },
+const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
+  {
+    label: 'Portfolio',
+    items: [
+      { to: '/app', label: 'Overview', icon: iconHome() },
+      { to: '/holdings', label: 'Holdings', icon: iconBriefcase() },
+      { to: '/transactions', label: 'Transactions', icon: iconReceipt() },
+      { to: '/watchlist', label: 'Watchlist', icon: iconStar() },
+    ],
+  },
+  {
+    label: 'Research',
+    items: [
+      { to: '/markets', label: 'Market Explorer', icon: iconChart() },
+      { to: '/portfolio-lab', label: 'Portfolio Lab', icon: iconBriefcase() },
+      { to: '/research', label: 'AI Research Analyst', icon: <span>◇</span> },
+    ],
+  },
 ];
 
 export function Sidebar() {
@@ -36,19 +45,21 @@ export function Sidebar() {
       </Brand>
 
       <Nav id="primary-nav">
-        <ul>
-          {!collapsed && <GroupLabel>Investment research</GroupLabel>}
-          {NAV.map((item) => (
-            <li key={item.to}>
-              <NavItemLink to={item.to} aria-label={item.label} end={item.to === '/app'}>
-                <span aria-hidden="true">{item.icon}</span>
-                {!collapsed && <span>{item.label}</span>}
-              </NavItemLink>
-            </li>
-          ))}
-        </ul>
+        {NAV_GROUPS.map((group) => (
+          <ul key={group.label} aria-label={group.label}>
+            {!collapsed && <GroupLabel aria-hidden="true">{group.label}</GroupLabel>}
+            {group.items.map((item) => (
+              <li key={item.to}>
+                <NavItemLink to={item.to} aria-label={item.label} end={item.to === '/app'}>
+                  <span aria-hidden="true">{item.icon}</span>
+                  {!collapsed && <span>{item.label}</span>}
+                </NavItemLink>
+              </li>
+            ))}
+          </ul>
+        ))}
       </Nav>
-      {!collapsed && <Footer><GroupLabel as="p">Demo workspace</GroupLabel><p>Illustrative portfolio data</p><NavLink to="/">Home / Help</NavLink></Footer>}
+      {!collapsed && <Footer><SidebarNote /><FooterLinks><NavLink to="/system-health">System status</NavLink><NavLink to="/">Home / Help</NavLink></FooterLinks></Footer>}
 
       <CollapseBtn
         type="button"
@@ -84,15 +95,16 @@ export function MobileSidebar({ dialogRef }: { dialogRef: RefObject<HTMLDialogEl
           <DrawerClose type="button" aria-label="Close navigation" onClick={close}>×</DrawerClose>
         </DrawerHeader>
         <Nav aria-label="Mobile primary">
-          <ul>
-            {NAV.map(item => <li key={item.to}>
+          {NAV_GROUPS.map(group => <ul key={group.label} aria-label={group.label}>
+            <GroupLabel aria-hidden="true">{group.label}</GroupLabel>
+            {group.items.map(item => <li key={item.to}>
               <NavItemLink to={item.to} aria-label={item.label} end={item.to === '/app'} onClick={close}>
                 <span aria-hidden="true">{item.icon}</span><span>{item.label}</span>
               </NavItemLink>
             </li>)}
-          </ul>
+          </ul>)}
         </Nav>
-        <Footer><GroupLabel as="p">Demo workspace</GroupLabel><p>Illustrative portfolio data</p><NavLink to="/" onClick={close}>Home / Help</NavLink></Footer>
+        <Footer><SidebarNote /><FooterLinks><NavLink to="/system-health" onClick={close}>System status</NavLink><NavLink to="/" onClick={close}>Home / Help</NavLink></FooterLinks></Footer>
       </DrawerContent>
     </Drawer>
   );
@@ -242,6 +254,11 @@ function iconStar() {
 }
 
 const GroupLabel = styled.li`list-style: none; color: ${({ theme }) => theme.color.textMuted}; text-transform: uppercase; font-size: 11px; font-weight: 600; padding: 0 8px 8px;`;
+function SidebarNote() {
+  return <p>Sample portfolio with simulated prices. Real quotes are in Market Explorer.</p>;
+}
+
+const FooterLinks = styled.div`display: flex; flex-wrap: wrap; gap: 12px;`;
 const Footer = styled.div`border-top: 1px solid ${({ theme }) => theme.color.border}; padding: 12px 4px; font-size: 12px; color: ${({ theme }) => theme.color.textMuted}; p { margin-bottom: 10px; }`;
 
 const Drawer = styled.dialog`

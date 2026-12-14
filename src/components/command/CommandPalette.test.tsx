@@ -2,7 +2,7 @@ import { Route, Routes, useLocation } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { CommandPalette, scoreMatch, useCommandPaletteHotkey } from './CommandPalette';
 import { renderWithProviders, screen } from '@/test/utils';
-import { selectCurrency, selectLiveFeed } from '@/features/ui/uiSlice';
+import { selectCurrency } from '@/features/ui/uiSlice';
 
 function Where() {
   return <div data-testid="path">{useLocation().pathname}</div>;
@@ -65,16 +65,12 @@ describe('<CommandPalette />', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  test('runs preference commands against the store', async () => {
+  test('offers no simulated-price or currency commands', async () => {
     const user = userEvent.setup();
     const { store } = renderWithProviders(<Harness />, { route: '/app' });
-    const feedBefore = selectLiveFeed(store.getState());
 
     await user.click(screen.getByRole('button', { name: 'open' }));
-    await user.keyboard('prices{Enter}');
-    expect(selectLiveFeed(store.getState())).toBe(!feedBefore);
-
-    await user.click(screen.getByRole('button', { name: 'open' }));
+    expect(screen.queryByRole('option', { name: /simulated prices/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /Show values in (EUR|CAD)/ })).not.toBeInTheDocument();
     expect(selectCurrency(store.getState())).toBe('USD');
   });

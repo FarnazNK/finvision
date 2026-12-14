@@ -12,11 +12,8 @@ import { LandingPage } from '@/pages/LandingPage';
 import { PortfolioLabPage } from '@/pages/PortfolioLabPage';
 import { ResearchPage } from '@/pages/ResearchPage';
 import { SystemHealthPage } from '@/pages/SystemHealthPage';
-import { useMarketFeed } from '@/hooks/useMarketFeed';
 
 export function App() {
-  // Boots the simulated market feed; toggled by the live-feed UI control.
-  useMarketFeed();
   const location = useLocation();
   // The marketing page is the front door; the dashboard lives at /app.
   const pathname = location.pathname.replace(/\/+$/, '') || '/';

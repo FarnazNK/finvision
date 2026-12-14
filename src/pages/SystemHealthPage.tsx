@@ -32,7 +32,7 @@ export function SystemHealthPage() {
   }
   useEffect(() => { void refresh(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <Workspace>
-    <WorkspaceHeader><div><Eyebrow>Investment research</Eyebrow><h1>System Health</h1><p>Measured health check and documented evaluation evidence; no simulated incidents.</p></div><Action disabled={busy} onClick={()=>void refresh()}>{busy?'Checking…':'Refresh'}</Action></WorkspaceHeader>
+    <WorkspaceHeader><div><Eyebrow>Status</Eyebrow><h1>System Health</h1><p>Measured health check and documented evaluation evidence; no simulated incidents.</p></div><Action disabled={busy} onClick={()=>void refresh()}>{busy?'Checking…':'Refresh'}</Action></WorkspaceHeader>
     <Warning>Archive status is the last recorded ingestion attempt, not a live provider probe. Numerical verification rates and full execution traces are not connected.</Warning>
     <TwoColumns>
       <Card title="Data pipelines" description="Available observations and integration gaps">
