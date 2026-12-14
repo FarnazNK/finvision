@@ -1,5 +1,6 @@
 import type { Holding, MarketTick, PortfolioPoint } from '@/types/domain';
 import { seedMarket } from '@/services/seed';
+import { applyClosingPrices, type ClosingPrices } from '@/services/closingPrices';
 import type { Mutate, RootState } from '@/app/store';
 import { createSelector } from '@/app/createSelector';
 
@@ -10,6 +11,8 @@ export interface PortfolioState {
   lastUpdated: string | null;
   loading: boolean;
   error: string | null;
+  /** Provider closes in use; null while holdings use simulated prices. */
+  closingPrices?: ClosingPrices | null;
 }
 
 export function initialPortfolioState(): PortfolioState {
@@ -29,6 +32,8 @@ export interface PortfolioActions {
   /** Live value for today: updates the last daily point instead of adding one. */
   curveTodayUpdated: (value: number) => void;
   portfolioReset: () => void;
+  /** Ignored unless every invested holding has provider closes. */
+  closingPricesLoaded: (data: ClosingPrices) => void;
 }
 
 export function createPortfolioActions(mutate: Mutate): PortfolioActions {
@@ -64,6 +69,24 @@ export function createPortfolioActions(mutate: Mutate): PortfolioActions {
         portfolio.curve = market.curve;
         portfolio.lastUpdated = new Date().toISOString();
         portfolio.error = null;
+        portfolio.closingPrices = null;
+      }),
+    closingPricesLoaded: (data) =>
+      mutate(({ portfolio, markets }) => {
+        const applied = applyClosingPrices(portfolio.holdings, data);
+        if (!applied) return;
+        for (const h of applied.holdings) {
+          const rows = data.series[h.symbol]?.observations.slice(-30);
+          if (!rows) continue;
+          markets.history[h.symbol] = rows.map((r, i) => ({
+            symbol: h.symbol, price: r.close, t: Date.parse(r.date + 'T21:00:00Z'),
+            changePct: i ? r.close / rows[i - 1].close - 1 : 0,
+          }));
+        }
+        portfolio.holdings = applied.holdings;
+        portfolio.curve = applied.curve;
+        portfolio.closingPrices = data;
+        portfolio.lastUpdated = new Date().toISOString();
       }),
   };
 }
@@ -74,6 +97,7 @@ export function createPortfolioActions(mutate: Mutate): PortfolioActions {
 export const selectHoldings = (s: RootState) => s.portfolio.holdings;
 export const selectCurve = (s: RootState) => s.portfolio.curve;
 export const selectLastUpdated = (s: RootState) => s.portfolio.lastUpdated;
+export const selectClosingPrices = (s: RootState) => s.portfolio.closingPrices ?? null;
 
 export const selectTotalValue = createSelector([selectHoldings], (holdings) =>
   holdings.reduce((sum, h) => sum + h.quantity * h.price, 0),

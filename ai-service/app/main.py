@@ -31,6 +31,7 @@ from .market_data import FinnhubClient, MarketDataError
 from .public_market_data import FxDays, FxSeries, PublicFxClient
 from .market_catalog import CATALOG, CatalogProvider, presentation, series_source
 from .market_archive import configured_archive, utc_now
+from . import closing_prices
 from .equity_history import SYMBOLS as EQUITY_SYMBOLS, series_key as equity_series_key, present_equity, TERMS as IEX_TERMS, ATTRIBUTION as IEX_ATTRIBUTION
 from .market_quant import PublishedFxRiskRequest, PublishedPortfolioResearchRequest, cad_portfolio_risk, cad_portfolio_research, fx_basket_risk, yield_curve_report
 from .market_catalog import today as market_today
@@ -399,6 +400,19 @@ def public_equity_history(symbol: str, days: int = 90, _: None = Depends(enforce
         return present_equity(stored["payload"], symbol, days)
     except MarketDataError as exc:
         raise HTTPException(status_code=503, detail="Historical equity data unavailable for requested range") from exc
+
+
+@app.get("/api/markets/closing-prices")
+def public_closing_prices(_: None = Depends(enforce_rate_limit)) -> dict:
+    """Archived Tiingo daily closes for the catalog symbols; never a simulation."""
+    payloads = {}
+    for symbol in closing_prices.SYMBOLS:
+        stored = _archive_entry(closing_prices.series_key(symbol))
+        payloads[symbol] = stored["payload"] if stored else None
+    try:
+        return closing_prices.present(payloads)
+    except MarketDataError as exc:
+        raise HTTPException(status_code=503, detail="No closing prices available") from exc
 
 
 @app.get("/api/markets/pipeline-status")
