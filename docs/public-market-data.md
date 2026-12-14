@@ -59,22 +59,21 @@ then perform live checks after approved configuration and deployment.
 
 ## Daily closing prices (Tiingo)
 
-The sample portfolio is valued at real end-of-day prices when the archive holds
-Tiingo snapshots. The scheduled ingestion job fetches about two years of daily
+**Deployment gate:** Tiingo's [terms](https://www.tiingo.com/tos/) and [API licensing documentation](https://www.tiingo.com/documentation/general) restrict public redistribution; Starter/trial plans also restrict persistent storage. Do not configure the free key for this public archive or serve archived data to third parties without written permission covering storage, redistribution and downstream use. The following describes implemented behavior, not permission or verified live operation.
+
+The sample portfolio can be valued at provider end-of-day prices when the archive holds authorized Tiingo snapshots. The scheduled ingestion job fetches about two years of daily
 `close` and `adjClose` for VTI, VXUS, BND, AAPL, MSFT, GLD, NVDA, TSLA, GOOGL,
 BRK.B, SPY and AMZN when the `TIINGO_API_KEY` repository secret is set (a free
 Tiingo account key). The key is sent as an `Authorization` header, never in the URL.
 
 GET /api/markets/closing-prices serves the revalidated archive. When the API's own
 environment has `TIINGO_API_KEY` and an archive database, it also reads through:
-a symbol is refetched at most once per 12 hours (failures included), so traffic
-never multiplies Tiingo requests. The key never reaches the browser or responses. Symbols with invalid or missing data are omitted; with no
+a symbol is eligible for refresh after 12 hours since the last recorded attempt. Concurrent requests or archive failures can defeat this intended throttle; distributed single-flight is not implemented. The key never reaches the browser or responses. Symbols with invalid or missing data are omitted; with no
 data it returns HTTP 503. The dashboard switches to these prices only when every
 invested holding is covered, so provider and simulated prices are never mixed;
 otherwise it stays on simulated prices and says so. Portfolio Lab backtests use
 `adjClose` (split and dividend adjusted) when every selected asset is covered.
-Tiingo's free plan is licensed for personal use; a commercial deployment needs a
-commercial Tiingo licence. Attribution is shown wherever these prices are used.
+A personal or commercial internal-use plan alone does not authorize public redistribution. Confirm approved attribution and rights before enabling the feature.
 
 ## Read-through archive and native historical equities
 

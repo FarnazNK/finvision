@@ -1,6 +1,6 @@
 # FinVision
 
-**Quantitative finance · Investment analytics · Governed financial AI**
+**Governed financial AI · Quantitative research · Investment analytics**
 
 [![CI](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml)
 [![Security](https://github.com/FarnazNK/finvision/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/security.yml)
@@ -11,7 +11,13 @@ FinVision is an open-source, full-stack investment analytics and financial AI pl
 
 **[Live demo](https://farnaznk.github.io/finvision/) · [Open dashboard](https://farnaznk.github.io/finvision/app) · [Explore API](https://finvision-api.vercel.app/docs)**
 
-![FinVision portfolio dashboard](docs/screenshots/dashboard.png)
+**Engineering evidence:** 503 application tests passed (168 frontend + 335 backend; one skipped), 20/20 offline AI cases, 20/20 historical runner-local Qwen2.5 7B cases via Ollama, and 11 separate AgentCore regression tests. [Latest reviewed CI](https://github.com/FarnazNK/finvision/actions/runs/49355064376). No published hosted Anthropic evaluation or verified live AWS execution.
+
+**AI and payments:** five shared read-only MCP tools, default numeric masking, bounded tool calls, deterministic verification/fallback, and optional Stripe test-mode billing with signed webhooks, idempotency and reconciliation.
+
+**Try without signing in:** [Overview](https://farnaznk.github.io/finvision/app) · [Market Explorer](https://farnaznk.github.io/finvision/markets) · [Portfolio Lab](https://farnaznk.github.io/finvision/portfolio-lab) · [AI Research](https://farnaznk.github.io/finvision/research) · [System Health](https://farnaznk.github.io/finvision/system-health).
+
+Screenshots in `docs/screenshots/` are historical, not verification of the current deployment.
 
 ## Engineering at a glance
 
@@ -23,7 +29,7 @@ FinVision is an open-source, full-stack investment analytics and financial AI pl
 | Application and security | [React/TypeScript/Zustand state](src/app/store.ts), [FastAPI REST](ai-service/app/main.py), [authenticated read-only GraphQL](ai-service/app/graphql_portfolio.py), [SQLAlchemy persistence](ai-service/app/persistence.py), [Stripe subscriptions](ai-service/app/billing.py) |
 | Infrastructure and validation | [CI](.github/workflows/ci.yml), [browser journeys](.github/workflows/ui-browser.yml), [security](.github/workflows/security.yml), [Docker publishing](.github/workflows/docker-publish.yml), [Kubernetes](k8s/README.md), [Prometheus/Grafana](k8s/MONITORING.md) |
 
-FinVision separates published official financial datasets from the simulated investment portfolio. The Market Explorer supports daily Bank of Canada FX and government bond yields, selected SEC annual company assets, opt-in TradingView stock/ETF charts and local CSV price exploration. The new data features are implemented but deployment verification is pending. See [deployment boundaries](#architecture) and [limitations](#limitations-and-next-priorities) for what is and is not verified.
+FinVision separates published official data from hypothetical positions and transactions. Market Explorer provides opt-in TradingView stock/ETF widgets, Bank of Canada FX, Statistics Canada and U.S. Treasury yields, and selected SEC annual filings. The optional Tiingo closing-price adapter is implemented but must remain private/disabled for public use unless appropriate storage and redistribution rights are obtained. No live brokerage connection or production provider availability is claimed. See [recruiter readiness review](docs/recruiter-readiness.md).
 
 ## Contents
 
@@ -94,7 +100,7 @@ The optimizer supports per-asset and group constraints. Backtests use trailing o
 
 [Published market-data quantitative integration](docs/market-quant-integration.md) adds deterministic FX-basket risk, Canadian benchmark yield spreads and historical CAD risk analysis of user-supplied dated prices converted using same-date published FX observations. The APIs share the existing risk and currency-valuation engines, reject unavailable or stale published inputs, and return aligned observation provenance. A dated CAD portfolio research API additionally exposes in-sample optimization and efficient frontier, separate walk-forward strategies with transaction costs, optional benchmark comparison and historical stress-window replay. These backend features are pending deployment verification.
 
-The [official dataset catalog](ai-service/app/market_catalog.py) supports USD/CAD, EUR/CAD, GBP/CAD, Canadian 2-, 5- and 10-year benchmark bond yields, and annual SEC EDGAR total assets for AAPL, MSFT and NVDA. The Market Explorer exposes historical charts, source attribution, observation dates, freshness and ingestion status. Validated observations are cached and can be archived in PostgreSQL with a weekday GitHub Actions workflow, atomic upserts and explicit last-good fallback. The FX and bond adapters require no API keys; SEC requires a valid contact User-Agent, and scheduled archiving requires a database URL. The archive stores bounded snapshots, not an append-only tick warehouse. Opt-in TradingView charts remain provider-hosted; authorized historical closing prices can be explored locally from CSV. No synthetic prices replace unavailable published data. See [public market data operations](docs/public-market-data.md).
+The [official dataset catalog](ai-service/app/market_catalog.py) supports USD/CAD, EUR/CAD, GBP/CAD, Canadian and U.S. 2-, 5- and 10-year benchmark bond yields, and annual SEC EDGAR total assets for AAPL, MSFT and NVDA. The Market Explorer exposes historical charts, source attribution, observation dates, freshness and ingestion status. Validated observations are cached and can be archived in PostgreSQL with a weekday GitHub Actions workflow, atomic upserts and explicit last-good fallback. The FX and bond adapters require no API keys; SEC requires a valid contact User-Agent, and scheduled archiving requires a database URL. The archive stores bounded snapshots, not an append-only tick warehouse. Opt-in TradingView charts remain provider-hosted. Native IEX historical bars require an authorized operator import; the endpoint returns unavailable without it. The Tiingo adapter supports 12 fixed symbols, raw and adjusted closes, and up to 520 observations per symbol. Scheduled ingestion and read-through require archive configuration and provider credentials; do not enable public serving or durable storage on a free Starter account without explicit permission. No synthetic prices replace unavailable published data. See [public market data operations](docs/public-market-data.md).
 
 The FastAPI [Finnhub adapter](ai-service/app/market_data.py) provides server-side quote, candle-history and symbol-search endpoints with bounded caching. Authenticated account insights retrieve saved holdings and provider quotes on the server; invalid or unavailable quotes fail explicitly rather than substituting demo prices.
 
@@ -157,11 +163,8 @@ The [research service](ai-service/app/rag.py) implements overlapping document ch
 
 ## Application experience
 
-The React dashboard includes a Market Explorer with official datasets, historical charts, optional external stock charts, local price CSV and data health, alongside portfolio performance charts, allocation, sortable holdings, transaction activity, market movers, watchlists and a cited AI insights panel. It supports responsive layouts, light/dark themes, keyboard navigation and reduced-motion preferences.
+The React workspace provides Overview, Holdings, Market Explorer, Portfolio Lab, AI Research Analyst, Transactions, Watchlist and System Health. The landing page no longer includes the technology-stack showcase, promotional footer banner or static capability counts. Market Explorer defaults to Stocks & ETFs with consent-gated TradingView widgets; Exchange rates and Yields & filings are separate URL-addressable tabs. Watchlist consent is shared, with provider widgets limited to the first 20 entries and supported symbols. Portfolio Lab edits hypothetical target weights, saves/duplicates/deletes locally, exports JSON and runs a backtest versus equal weight. Additional risk, investment review and cash-flow analyses are fixed synthetic examples, not the edited model. System Health auto-loads API response and recorded archive status; full agent tracing, portfolio sync and aggregate numerical verification metrics are not connected. It supports responsive layouts, light/dark themes, keyboard navigation and reduced-motion preferences.
 
-| Holdings | AI insights |
-| --- | --- |
-| ![Holdings and returns](docs/screenshots/holdings.png) | ![Cited financial insights](docs/screenshots/ai-insights.png) |
 
 The frontend uses Zustand/Immer state slices, Zod-validated API responses and persisted user state, charting with Recharts, a three.js portfolio visualization, and Vite code splitting. The backend uses FastAPI/Pydantic, SQLAlchemy persistence and authenticated read-only GraphQL.
 
@@ -186,12 +189,13 @@ The frontend uses Zustand/Immer state slices, Zod-validated API responses and pe
 | U.S. Treasury | US 2/5/10-year par yields; public domain, no API key |
 | SEC EDGAR | Annual total assets for three companies; contact required |
 | TradingView and user CSV | Separate provider-hosted charts and local authorized historical prices |
-| Seeded synthetic market history | Simulated portfolio, risk analysis and investment review |
+| Seeded synthetic market history | Default sample prices and fixed synthetic analyses; no ticking feed in the workspace |
+| Tiingo EOD adapter | Optional raw/adjusted close archive and sample repricing; licensing and live availability not verified; not an authorized public free feed |
 | User-supplied prices, FX rates and dated cash flows | Quantitative and performance APIs |
 | Finnhub | Optional market-data adapter for quotes, candles and search; provider availability requires configuration |
 | Saved holdings | Authenticated account analysis; live valuation requires configured market quotes |
 
-The public demo is not a live brokerage account.
+The public demo is not a live brokerage account. Sample positions, cost basis and transactions remain hypothetical even if licensed closes are used. The close-based chart uses constant present holdings and cash, not reconstructed historical account valuations or cash-flow-adjusted performance. Signed-in AI uses saved server holdings; the public dashboard remains a sample workspace.
 
 ## Architecture
 
@@ -267,7 +271,7 @@ flowchart TD
 | Delivery and engineering | Automated tests, security checks and deployment | GitHub Actions, GitHub Pages, Vercel, Docker/GHCR |
 | Local infrastructure | Container orchestration and monitoring demonstrations | Kubernetes, Prometheus, Grafana; optional AWS AgentCore demonstration |
 
-**Deployment boundaries:** GitHub Pages hosts the frontend and Vercel hosts the API. The local MCP server and market-data lab are separate from the public application. The dashboard connects to risk, optimization, investment review and performance APIs; backtesting and currency valuation remain API-only. The investment review is for human decision support, not trade execution or certified compliance. Published Bank of Canada data requires no provider credentials; scheduled archive ingestion, SEC contact identification, optional equity quotes, billing and AgentCore require configuration.
+**Deployment boundaries:** GitHub Pages hosts the frontend and Vercel hosts the API. The local MCP server and market-data lab are separate from the public application. The dashboard connects to risk, optimization, investment review and performance APIs; Portfolio Lab exposes a fixed-vs-equal-weight backtest; other backtest modes and currency valuation remain API-only. The investment review is for human decision support, not trade execution or certified compliance. Published Bank of Canada data requires no provider credentials; scheduled archive ingestion, SEC contact identification, optional equity quotes, billing and AgentCore require configuration.
 
 ### Infrastructure and delivery
 
@@ -279,6 +283,7 @@ Docker Compose defines local web/API services; GitHub Actions builds and publish
 
 | Evidence | What it establishes |
 | --- | --- |
+| Latest reviewed merged revision `4796f7b` | [CI](https://github.com/FarnazNK/finvision/actions/runs/49355064376): 168 frontend + 335 backend passed (503 application tests, one skipped); 20/20 offline evaluations and 11 separate AgentCore tests. [Browser](https://github.com/FarnazNK/finvision/actions/runs/49355064313), [security](https://github.com/FarnazNK/finvision/actions/runs/49355064311), [Pages](https://github.com/FarnazNK/finvision/actions/runs/49355064464), [Docker](https://github.com/FarnazNK/finvision/actions/runs/49355064411), [Kubernetes](https://github.com/FarnazNK/finvision/actions/runs/49355064572) passed. Browser tests use network-blocked fixtures; this is not live provider verification. |
 | Earlier reviewed source commit | [Application CI](https://github.com/FarnazNK/finvision/actions/runs/48876909959), [security](https://github.com/FarnazNK/finvision/actions/runs/48876909927), [browser journeys](https://github.com/FarnazNK/finvision/actions/runs/48876909904), [Kubernetes manifest validation](https://github.com/FarnazNK/finvision/actions/runs/48876909909), [public demo deployment](https://github.com/FarnazNK/finvision/actions/runs/48876909898) and [Docker publishing](https://github.com/FarnazNK/finvision/actions/runs/48876909869) passed for commit `8990a06` |
 | 371 application tests (earlier merged run) | [Verified merged CI run](https://github.com/FarnazNK/finvision/actions/runs/47595659443): 119 frontend and 252 backend passed; 1 backend test skipped |
 | 79 quantitative tests (included in backend count) | Independent numerical references, analytical solutions, statistical checks and no-look-ahead tests |
@@ -315,8 +320,8 @@ No paid model key is required for deterministic assistant responses. Optional in
 ## Limitations and next priorities
 
 - **Financial correctness:** The legacy dashboard does not normalize mixed-currency holdings; the assistant rejects mixed-currency inputs rather than summing nominal amounts. Use the currency-aware API for valuation. Historical FX cost basis is not established. Cash-flow-aware returns are available through the performance API, not reconstructed from the account ledger.
-- **Product integration:** A synthetic risk and optimization panel is implemented; backtesting and currency valuation remain API-only. A synthetic TWR/XIRR performance panel uses the performance API; ledger-based returns, historical account reconciliation and attribution remain priorities.
-- **Data and models:** Portfolio demo history is simulated; official daily FX and yields and annual company facts are separate, not yet used to revalue the portfolio. Public real-time equity redistribution is not implemented. Historical mean return estimates are noisy; Gaussian VaR simplifies tail risk.
+- **Product integration:** A synthetic risk and optimization panel is implemented; Portfolio Lab exposes fixed-vs-equal-weight backtesting; other modes and currency valuation remain API-only. A synthetic TWR/XIRR performance panel uses the performance API; ledger-based returns, historical account reconciliation and attribution remain priorities.
+- **Data and models:** The default portfolio is hypothetical and simulated. The optional closing-price path can reprice sample positions if all invested symbols have sufficient observations; its freshness, common valuation date and licensing need further controls. Official FX, yields and annual company facts are separate research datasets. Public real-time equity redistribution is not implemented. Historical mean return estimates are noisy; Gaussian VaR simplifies tail risk.
 - **AI and privacy:** The runner-local Qwen2.5 7B evaluation passed all 20 cases in the linked validation run; this is a bounded synthetic evaluation, not a production accuracy guarantee. Optional paid AI review requires explicit opt-in. Signed-in insights load saved holdings and verified USD quotes server-side; anonymous demo snapshots are browser-supplied. Free-text exposure and pattern-based screening limit assurance.
 - **Research:** In-memory retrieval prototype without persistent, user-isolated document storage.
 - **External services:** Live AgentCore, licensed q and market-data provider execution require separately verified credentials and environments. The local market-data lab is bounded historical ingestion, not a live tick database. Numeric citation validation is not a proof of semantic correctness; backtesting excludes initial establishment costs.
@@ -336,29 +341,8 @@ No paid model key is required for deterministic assistant responses. Optional in
 | [Public market data operations](docs/public-market-data.md) | Dataset provenance, scheduling, archive and data health |
 | [Market data lab](docs/market-data-lab.md) | Local q analytics, free IEX feed and licensing boundaries |
 | [Setup](docs/setup.md) | Installation, integrations and test-mode billing |
+| [Recruiter readiness review](docs/recruiter-readiness.md) | Prioritized code-review findings, licensing gate and acceptance checks |
 | [Limitations](docs/limitations.md) | Detailed constraints, local infrastructure and roadmap |
 | [Security policy](SECURITY.md) | Security reporting |
 
 MIT licensed. Built by **Farnaz Nasehi** · [LinkedIn](https://www.linkedin.com/in/farnaz-nasehi/) · [GitHub](https://github.com/FarnazNK)
-
-### Mobile dashboard
-On phones, the portfolio snapshot uses two columns, the performance chart comes before secondary research shortcuts, and a hamburger button in the header opens a left-side navigation drawer with all eight destinations. No bottom navigation is rendered. The compact header remains accessible while scrolling; the drawer closes on navigation, Escape, or backdrop click. Desktop navigation and the public landing page are unchanged.
-
-### Market Explorer presentation
-The native research view shows a compact saved watchlist, closing-price chart with trading-period ranges and indexed comparison, a market snapshot and CSV export from the existing deterministic synthetic seed. Missing volume, P/E and market cap remain unavailable. Published datasets, optional provider charts and local licensed CSV prices remain separate. No ingestion, storage, backend or API contract changes.
-
-### Watchlist quote availability
-
-The public Watchlist uses opt-in TradingView-hosted quote widgets for a fixed catalog of instruments, independent of the demo simulator and FINNHUB_API_KEY. The provider displays latest prices and daily changes where licensed and available; quotes can be delayed. Links are provided for other symbols. No raw provider prices are extracted or simulated, and no more than the first 20 watchlist rows load widgets. The existing Finnhub backend adapter remains optional and is not a public-demo dependency.
-
-The Market Explorer's opt-in TradingView displays include a selected-instrument quote/summary, price chart, multi-instrument market snapshot and company fundamentals for a fixed catalog including the default watchlist. These are provider-hosted displays, not a native historical price or fundamentals feed. Availability, delays and applicable terms remain provider-dependent. Finnhub remains an optional backend integration; the public demo does not depend on it. Its personal-use free plan does not itself authorize public redistribution.
-
-Bank of Canada daily FX and yields may also be fetched directly by the browser when the API is unavailable or stale. This key-free fallback validates observations and labels provenance; it does not generate synthetic substitutes.
-
-### Market data pipeline
-
-The public market API uses a read-through archive for recent official data and provides `/api/markets/pipeline-status` plus `/api/markets/equity-history` for explicitly imported, licensed IEX historical daily OHLCV. The equity endpoint returns unavailable until a verified operator import exists; it is not a real-time feed. See [pipeline and ingestion instructions](docs/public-market-data.md). No new paid data feed is enabled. When the free `TIINGO_API_KEY` secret is set, `/api/markets/closing-prices` serves archived Tiingo end-of-day prices and the sample portfolio is valued at them; see [daily closing prices](docs/public-market-data.md#daily-closing-prices-tiingo).
-
-### Published FX research
-
-Market Explorer has three tabs, kept in the URL (`/markets?tab=fx`): **Stocks & ETFs** (default) puts the TradingView quote, chart, market snapshot and fundamentals at the top after a one-time opt-in that is remembered in this browser and shared with the Watchlist quotes; **Exchange rates** is the published Bank of Canada FX workspace with date-aligned comparisons and CSV export; **Yields & filings** is the official dataset browser (Statistics Canada, U.S. Treasury, SEC). The sample portfolio still uses simulated prices; there is no ticking simulated feed, and the simulated price set is not shown as market data. No equity prices or intraday data are inferred from currency rates.
