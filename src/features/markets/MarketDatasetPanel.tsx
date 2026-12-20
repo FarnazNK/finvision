@@ -51,11 +51,12 @@ export function MarketDatasetPanel({ initialSeries = 'FXUSDCAD' }: { initialSeri
   const series = isDatasetAvailable(selectedSeries, pipeline) ? selectedSeries : 'FXUSDCAD';
   useEffect(() => {
     const controller = new AbortController();
-    void fetchPipelineStatus(AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])).then(
+    const timer = setTimeout(() => controller.abort(), 10000);
+    void fetchPipelineStatus(controller.signal).then(
       value => { if (!controller.signal.aborted) setPipeline(value); },
       () => { if (!controller.signal.aborted) setPipeline(undefined); },
-    );
-    return () => controller.abort();
+    ).finally(() => clearTimeout(timer));
+    return () => { clearTimeout(timer); controller.abort(); };
   }, []);
   const [days, setDays] = useState(90);
   const [request, setRequest] = useState(0);
