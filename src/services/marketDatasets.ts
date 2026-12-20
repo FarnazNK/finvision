@@ -42,6 +42,37 @@ const healthSchema = z.object({
 });
 export type DataHealth = z.infer<typeof healthSchema>;
 
+const providerConfiguration = z.object({ configuration: z.string() });
+export const pipelineSchema = z.object({
+  archiveConfigured: z.boolean(),
+  bankOfCanada: providerConfiguration,
+  sec: providerConfiguration,
+  finnhub: providerConfiguration.optional(),
+  equities: providerConfiguration.optional(),
+});
+export type PipelineStatus = z.infer<typeof pipelineSchema>;
+
+export async function fetchPipelineStatus(signal: AbortSignal): Promise<PipelineStatus> {
+  const path = '/api/markets/pipeline-status';
+  const response = await fetch(API_BASE_URL + path, { cache: 'no-store', signal });
+  if (!response.ok) throw new Error('Provider configuration unavailable');
+  return parseResponse(pipelineSchema, await response.json(), path);
+}
+
+export function isDatasetAvailable(series: string, pipeline?: PipelineStatus): boolean {
+  return !series.startsWith('SEC_') || pipeline?.sec.configuration === 'configured';
+}
+
+export function pipelineProviderRows(pipeline: PipelineStatus): [string, string][] {
+  const rows: [string, string][] = [
+    ['Bank of Canada', pipeline.bankOfCanada.configuration],
+    ['SEC filings', pipeline.sec.configuration],
+  ];
+  if (pipeline.finnhub?.configuration === 'configured') rows.push(['Finnhub', 'configured']);
+  if (pipeline.equities?.configuration === 'configured') rows.push(['Historical equities', 'configured']);
+  return rows;
+}
+
 const publicSeries = {
   FXUSDCAD: { label: 'USD/CAD', unit: 'CAD per USD' },
   FXEURCAD: { label: 'EUR/CAD', unit: 'CAD per EUR' },

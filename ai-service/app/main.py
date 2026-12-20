@@ -413,18 +413,32 @@ def public_closing_prices(_: None = Depends(enforce_rate_limit)) -> dict:
 def public_pipeline_status(_: None = Depends(enforce_rate_limit)) -> dict:
     # Configuration is not provider health. Never disclose credential values.
     contact = os.getenv("FINVISION_SEC_USER_AGENT", "").strip()
-    return {"archiveConfigured": market_archive is not None,
-            "bankOfCanada": {"configuration": "key_free", "frequency": "daily",
-                             "verification": "see /api/markets/data-health"},
-            "sec": {"configuration": "configured" if "@" in contact else "contact_required",
-                    "frequency": "annual", "verification": "not_probed"},
-            "finnhub": {"configuration": "configured" if market_client.api_key else "key_required",
-                        "verification": "not_probed", "publicDemoDependency": False},
-            "equities": {"source": "IEX Exchange HIST", "frequency": "daily",
-                         "configuration": "operator_import_required", "symbols": sorted(EQUITY_SYMBOLS),
-                         "sourceUrl": IEX_TERMS, "attribution": IEX_ATTRIBUTION,
-                         "coverage": "single exchange only; historical, not live",
-                         "verification": "see /api/markets/equity-history"}}
+    status = {"archiveConfigured": market_archive is not None,
+              "bankOfCanada": {"configuration": "key_free", "frequency": "daily",
+                               "verification": "see /api/markets/data-health"},
+              "sec": {"configuration": "configured" if "@" in contact else "contact_required",
+                      "frequency": "annual", "verification": "not_probed"}}
+    if market_client.api_key:
+        status["finnhub"] = {"configuration": "configured",
+                             "verification": "not_probed", "publicDemoDependency": False}
+    # Only advertise historical equities when an actual validated import exists.
+    imported = []
+    for symbol in sorted(EQUITY_SYMBOLS):
+        stored = _archive_entry(equity_series_key(symbol))
+        if not stored or not stored["payload"]:
+            continue
+        try:
+            present_equity(stored["payload"], symbol, 365)
+        except MarketDataError:
+            continue
+        imported.append(symbol)
+    if imported:
+        status["equities"] = {"source": "IEX Exchange HIST", "frequency": "daily",
+                              "configuration": "configured", "symbols": imported,
+                              "sourceUrl": IEX_TERMS, "attribution": IEX_ATTRIBUTION,
+                              "coverage": "single exchange only; historical, not live",
+                              "verification": "see /api/markets/equity-history"}
+    return status
 
 
 def _quant_dataset(series: str, days: int) -> dict:

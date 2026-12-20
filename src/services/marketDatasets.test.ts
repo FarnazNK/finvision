@@ -1,7 +1,7 @@
 // Vite's import.meta.env is unavailable in Jest's CommonJS runtime.
 jest.mock('./apiConfig', () => ({ API_BASE_URL: 'http://api.test' }));
 
-import { datasetSchema, parseClosingPrices, normalizePublicValet } from './marketDatasets';
+import { datasetSchema, parseClosingPrices, normalizePublicValet, pipelineSchema, isDatasetAvailable, pipelineProviderRows } from './marketDatasets';
 
 describe('local historical prices', () => {
   it('sorts valid prices', () => expect(parseClosingPrices('date,close\n2025-01-03,2\n2025-01-02,1.5')).toEqual([
@@ -47,5 +47,33 @@ describe('direct official data fallback', () => {
   });
   it('labels an older observation rather than calling it current',()=>{
     expect(normalizePublicValet('FXUSDCAD',30,{observations:[row('2024-12-20',1.4)]},now).freshness).toBe('older_than_expected');
+  });
+});
+
+
+describe('optional market providers', () => {
+  const basic = {
+    archiveConfigured: false,
+    bankOfCanada: { configuration: 'key_free' },
+    sec: { configuration: 'contact_required' },
+  };
+  it('hides unavailable optional providers and SEC choices', () => {
+    const pipeline = pipelineSchema.parse(basic);
+    expect(pipelineProviderRows(pipeline).map(([name]) => name)).toEqual(['Bank of Canada', 'SEC filings']);
+    for (const series of ['SEC_AAPL', 'SEC_MSFT', 'SEC_NVDA']) {
+      expect(isDatasetAvailable(series)).toBe(false);
+      expect(isDatasetAvailable(series, pipeline)).toBe(false);
+    }
+    expect(isDatasetAvailable('V39055', pipeline)).toBe(true);
+  });
+  it('shows optional providers only when configured, including legacy status responses', () => {
+    const legacy = pipelineSchema.parse({ ...basic, finnhub: { configuration: 'key_required' },
+      equities: { configuration: 'operator_import_required' } });
+    expect(pipelineProviderRows(legacy)).toEqual(pipelineProviderRows(pipelineSchema.parse(basic)));
+    const enabled = pipelineSchema.parse({ ...basic, sec: { configuration: 'configured' },
+      finnhub: { configuration: 'configured' }, equities: { configuration: 'configured' } });
+    expect(isDatasetAvailable('SEC_AAPL', enabled)).toBe(true);
+    expect(pipelineProviderRows(enabled).map(([name]) => name)).toContain('Finnhub');
+    expect(pipelineProviderRows(enabled).map(([name]) => name)).toContain('Historical equities');
   });
 });
