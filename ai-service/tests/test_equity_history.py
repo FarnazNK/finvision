@@ -121,3 +121,25 @@ def test_daily_archive_does_not_hide_new_publication():
     assert not _archive_reusable(payload, now=datetime.fromisoformat("2025-01-07T22:01:00+00:00"))
     payload["fetchedAt"] = "2025-01-07T22:00:00+00:00"
     assert _archive_reusable(payload, now=datetime.fromisoformat("2025-01-07T22:01:00+00:00"))
+
+
+def test_pipeline_reports_only_configured_optional_providers(monkeypatch, tmp_path):
+    from app import main
+    archive = MarketArchive("sqlite:///" + str(tmp_path / "pipeline.db"))
+    monkeypatch.setattr(main, "market_archive", archive)
+    monkeypatch.setattr(main.market_client, "api_key", "")
+    monkeypatch.delenv("FINVISION_SEC_USER_AGENT", raising=False)
+    status = main.public_pipeline_status()
+    assert "finnhub" not in status
+    assert "equities" not in status
+    assert status["sec"]["configuration"] == "contact_required"
+    monkeypatch.setattr(main.market_client, "api_key", "test-only")
+    monkeypatch.setenv("FINVISION_SEC_USER_AGENT", "FinVision test@example.com")
+    import_snapshot(archive, "AAPL", fixture())
+    status = main.public_pipeline_status()
+    assert status["finnhub"]["configuration"] == "configured"
+    assert status["sec"]["configuration"] == "configured"
+    assert status["equities"]["configuration"] == "configured"
+    assert status["equities"]["symbols"] == ["AAPL"]
+    assert "test-only" not in str(status)
+    assert "test@example.com" not in str(status)

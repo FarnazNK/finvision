@@ -33,3 +33,5 @@ def test_insights_offline(monkeypatch):
     body = r.json()
     assert "1,500" in body["answer"] or "1500" in body["answer"]
     assert body["model"] == "offline-fallback"
+    assert "Answer computed directly by FinVision\'s analytics tools." in body["answer"]
+    assert "ANTHROPIC_API_KEY" not in body["answer"]

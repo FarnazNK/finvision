@@ -34,6 +34,8 @@ def main():
         raise SystemExit("FINVISION_MARKET_DATABASE_URL is required; no implicit production connection")
     archive = MarketArchive(url)
     archive.initialize()
+    deleted = archive.delete_prefix("EOD_")
+    print(f"Removed {deleted} retired Tiingo snapshots")
     failures = ingest(archive, CatalogProvider(), include_sec=bool(os.getenv("FINVISION_SEC_USER_AGENT")))
     raise SystemExit(1 if failures else 0)
 

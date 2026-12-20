@@ -68,7 +68,7 @@ Privacy mode: you cannot see any of the customer's figures.
 """
 
 FALLBACK_NOTE = {
-    "offline": "Offline mode: set ANTHROPIC_API_KEY for full natural-language analysis.",
+    "offline": "Answer computed directly by FinVision's analytics tools.",
     "api_error": "The AI model is unavailable right now, so this answer was computed directly.",
     "timeout": "The AI model took too long, so this answer was computed directly.",
     "unverified_numbers": (

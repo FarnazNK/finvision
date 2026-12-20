@@ -7,7 +7,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { Card } from '@/components/primitives';
 import { formatPercent } from '@/utils/format';
 import { fxWindow, alignFx } from '@/services/fxResearch';
-import { fetchDataset, parseClosingPrices, type Dataset } from '@/services/marketDatasets';
+import { fetchDataset, fetchPipelineStatus, isDatasetAvailable, parseClosingPrices, type Dataset, type PipelineStatus } from '@/services/marketDatasets';
 import { TRADINGVIEW_SANDBOX, tradingViewWidgetUrl } from '@/services/tradingViewWidget';
 
 const options = [
@@ -46,7 +46,17 @@ function HistoryChart({ rows, unit }: { rows: { date: string; value: number }[];
 }
 
 export function MarketDatasetPanel({ initialSeries = 'FXUSDCAD' }: { initialSeries?: string } = {}) {
-  const [series, setSeries] = useState(initialSeries);
+  const [selectedSeries, setSeries] = useState(initialSeries);
+  const [pipeline, setPipeline] = useState<PipelineStatus>();
+  const series = isDatasetAvailable(selectedSeries, pipeline) ? selectedSeries : 'FXUSDCAD';
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchPipelineStatus(AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])).then(
+      value => { if (!controller.signal.aborted) setPipeline(value); },
+      () => { if (!controller.signal.aborted) setPipeline(undefined); },
+    );
+    return () => controller.abort();
+  }, []);
   const [days, setDays] = useState(90);
   const [request, setRequest] = useState(0);
   const key = series + ':' + days + ':' + request;
@@ -66,7 +76,7 @@ export function MarketDatasetPanel({ initialSeries = 'FXUSDCAD' }: { initialSeri
     <Panel>
       <Controls>
         <label>Dataset<select value={series} onChange={e => setSeries(e.target.value)}>
-          {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          {options.filter(([id]) => isDatasetAvailable(id, pipeline)).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select></label>
         <label>Daily range<select value={days} disabled={series.startsWith('SEC_')} onChange={e => setDays(Number(e.target.value))}>
           <option value={30}>30 days</option><option value={90}>90 days</option><option value={365}>1 year</option>
