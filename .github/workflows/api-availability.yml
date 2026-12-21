@@ -1,0 +1,17 @@
+name: Public API availability
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check production API response
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 15 https://finvision-api.vercel.app/health | python3 -c 'import json,sys; assert json.load(sys.stdin) == {"status":"ok"}'

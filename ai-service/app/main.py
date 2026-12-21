@@ -36,6 +36,7 @@ from .market_quant import PublishedFxRiskRequest, PublishedPortfolioResearchRequ
 from .market_catalog import today as market_today
 from sqlalchemy.exc import SQLAlchemyError
 from .observability import RequestMetricsMiddleware, request_metrics
+from .request_telemetry import telemetry_store
 from .persistence import HoldingRecord, SessionLocal, UserRecord
 from .rag import Document, InMemoryRetriever
 from .fx_valuation import FxRates, rates_from_quotes, to_base_prices, value_portfolio
@@ -85,7 +86,6 @@ public_fx_client = PublicFxClient()
 catalog_provider = CatalogProvider()
 market_archive = configured_archive()
 market_log = logging.getLogger('finvision.market_pipeline')
-app.add_middleware(RequestMetricsMiddleware)
 
 allowed_origins = [
     origin.strip()
@@ -101,6 +101,7 @@ app.add_middleware(
     allow_methods=["POST", "GET"],
     allow_headers=["*"],
 )
+app.add_middleware(RequestMetricsMiddleware)
 
 _requests: dict[str, deque[float]] = defaultdict(deque)
 _DUMMY_PASSWORD_HASH = hash_password("finvision-dummy-password-not-a-real-account")
@@ -183,6 +184,17 @@ def root() -> dict[str, str]:
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/api/system/observability")
+def system_observability(_: None = Depends(enforce_rate_limit)) -> dict:
+    """Aggregate operational data, never individual request records."""
+    if telemetry_store is None:
+        return {"state": "not_configured"}
+    try:
+        return telemetry_store.summary()
+    except SQLAlchemyError:
+        return {"state": "unavailable"}
 
 
 @app.get("/metrics")

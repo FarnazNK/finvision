@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { Card } from '@/components/primitives';
 import { formatDate, formatTime } from '@/utils/format';
 import { API_BASE_URL } from '@/services/apiConfig';
+import { fetchObservability, fetchInfrastructure, type Observability, type Infrastructure } from '@/services/systemObservability';
+import { ApiMonitoringCard, InfrastructureCard, DatabaseMonitoringCard } from '@/features/system/SystemMonitoringCards';
 import { fetchDataHealth, fetchPipelineStatus, pipelineProviderRows, type DataHealth, type PipelineStatus } from '@/services/marketDatasets';
 import { Workspace, WorkspaceHeader, Eyebrow, TwoColumns, Action, TableScroll, Muted, Warning } from '@/components/layout/ResearchWorkspace';
 
@@ -14,6 +16,8 @@ export function SystemHealthPage() {
   const [archive,setArchive] = useState<DataHealth>();
   const [archiveError,setArchiveError] = useState(false);
   const [pipeline,setPipeline]=useState<PipelineStatus>();
+  const [observability,setObservability] = useState<Observability>();
+  const [infrastructure,setInfrastructure] = useState<Infrastructure>();
   const busyRef = useRef(false);
   async function refresh() {
     if (busyRef.current) return;
@@ -21,6 +25,9 @@ export function SystemHealthPage() {
     setBusy(true); setArchiveError(false); setArchive(undefined);
     const archiveRequest = fetchDataHealth(AbortSignal.timeout(10000)).then(data=>({data}),()=>({data:undefined}));
     setPipeline(undefined);
+    setObservability(undefined); setInfrastructure(undefined);
+    const monitoringRequest = fetchObservability(AbortSignal.timeout(10000)).catch(()=>({state:'unavailable'} as const));
+    const infrastructureRequest = fetchInfrastructure(AbortSignal.timeout(12000));
     const pipelineRequest=fetchPipelineStatus(AbortSignal.timeout(10000)).catch(()=>undefined);
     const start = performance.now();
     let outcome: Probe['outcome'] = 'Unavailable';
@@ -31,13 +38,18 @@ export function SystemHealthPage() {
     setProbe({outcome,checkedAt:new Date().toISOString(),duration:Math.round(performance.now()-start)});
     const {data} = await archiveRequest;
     setPipeline(await pipelineRequest);
-    setArchive(data); setArchiveError(!data); setBusy(false);
+    setArchive(data); setArchiveError(!data);
+    setObservability(await monitoringRequest);
+    setInfrastructure(await infrastructureRequest);
+    setBusy(false);
     busyRef.current = false;
   }
   useEffect(() => { void refresh(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <Workspace>
-    <WorkspaceHeader><div><Eyebrow>Status</Eyebrow><h1>System Health</h1><p>Measured health check and documented evaluation evidence; no simulated incidents.</p></div><Action disabled={busy} onClick={()=>void refresh()}>{busy?'Checking…':'Refresh'}</Action></WorkspaceHeader>
+    <WorkspaceHeader><div><Eyebrow>Status</Eyebrow><h1>System Health</h1><p>Measured API activity, deployment evidence and public data health.</p></div><Action disabled={busy} onClick={()=>void refresh()}>{busy?'Checking…':'Refresh'}</Action></WorkspaceHeader>
     <Warning>Archive status is the last recorded ingestion attempt, not a live provider probe. Provider configuration is not connectivity. Aggregate verification rates are not collected.</Warning>
+    <ApiMonitoringCard observability={observability} infrastructure={infrastructure}/>
+    <InfrastructureCard infrastructure={infrastructure}/>
     <TwoColumns>
       <Card title="Data pipelines" description="Available observations and integration gaps">
         <TableScroll><table><thead><tr><th>Component</th><th>Status</th><th>Observed at</th><th>Duration</th></tr></thead><tbody>
@@ -47,9 +59,7 @@ export function SystemHealthPage() {
         </tbody></table></TableScroll>
         <Muted>API response does not establish database, provider or pipeline health. Duration is browser round-trip time.</Muted>
       </Card>
-      <Card title="Verification & evaluations" description="No current runtime counters">
-        <Workspace><div><Eyebrow>Numerical verification rate</Eyebrow><h2>Unavailable</h2><Muted>No aggregate check counts supplied.</Muted></div><div><Eyebrow>Historical evaluation</Eyebrow><a href="https://github.com/FarnazNK/finvision/blob/main/ai-service/evals/results-offline.md">View recorded offline evaluation results</a></div></Workspace>
-      </Card>
+      <DatabaseMonitoringCard observability={observability} archive={archive}/>
     </TwoColumns>
     <Card title="Public market data ingestion" description="Recorded archive status from the existing market data service">
       {archiveError && <p role="alert">Public data health unavailable. No substitute status is shown.</p>}
@@ -61,7 +71,7 @@ export function SystemHealthPage() {
         </tbody></table></TableScroll>
       </>}
     </Card>
-    <Card title="Execution evidence" description="Request-level results and engineering validation"><Muted>AI Research shows measured server processing time on completed responses. No cross-user execution history is collected here. See <a href="https://github.com/FarnazNK/finvision/actions">GitHub Actions</a> for engineering pipeline runs.</Muted></Card>
+    <Muted>AI Research shows per-answer measured processing time. Historical offline evidence: <a href="https://github.com/FarnazNK/finvision/blob/main/ai-service/evals/results-offline.md">evaluation results</a>. No live model or local MCP monitoring is collected.</Muted>
   </Workspace>;
 }
 
