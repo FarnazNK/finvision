@@ -14,13 +14,17 @@ The repository ships its own coding-agent setup, so an agent keeps the product's
 | [`.mcp.json`](../.mcp.json) | The FinVision MCP server, so the agent can call the real analytics tools while it works |
 | [`privacy-reviewer`](../.claude/agents/privacy-reviewer.md) subagent | Review-only by instruction for customer data reaching the model, logs or the client, plus billing and validation checks |
 | [`quant-reviewer`](../.claude/agents/quant-reviewer.md) subagent | Review-only by instruction for financial and statistical correctness in analytics and the price model |
-| [AI review workflow](../.github/workflows/ai-review.yml) | Optional paid review, disabled by default. Eligible non-draft PRs must explicitly carry the `paid-ai-review` label and have an `ANTHROPIC_API_KEY` repository secret. Runs privacy review and, for relevant calculation changes, quantitative review; posts findings as PR comments. Leave disabled for free-first operation. |
+| [AI review workflow](../.github/workflows/ai-review.yml) | Optional paid review, disabled by default. Only non-draft PRs touching the workflow's configured API, evaluation or frontend paths and explicitly labelled `paid-ai-review` are eligible; actual model review requires an `ANTHROPIC_API_KEY` repository secret. Runs privacy review and, for relevant calculation changes, quantitative review; posts findings as PR comments. Leave disabled for free-first operation. |
 | [`add-analytics-tool`](../.claude/skills/add-analytics-tool/SKILL.md) skill | Adds a tool across all six places it touches: calculation, assistant, fallback, privacy masking, MCP and tests |
 | [`add-eval-case`](../.claude/skills/add-eval-case/SKILL.md) skill | Adds grounded or refusal cases to the assistant eval set |
 
-The setup is tested ([`ai-service/tests/test_claude_setup.py`](../ai-service/tests/test_claude_setup.py)): the hooks block and allow the right files, catch real Python and ESLint errors, and fail open on bad input. Reviewers omit direct edit tools and are instructed not to modify files, but retain Bash for inspection and tests; this is not enforced filesystem isolation.
+The setup is tested ([`ai-service/tests/test_claude_setup.py`](../ai-service/tests/test_claude_setup.py)): the hooks block and allow the right files, catch real Python and ESLint errors, and fail open on bad input. Reviewers omit direct edit tools and are instructed not to modify files, but retain Bash locally for inspection and tests; this is not enforced filesystem isolation.
 
 A separate [Code Mode proposal](code-mode-proposal.md) is design-only and not part of the agent instructions.
+
+## CI review boundaries
+
+The optional [AI review workflow](../.github/workflows/ai-review.yml) supplies a narrower `--allowedTools` list to Claude Code: Bash patterns for `git diff`, `git log`, `git show`, `gh pr comment`, `gh pr diff` and `gh pr view`, alongside read/search, subagent and inline-comment tools. Repository contents permission is read-only; PR comments are intentional writes. This narrows the pre-approved command surface compared with local reviewers, but is not proof of filesystem isolation or a deny-all policy. Git diff/log/show accept options such as `--output` that can write locally; dropping only git diff would not close that class of gap. The workflow uses an ephemeral runner and instructs reviewers not to edit or push. A stricter future design should constrain arguments or use fixed read-only wrappers and test enforcement before claiming a sandbox. No paid review is required for normal CI.
 
 ## Resume claims → evidence
 

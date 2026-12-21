@@ -15,7 +15,7 @@ This is a reference, not an automatically registered agent. AGENTS.md remains th
 | MCP client | Run local stateless tools on explicitly supplied snapshots | No saved-account retrieval |
 | Release maintainer | Approve changes and releases | Follow AGENTS.md |
 
-The reviewer roles are instructed not to edit and omit direct edit tools. They retain Bash for inspection and test execution, so read-only behavior is a policy, not enforced filesystem isolation.
+The reviewer roles are instructed not to edit and omit direct edit tools. They retain Bash locally for inspection and test execution, so read-only behavior is a policy, not enforced filesystem isolation. Optional CI review uses a narrower command allowlist; see [CI review boundaries](../engineering.md#ci-review-boundaries).
 
 ## Workflow
 

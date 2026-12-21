@@ -101,7 +101,7 @@ def frontmatter(path: Path) -> dict:
 
 
 @pytest.mark.parametrize("path", sorted((CLAUDE / "agents").glob("*.md")), ids=lambda p: p.stem)
-def test_subagents_are_well_formed_and_read_only(path):
+def test_subagents_are_well_formed_and_have_no_edit_tools(path):
     meta = frontmatter(path)
     assert meta["name"] == path.stem
     assert len(meta["description"]) > 40

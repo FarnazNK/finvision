@@ -22,7 +22,7 @@ The following are on-demand references, not automatically imported instructions.
 
 ## Free-first operation
 
-Keep the public demo and deterministic assistant usable without paid model credentials. Prefer existing dependencies, official key-free sources and local/offline evaluation. Never enable paid services or upgrade plans without explicit authorization. Label missing data unavailable; never replace published observations with simulated data. Check current provider quotas before increasing resource usage; if a change requires spending, stop and request maintainer approval.
+Keep the public demo and deterministic assistant usable without paid model credentials. Prefer existing dependencies, official key-free sources and local/offline evaluation. Never enable paid services or upgrade plans without explicit authorization. Label missing data unavailable; never replace published observations with simulated data. State any expected quota or cost impact in the PR, including uncertainty when account usage is not visible; if a change requires spending, stop and request maintainer approval.
 
 Before storing or publicly displaying third-party data, confirm that the provider's licence permits the intended storage and redistribution. Free access does not imply redistribution rights. Record the source and applicable terms; if permission is unclear, do not ingest or publish the data.
 
@@ -76,7 +76,7 @@ A change is done when the tests, typecheck, lint and evals that touch it pass.
 
 - `privacy-reviewer` (review-only by instruction): checks a diff for customer data reaching the model, logs or the client.
 - `quant-reviewer` (review-only by instruction): checks changes to analytics or the price model for financial correctness.
-- Both reviewers retain Bash for inspection and tests. Their no-edit instructions and omission of edit tools are not a sandbox; Bash can still write files.
+- Both reviewers retain Bash locally for inspection and tests. Their no-edit instructions and omission of edit tools are not a sandbox; Bash can still write files. The optional CI review supplies a narrower command allowlist; see [CI review boundaries](docs/engineering.md#ci-review-boundaries).
 - Skill `add-analytics-tool`: adds a tool end to end (analytics, masking, assistant, MCP, tests, evals).
 - Skill `add-eval-case`: adds a case to the assistant eval set.
 
