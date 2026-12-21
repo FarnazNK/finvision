@@ -1,19 +1,29 @@
 jest.mock('./apiConfig',()=>({API_BASE_URL:'http://api.test'}));
-import { observabilitySchema, summarizeProbes, runUrl } from './systemObservability';
+import { fetchInfrastructure, infrastructureSchema, observabilitySchema, runUrl } from './systemObservability';
 
-const now=new Date('2026-12-20T12:00:00Z');
-const run=(id:number,conclusion:string|null,created_at='2026-12-19T12:00:00Z',status='completed')=>({
-  id,conclusion,created_at,updated_at:created_at,status,head_sha:'a'.repeat(40),
+it('fetches one cached FinVision API response, never GitHub directly',async()=>{
+  const payload={runs:[],probes:null,backend:null,fetchedAt:'2026-12-20T12:00:00Z',stale:false};
+  const original=global.fetch;
+  const mock=jest.fn().mockResolvedValue({ok:true,json:async()=>payload});
+  global.fetch=mock;
+  try{
+    const signal=new AbortController().signal;
+    expect(await fetchInfrastructure(signal)).toEqual(payload);
+    expect(mock).toHaveBeenCalledTimes(1);
+    expect(mock).toHaveBeenCalledWith('http://api.test/api/system/infrastructure',{signal});
+  }finally{global.fetch=original;}
 });
-it('uses only observed completed probes in the seven-day window',()=>{
-  const result=summarizeProbes([run(1,'success'),run(2,'failure'),run(3,'cancelled'),
-    run(4,null,undefined,'queued'),run(5,'success','2026-12-01T12:00:00Z'),run(1,'success')],now);
-  expect(result).toEqual({successful:1,failed:1,other:2,first:'2026-12-19T12:00:00Z',latest:'2026-12-19T12:00:00Z'});
+it('returns unavailable evidence rather than fake successful probes on failure',async()=>{
+  const original=global.fetch;
+  global.fetch=jest.fn().mockRejectedValue(new Error('offline'));
+  try{
+    const result=await fetchInfrastructure(new AbortController().signal);
+    expect(result.runs.every(item=>item.unavailable)).toBe(true);
+    expect(result.probes).toBeNull();
+  }finally{global.fetch=original;}
 });
-it('does not invent successful probes for empty history',()=>{
-  expect(summarizeProbes([],now)).toEqual({successful:0,failed:0,other:0,first:null,latest:null});
-});
-it('accepts explicit unavailability, not incomplete available metrics',()=>{
+it('validates cache evidence and rejects incomplete available metrics',()=>{
+  expect(infrastructureSchema.safeParse({runs:[],probes:null,backend:null}).success).toBe(false);
   expect(observabilitySchema.parse({state:'unavailable'})).toEqual({state:'unavailable'});
   expect(observabilitySchema.safeParse({state:'available',requests:0}).success).toBe(false);
   expect(runUrl(123)).toBe('https://github.com/FarnazNK/finvision/actions/runs/123');
