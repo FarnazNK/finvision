@@ -10,6 +10,15 @@ Portfolio tracker with an AI assistant. Two rules define the product, and every 
    into the question are masked too (`privacy.mask_question`). Masking covers figures, not free
    text: tickers, structure and the question's words still reach the model.
 
+## Agent reference files
+
+- [AGENTS.md](AGENTS.md): shared coding-agent instructions.
+- [AGENT.md](AGENT.md): roles, handoffs and runtime boundaries.
+- [SKILLS.md](SKILLS.md): reusable workflows and validation.
+- [TOOLS.md](TOOLS.md): actual tool contracts and proposed Code Mode.
+
+Keep the public demo and deterministic assistant usable without paid model credentials. Prefer existing dependencies, official key-free sources and local/offline evaluation. Never enable paid services or upgrade plans without explicit authorization. Label missing data unavailable; never replace published observations with simulated data. Free services have usage limits.
+
 ## Layout
 
 | Path | What it is |
