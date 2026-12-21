@@ -40,7 +40,12 @@ const workflows=[
 ] as const;
 export type RunEvidence={name:string;file:string;run:WorkflowRun|null;unavailable:boolean};
 export type ProbeEvidence={successful:number;failed:number;other:number;first:string|null;latest:string|null};
-export type Infrastructure={runs:RunEvidence[];probes:ProbeEvidence|null};
+const commitStatusSchema=z.object({
+  sha:z.string().regex(/^[a-f0-9]{40}$/),
+  statuses:z.array(z.object({context:z.string(),state:z.string(),updated_at:timestamp})),
+});
+export type BackendEvidence={sha:string;state:string;updatedAt:string};
+export type Infrastructure={runs:RunEvidence[];probes:ProbeEvidence|null;backend:BackendEvidence|null};
 
 export function runUrl(id:number):string {
   return 'https://github.com/'+repo+'/actions/runs/'+id;
@@ -83,6 +88,18 @@ export async function fetchInfrastructure(signal:AbortSignal,now=new Date()):Pro
       return summarizeProbes(await githubRuns('api-availability.yml',query,signal),now);
     }catch{return null;}
   })();
-  const [runs,probes]=await Promise.all([Promise.all(tasks),probe]);
-  return {runs,probes};
+  const backendTask=(async():Promise<BackendEvidence|null>=>{
+    try{
+      const response=await fetch('https://api.github.com/repos/'+repo+'/commits/main/status',{
+        signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',
+        headers:{Accept:'application/vnd.github+json'},
+      });
+      if(!response.ok)return null;
+      const status=commitStatusSchema.parse(await response.json());
+      const vercel=status.statuses.find(item=>item.context==='Vercel');
+      return vercel?{sha:status.sha,state:vercel.state,updatedAt:vercel.updated_at}:null;
+    }catch{return null;}
+  })();
+  const [runs,probes,backend]=await Promise.all([Promise.all(tasks),probe,backendTask]);
+  return {runs,probes,backend};
 }

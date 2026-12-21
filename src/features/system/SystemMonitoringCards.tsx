@@ -52,9 +52,11 @@ export function InfrastructureCard({infrastructure}:{infrastructure?:Infrastruct
       <thead><tr><th>Workflow</th><th>Status / result</th><th>Updated</th><th>Commit</th></tr></thead>
       <tbody>{infrastructure.runs.map(item=><tr key={item.file}><td><a href={item.run?runUrl(item.run.id):workflowUrl(item.file)}>{item.name}</a></td>
         <td>{item.unavailable?'Unavailable':item.run?(item.run.conclusion??item.run.status).replace(/_/g,' '):'No runs'}</td>
-        <td>{dateTime(item.run?.updated_at??null)}</td><td>{item.run?.head_sha.slice(0,7)??'—'}</td></tr>)}</tbody>
+        <td>{dateTime(item.run?.updated_at??null)}</td><td>{item.run?.head_sha.slice(0,7)??'—'}</td></tr>)}
+      {infrastructure.backend&&<tr><td><a href={'https://github.com/FarnazNK/finvision/commit/'+infrastructure.backend.sha}>Backend · Vercel check</a></td><td>{infrastructure.backend.state}</td><td>{dateTime(infrastructure.backend.updatedAt)}</td><td>{infrastructure.backend.sha.slice(0,7)}</td></tr>}
+      </tbody>
     </table></TableScroll>}
-    <Muted>GitHub results are independent of API health; frontend deployment success does not confirm a Vercel backend release. <a href="https://github.com/FarnazNK/finvision/actions">All workflow runs</a>.</Muted>
+    <Muted>GitHub results are independent of API health; the Vercel check reflects the current main commit, not an independent production probe. <a href="https://github.com/FarnazNK/finvision/actions">All workflow runs</a>.</Muted>
   </Card>;
 }
 export function DatabaseMonitoringCard({observability,archive}:{observability?:Observability;archive?:DataHealth}){
