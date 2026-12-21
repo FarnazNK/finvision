@@ -9,15 +9,18 @@ The repository ships its own coding-agent setup, so an agent keeps the product's
 | Piece | What it does |
 | --- | --- |
 | [`CLAUDE.md`](../CLAUDE.md) | Commands, layout and the rules: the model never calculates, never sees customer figures, never gives advice |
+| [Roles](agents/roles.md), [skills catalog](../SKILLS.md), [tool catalog](../TOOLS.md) | On-demand references for the existing agent harness |
 | [Hooks](../.claude/settings.json) ([pre-edit](../.claude/hooks/protect_paths.py), [post-edit](../.claude/hooks/check_file.py)) | Before an edit: block writes to `.env` files, keys and `package-lock.json`. After an edit: syntax-check Python and run ESLint on TypeScript, handing any errors back to the agent |
 | [`.mcp.json`](../.mcp.json) | The FinVision MCP server, so the agent can call the real analytics tools while it works |
-| [`privacy-reviewer`](../.claude/agents/privacy-reviewer.md) subagent | Read-only review for customer data reaching the model, logs or the client, plus billing and validation checks |
-| [`quant-reviewer`](../.claude/agents/quant-reviewer.md) subagent | Read-only review of financial and statistical correctness in analytics and the price model |
+| [`privacy-reviewer`](../.claude/agents/privacy-reviewer.md) subagent | Review-only by instruction for customer data reaching the model, logs or the client, plus billing and validation checks |
+| [`quant-reviewer`](../.claude/agents/quant-reviewer.md) subagent | Review-only by instruction for financial and statistical correctness in analytics and the price model |
 | [AI review workflow](../.github/workflows/ai-review.yml) | Runs both reviewer subagents on every pull request that touches the API, analytics or frontend state, and posts their findings as PR comments (needs an `ANTHROPIC_API_KEY` repository secret) |
 | [`add-analytics-tool`](../.claude/skills/add-analytics-tool/SKILL.md) skill | Adds a tool across all six places it touches: calculation, assistant, fallback, privacy masking, MCP and tests |
 | [`add-eval-case`](../.claude/skills/add-eval-case/SKILL.md) skill | Adds grounded or refusal cases to the assistant eval set |
 
-The setup is tested ([`ai-service/tests/test_claude_setup.py`](../ai-service/tests/test_claude_setup.py)): the hooks block and allow the right files, catch real Python and ESLint errors, and fail open on bad input; every subagent is read-only.
+The setup is tested ([`ai-service/tests/test_claude_setup.py`](../ai-service/tests/test_claude_setup.py)): the hooks block and allow the right files, catch real Python and ESLint errors, and fail open on bad input. Reviewers omit direct edit tools and are instructed not to modify files, but retain Bash for inspection and tests; this is not enforced filesystem isolation.
+
+A separate [Code Mode proposal](code-mode-proposal.md) is design-only and not part of the agent instructions.
 
 ## Resume claims → evidence
 

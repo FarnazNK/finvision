@@ -1,6 +1,6 @@
 # FinVision tool catalog
 
-[Agent rules](AGENTS.md) · [Roles](AGENT.md) · [Skills](SKILLS.md)
+[Agent rules](AGENTS.md) · [Roles](docs/agents/roles.md) · [Skills](SKILLS.md)
 
 This is a discovery index, not a permission grant. Actual schemas and availability come from code and configuration.
 
@@ -51,12 +51,6 @@ Preserve authentication, entitlement and tenant isolation. No model-generated di
 
 See [system monitoring](docs/system-monitoring.md).
 
-## Proposed Code Mode (not registered)
-
-- search_tools(query): discover allowed tool names and schemas.
-- execute_plan(plan): validate and execute a bounded declarative plan over deterministic tools.
-
-These are proposed names, not callable interfaces. Use synthetic inputs, allowlists, size/step/time limits and existing privacy/numerical checks. No arbitrary code, shell, network, filesystem, environment or DB access. Benchmark against direct MCP before claiming efficiency gains.
 
 ## Developer tools
 

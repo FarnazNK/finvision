@@ -10,14 +10,19 @@ Portfolio tracker with an AI assistant. Two rules define the product, and every 
    into the question are masked too (`privacy.mask_question`). Masking covers figures, not free
    text: tickers, structure and the question's words still reach the model.
 
-## Agent reference files
+## Agent instructions and references
 
-- [AGENTS.md](AGENTS.md): shared coding-agent instructions.
-- [AGENT.md](AGENT.md): roles, handoffs and runtime boundaries.
-- [SKILLS.md](SKILLS.md): reusable workflows and validation.
-- [TOOLS.md](TOOLS.md): actual tool contracts and proposed Code Mode.
+@AGENTS.md
 
-Keep the public demo and deterministic assistant usable without paid model credentials. Prefer existing dependencies, official key-free sources and local/offline evaluation. Never enable paid services or upgrade plans without explicit authorization. Label missing data unavailable; never replace published observations with simulated data. Free services have usage limits.
+The following are on-demand references, not automatically imported instructions. Read the relevant file before working in its area.
+
+- [Agent roles](docs/agents/roles.md): responsibilities and runtime boundaries.
+- [SKILLS.md](SKILLS.md): reusable workflows.
+- [TOOLS.md](TOOLS.md): implemented tool contracts.
+
+## Free-first operation
+
+Keep the public demo and deterministic assistant usable without paid model credentials. Prefer existing dependencies, official key-free sources and local/offline evaluation. Never enable paid services or upgrade plans without explicit authorization. Label missing data unavailable; never replace published observations with simulated data. Check current provider quotas before increasing resource usage; if a change requires spending, stop and request maintainer approval.
 
 ## Layout
 
@@ -32,11 +37,15 @@ Keep the public demo and deterministic assistant usable without paid model crede
 
 ## Commands
 
+Run each command from the repository root unless it changes directory.
+
 | Task | Command |
 | --- | --- |
 | Frontend tests, types, lint, build | `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` |
 | Backend tests | `cd ai-service && python -m pytest -q` |
 | Assistant evals (offline) | `cd ai-service && python -m evals.run` |
+| MCP contracts | `cd ai-service && python -m pytest -q tests/test_mcp_server.py` |
+| Claude harness | `cd ai-service && python -m pytest -q tests/test_claude_setup.py` |
 | AgentCore regression tests | `pytest aws_agentcore/test_agentcore_readonly.py -q` |
 
 A change is done when the tests, typecheck, lint and evals that touch it pass.
@@ -44,27 +53,28 @@ A change is done when the tests, typecheck, lint and evals that touch it pass.
 ## Rules
 
 - **Model-facing code** (`llm.py`, `privacy.py`, tool outputs): a new value sent to the model must
-  be masked in `privacy.mask_tool_output`. `tests/test_privacy.py::test_no_customer_figure_reaches_the_model`
+  be masked in `privacy.mask_tool_output`. `ai-service/tests/test_privacy.py::test_no_customer_figure_reaches_the_model`
   must keep passing; never weaken it to make a change pass.
 - **No advice.** The assistant explains the portfolio; it never recommends buying, selling or
   timing. Advice checks live in `guardrails.py`.
 - **One implementation, two interfaces.** The in-app assistant and the MCP server call the same
-  `analytics` functions; `tests/test_mcp_server.py` checks they return identical numbers.
+  `analytics` functions; `ai-service/tests/test_mcp_server.py` checks they return identical numbers.
 - **Untrusted input everywhere.** API responses are parsed with Zod in the frontend; state restored
   from localStorage goes through `src/app/persistedSchema.ts`; Stripe webhooks are signature-verified
   in `billing.verify_event` before anything is applied.
 - **Billing is server-side.** Pro access is decided by `billing.is_pro` on the server, never by the
   client. Never log card data, Stripe secrets or webhook payloads.
-- **No look-ahead in backtests.** `risk_backtesting` may only use returns up to each decision date; the look-ahead tests in `tests/test_risk_backtesting.py` must keep passing.
-- **Simulated prices stay realistic.** Changes to `priceModel.ts` must keep `priceModel.test.ts`
+- **No look-ahead in backtests.** `risk_backtesting` may only use returns up to each decision date; the look-ahead tests in `ai-service/tests/test_risk_backtesting.py` must keep passing.
+- **Simulated prices stay realistic.** Changes to `priceModel.ts` must keep `src/services/priceModel.test.ts`
   passing (volatility, correlation and bounded intraday moves).
 - **Secrets and lockfiles.** Never edit `.env` files or keys. Change dependencies with `npm install`,
   not by editing `package-lock.json`. The hooks in `.claude/settings.json` enforce this.
 
 ## Subagents and skills
 
-- `privacy-reviewer` (read-only): checks a diff for customer data reaching the model, logs or the client.
-- `quant-reviewer` (read-only): checks changes to analytics or the price model for financial correctness.
+- `privacy-reviewer` (review-only by instruction): checks a diff for customer data reaching the model, logs or the client.
+- `quant-reviewer` (review-only by instruction): checks changes to analytics or the price model for financial correctness.
+Both reviewers retain Bash for inspection and tests. Their no-edit instructions and omission of edit tools are not a sandbox; Bash can still write files.
 - Skill `add-analytics-tool`: adds a tool end to end (analytics, masking, assistant, MCP, tests, evals).
 - Skill `add-eval-case`: adds a case to the assistant eval set.
 
