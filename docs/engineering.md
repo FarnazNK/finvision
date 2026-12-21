@@ -14,7 +14,7 @@ The repository ships its own coding-agent setup, so an agent keeps the product's
 | [`.mcp.json`](../.mcp.json) | The FinVision MCP server, so the agent can call the real analytics tools while it works |
 | [`privacy-reviewer`](../.claude/agents/privacy-reviewer.md) subagent | Review-only by instruction for customer data reaching the model, logs or the client, plus billing and validation checks |
 | [`quant-reviewer`](../.claude/agents/quant-reviewer.md) subagent | Review-only by instruction for financial and statistical correctness in analytics and the price model |
-| [AI review workflow](../.github/workflows/ai-review.yml) | Runs both reviewer subagents on every pull request that touches the API, analytics or frontend state, and posts their findings as PR comments (needs an `ANTHROPIC_API_KEY` repository secret) |
+| [AI review workflow](../.github/workflows/ai-review.yml) | Optional paid review, disabled by default. Eligible non-draft PRs must explicitly carry the `paid-ai-review` label and have an `ANTHROPIC_API_KEY` repository secret. Runs privacy review and, for relevant calculation changes, quantitative review; posts findings as PR comments. Leave disabled for free-first operation. |
 | [`add-analytics-tool`](../.claude/skills/add-analytics-tool/SKILL.md) skill | Adds a tool across all six places it touches: calculation, assistant, fallback, privacy masking, MCP and tests |
 | [`add-eval-case`](../.claude/skills/add-eval-case/SKILL.md) skill | Adds grounded or refusal cases to the assistant eval set |
 
@@ -33,7 +33,7 @@ A separate [Code Mode proposal](code-mode-proposal.md) is design-only and not pa
 | 361 tests (documented snapshot: 119 frontend + 242 backend) | [CI runs](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml), [frontend tests](../src/), [backend tests](../ai-service/tests/); counts may change |
 | Covariance estimation, Markowitz optimization, risk measurement and out-of-sample backtesting | [Risk engine](../ai-service/app/risk_engine.py), [optimizer](../ai-service/app/portfolio_optimizer.py), [backtesting](../ai-service/app/risk_backtesting.py), [FX valuation](../ai-service/app/fx_valuation.py), [validation tests](../ai-service/tests/test_portfolio_optimizer.py) |
 | 20/20 offline assistant evals | [Committed results](../ai-service/evals/results-offline.md), [cases](../ai-service/evals/cases.json); deterministic fallback, not a live-model benchmark |
-| Automated AI PR review | [Workflow](../.github/workflows/ai-review.yml); requires a configured Anthropic key; no verified bot review comment linked |
+| Automated AI PR review | [Workflow](../.github/workflows/ai-review.yml); optional paid opt-in; requires the `paid-ai-review` label and an Anthropic key; no verified bot review comment linked |
 
 ## FinVision Pro: Stripe subscription billing
 AI insights cost money per question, so they're a paid **Pro** feature. The browser never decides who is on Pro:
