@@ -11,8 +11,9 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 import jwt
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Path, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -24,6 +25,7 @@ from .graphql_portfolio import build_graphql_router
 from sqlalchemy import select
 
 from .demo_portfolio import is_demo_portfolio
+from .cost_basis import cost_basis_answer
 from .llm import generate_insight
 from .market_agent import market_intent, market_answer
 from .guardrails import screen_question
@@ -45,6 +47,7 @@ from .risk_backtesting import backtest_report
 from .risk_engine import RiskInputError, risk_report
 from .investment_process import InvestmentRequest, PerformanceRequest, investment_report, performance_report
 from .security import (
+    check_configuration,
     create_access_token,
     decode_access_token,
     hash_password,
@@ -79,6 +82,7 @@ from .schemas import (
     UserResponse,
 )
 
+check_configuration()
 app = FastAPI(title="FinVision AI Service", version="1.1.0")
 retriever = InMemoryRetriever()
 market_client = FinnhubClient()
@@ -98,13 +102,21 @@ allowed_origins = [
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
-    allow_methods=["POST", "GET"],
+    allow_methods=["POST", "GET", "PUT", "DELETE"],
     allow_headers=["*"],
 )
 app.add_middleware(RequestMetricsMiddleware)
 
 _requests: dict[str, deque[float]] = defaultdict(deque)
 _DUMMY_PASSWORD_HASH = hash_password("finvision-dummy-password-not-a-real-account")
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+    # Never echo the input: it can hold a password, and a non-finite number
+    # cannot be written as JSON, which would turn this 422 into a 500.
+    errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 
 def authorize(authorization: str | None = Header(default=None)) -> None:
@@ -197,7 +209,7 @@ def system_observability(_: None = Depends(enforce_rate_limit)) -> dict:
         return {"state": "unavailable"}
 
 
-@app.get("/metrics")
+@app.get("/metrics/requests")
 def metrics(_: None = Depends(authorize)) -> dict[str, dict[str, int]]:
     return {"requests_total": request_metrics()}
 
@@ -237,6 +249,32 @@ def me(user: UserRecord = Depends(current_user)) -> UserResponse:
     return UserResponse(id=user.id, email=user.email)
 
 
+_MAX_ID = 2**31 - 1  # PostgreSQL integer key
+
+
+def _holding_columns(req: HoldingCreate) -> dict:
+    return {
+        "symbol": req.symbol.upper(),
+        "name": req.name,
+        "asset_class": req.assetClass,
+        "quantity": req.quantity,
+        "cost_basis": req.costBasis,
+        "currency": req.currency.upper(),
+    }
+
+
+def _holding_response(record: HoldingRecord) -> HoldingResponse:
+    return HoldingResponse(
+        id=record.id,
+        symbol=record.symbol,
+        name=record.name,
+        assetClass=record.asset_class,
+        quantity=record.quantity,
+        costBasis=record.cost_basis,
+        currency=record.currency,
+    )
+
+
 @app.get("/api/portfolio/holdings", response_model=list[HoldingResponse])
 def list_holdings(user: UserRecord = Depends(current_user)) -> list[HoldingResponse]:
     with SessionLocal() as session:
@@ -244,16 +282,7 @@ def list_holdings(user: UserRecord = Depends(current_user)) -> list[HoldingRespo
             select(HoldingRecord).where(HoldingRecord.user_id == user.id).order_by(HoldingRecord.id)
         ).all()
         return [
-            HoldingResponse(
-                id=record.id,
-                symbol=record.symbol,
-                name=record.name,
-                assetClass=record.asset_class,
-                quantity=record.quantity,
-                costBasis=record.cost_basis,
-                currency=record.currency,
-            )
-            for record in records
+            _holding_response(record) for record in records
         ]
 
 
@@ -262,28 +291,45 @@ def create_holding(
     req: HoldingCreate,
     user: UserRecord = Depends(current_user),
 ) -> HoldingResponse:
-    record = HoldingRecord(
-        user_id=user.id,
-        symbol=req.symbol.strip().upper(),
-        name=req.name.strip(),
-        asset_class=req.assetClass,
-        quantity=req.quantity,
-        cost_basis=req.costBasis,
-        currency=req.currency.upper(),
-    )
+    record = HoldingRecord(user_id=user.id, **_holding_columns(req))
     with SessionLocal() as session:
         session.add(record)
         session.commit()
         session.refresh(record)
-        return HoldingResponse(
-            id=record.id,
-            symbol=record.symbol,
-            name=record.name,
-            assetClass=record.asset_class,
-            quantity=record.quantity,
-            costBasis=record.cost_basis,
-            currency=record.currency,
-        )
+        return _holding_response(record)
+
+
+def _owned_holding(session, holding_id: int, user_id: int) -> HoldingRecord:
+    record = session.scalar(select(HoldingRecord).where(
+        HoldingRecord.id == holding_id, HoldingRecord.user_id == user_id))
+    if record is None:
+        # Same answer for a missing row and another user's row.
+        raise HTTPException(status_code=404, detail="Holding not found")
+    return record
+
+
+@app.put("/api/portfolio/holdings/{holding_id}", response_model=HoldingResponse)
+def update_holding(
+    req: HoldingCreate,
+    holding_id: int = Path(ge=1, le=_MAX_ID),
+    user: UserRecord = Depends(current_user),
+) -> HoldingResponse:
+    with SessionLocal() as session:
+        record = _owned_holding(session, holding_id, user.id)
+        for column, value in _holding_columns(req).items():
+            setattr(record, column, value)
+        session.commit()
+        return _holding_response(record)
+
+
+@app.delete("/api/portfolio/holdings/{holding_id}", status_code=204)
+def delete_holding(
+    holding_id: int = Path(ge=1, le=_MAX_ID),
+    user: UserRecord = Depends(current_user),
+) -> None:
+    with SessionLocal() as session:
+        session.delete(_owned_holding(session, holding_id, user.id))
+        session.commit()
 
 
 def _market_error(exc: MarketDataError) -> HTTPException:
@@ -755,7 +801,7 @@ class AccountInsightsRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=1000)
 
 
-def account_snapshot(user_id: int) -> PortfolioSnapshot:
+def _account_records(user_id: int) -> list[HoldingRecord]:
     """Read only authenticated account holdings; never accept client prices or quantities."""
     with SessionLocal() as session:
         records = session.scalars(
@@ -766,6 +812,11 @@ def account_snapshot(user_id: int) -> PortfolioSnapshot:
         raise HTTPException(status_code=422, detail="Account analytics supports at most 20 positions")
     if any(r.currency.upper() != "USD" for r in records):
         raise HTTPException(status_code=422, detail="Account insights need verified FX rates for non-USD holdings")
+    return list(records)
+
+
+def _priced_snapshot(records: list[HoldingRecord]) -> PortfolioSnapshot:
+    """Value saved holdings at verified quotes; raises MarketDataError if any is missing."""
     holdings = []
     for record in records:
         # The stored account contains no current marks or historical FX. Do not use cost
@@ -784,7 +835,7 @@ def account_snapshot(user_id: int) -> PortfolioSnapshot:
                     raise ValueError("Invalid or stale quote")
                 change = price / previous - 1
             except (MarketDataError, ValueError, KeyError, TypeError, OverflowError):
-                raise HTTPException(status_code=503, detail="Verified market prices unavailable") from None
+                raise MarketDataError("Verified market prices unavailable") from None
         holdings.append(Holding(
             id=str(record.id), symbol=record.symbol, name=record.name,
             assetClass=record.asset_class, quantity=record.quantity, costBasis=record.cost_basis,
@@ -801,12 +852,19 @@ def account_insights(
 ) -> InsightsResponse:
     if billing_enabled() and not is_pro(user.id):
         raise HTTPException(status_code=402, detail="FinVision Pro is required for AI insights")
-    snapshot = account_snapshot(user.id)
-    if not snapshot.holdings:
+    if market_intent(req.question) and screen_question(req.question, PortfolioSnapshot()).allowed:
+        # Published rates don't depend on the account, so don't require stock quotes.
+        return _grounded_insight(req.question, PortfolioSnapshot())
+    records = _account_records(user.id)
+    if not records:
         return InsightsResponse(answer="No saved holdings are available in this account.", model="account-data")
+    try:
+        snapshot = _priced_snapshot(records)
+    except MarketDataError:
+        # No key, an outage or an unknown symbol: answer from what the user paid.
+        return cost_basis_answer(req.question, records)
     # Account transaction history is not persisted yet; never imply it is empty.
     from .llm import route_question
-    from .guardrails import screen_question
     if screen_question(req.question, snapshot).allowed and route_question(req.question, snapshot) == "get_recent_activity":
         return InsightsResponse(answer="Account transaction history is not available from server records.", model="account-data")
     result = _grounded_insight(req.question, snapshot)
@@ -918,7 +976,13 @@ async def agentcore_portfolio_ask(
 app.include_router(build_graphql_router(current_user, enforce_rate_limit), prefix="/api/graphql")
 app.include_router(build_billing_router(current_user, enforce_rate_limit))
 
+def _metrics_access(authorization: str | None = Header(default=None)) -> None:
+    # The local Kubernetes add-on scrapes without a credential and opts in.
+    if os.getenv("FINVISION_PUBLIC_METRICS", "").lower() != "true":
+        authorize(authorization)
+
+
 @app.get("/metrics", include_in_schema=False)
-def prometheus_metrics() -> Response:
-    """Prometheus exposition; bind cluster service to localhost only."""
+def prometheus_metrics(_: None = Depends(_metrics_access)) -> Response:
+    """Prometheus exposition. Needs a credential unless FINVISION_PUBLIC_METRICS=true."""
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

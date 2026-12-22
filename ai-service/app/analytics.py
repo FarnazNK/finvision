@@ -32,6 +32,21 @@ def unrealized_gain(snapshot: PortfolioSnapshot) -> dict:
             "unrealized": round(mv - cb, 2), "unrealizedPct": round(pct, 4)}
 
 
+def cost_basis_by_position(snapshot: PortfolioSnapshot, top_n: int = 5) -> dict:
+    """What was paid, for when no market prices are available. Reads no price.
+
+    Not in ``TOOLS``: it is only used for deterministic answers, never by the model.
+    """
+    total = cost_basis_total(snapshot)
+    rows = [
+        {"symbol": h.symbol, "cost": round(h.quantity * h.costBasis, 2),
+         "share": round(h.quantity * h.costBasis / total, 4) if total else 0.0}
+        for h in snapshot.holdings
+    ]
+    rows.sort(key=lambda r: r["cost"], reverse=True)
+    return {"totalCost": round(total, 2), "largest": rows[:top_n]}
+
+
 def allocation_by_class(snapshot: PortfolioSnapshot) -> dict:
     total = market_value(snapshot) or 1.0
     buckets: dict[str, float] = defaultdict(float)

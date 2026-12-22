@@ -5,9 +5,10 @@ stable contracts for the document-grounded Research Assistant.
 """
 from __future__ import annotations
 
+import re
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 AssetClass = Literal["equity", "fixed_income", "cash", "alternative", "crypto"]
 TxnType = Literal["buy", "sell", "dividend", "deposit", "withdrawal", "fee"]
@@ -159,13 +160,26 @@ class MarketSearchResponse(BaseModel):
     results: list[MarketSearchResult]
 
 
-class RegisterRequest(BaseModel):
+# Matches the browser's check (Zod's email()), so an accepted address also parses there.
+_EMAIL = re.compile(
+    r"(?!\.)(?!.*\.\.)[A-Za-z0-9_'+\-.]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}"
+)
+
+
+class LoginRequest(BaseModel):
+    # Format is checked at registration only, so no existing account is locked out.
     email: str = Field(..., min_length=5, max_length=320)
     password: str = Field(..., min_length=12, max_length=128)
 
 
-class LoginRequest(RegisterRequest):
-    pass
+class RegisterRequest(LoginRequest):
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, value: str) -> str:
+        value = value.strip()
+        if not _EMAIL.fullmatch(value):
+            raise ValueError("Enter a valid email address")
+        return value
 
 
 class AuthResponse(BaseModel):
@@ -179,16 +193,27 @@ class UserResponse(BaseModel):
 
 
 class HoldingCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     symbol: str = Field(..., min_length=1, max_length=20)
     name: str = Field(..., min_length=1, max_length=200)
     assetClass: AssetClass = "equity"
-    quantity: float = Field(..., gt=0)
-    costBasis: float = Field(..., ge=0)
-    currency: str = Field(default="USD", min_length=3, max_length=3)
+    quantity: float = Field(..., gt=0, allow_inf_nan=False)
+    costBasis: float = Field(..., ge=0, allow_inf_nan=False)
+    currency: str = Field(default="USD", pattern=r"^[A-Za-z]{3}$")
 
 
-class HoldingResponse(HoldingCreate):
+class HoldingResponse(BaseModel):
+    """Stored rows, without the input limits, so older rows can still be listed."""
+
     id: int
+    symbol: str
+    name: str
+    assetClass: str
+    quantity: float
+    costBasis: float
+    currency: str
+
 
 MAX_RISK_SYMBOLS = 20
 MAX_RISK_PERIODS = 2520  # ten years of daily closes

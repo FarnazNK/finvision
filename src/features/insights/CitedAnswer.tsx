@@ -23,6 +23,7 @@ const GUARDRAIL_LABELS: Record<string, string> = {
   'fallback:unverified_numbers': 'Model figures failed verification: computed directly',
   'fallback:advice_in_output': 'Computed directly',
   'fallback:step_limit': 'Computed directly',
+  'unavailable:market_prices': 'Live prices unavailable: based on cost',
 };
 
 function escapeRegExp(s: string) {
@@ -33,6 +34,7 @@ const SOURCE_NAMES: Record<string, string> = {
   portfolio_snapshot: 'Portfolio input', get_portfolio_summary: 'Portfolio summary',
   get_allocation: 'Asset allocation', get_concentration: 'Position concentration',
   get_top_movers: 'Market movements', get_recent_activity: 'Recent activity',
+  get_cost_basis: 'Purchase cost',
 };
 export function sourceName(ref: string) { return SOURCE_NAMES[ref] ?? 'Calculation source'; }
 

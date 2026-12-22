@@ -11,6 +11,7 @@ import {
 export type { AuthResponse };
 
 const TOKEN_KEY = 'finvision-access-token';
+const HOLDINGS_PATH = '/api/portfolio/holdings';
 
 export function getAccessToken(): string | null {
   return sessionStorage.getItem(TOKEN_KEY);
@@ -55,22 +56,44 @@ const holdingInputSchema = z.object({
 const savedHoldingSchema = holdingInputSchema.omit({currency:true}).extend({id:z.number().int().positive(),currency:z.string().length(3)});
 export type SavedHolding = z.infer<typeof savedHoldingSchema>;
 export type HoldingInput = z.input<typeof holdingInputSchema>;
-async function accountRequest(path:string, signal:AbortSignal, body?:HoldingInput):Promise<unknown> {
-  const token=getAccessToken();
+async function accountRequest(
+  path: string,
+  signal: AbortSignal,
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
+  body?: HoldingInput,
+): Promise<Response> {
+  const token = getAccessToken();
   if (!token) throw new Error('Sign in required.');
-  const response=await fetch(API_BASE_URL+path,{signal,method:body?'POST':'GET',
-    headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},
-    ...(body?{body:JSON.stringify(holdingInputSchema.parse(body))}:{})});
-  if(response.status===401) throw new Error('Session expired. Sign out and sign in again.');
-  if(!response.ok) throw new Error('Account request failed ('+response.status+').');
-  return response.json();
+  const response = await fetch(API_BASE_URL + path, {
+    signal,
+    method,
+    headers: {
+      Authorization: 'Bearer ' + token,
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(body ? { body: JSON.stringify(holdingInputSchema.parse(body)) } : {}),
+  });
+  if (response.status === 401) throw new Error('Session expired. Sign out and sign in again.');
+  if (response.status === 404) throw new Error('This holding no longer exists. Reload the page.');
+  if (!response.ok) throw new Error('Account request failed (' + response.status + ').');
+  return response;
 }
-export async function fetchAccount(signal:AbortSignal) {
-  return parseResponse(userSchema,await accountRequest('/api/auth/me',signal),'/api/auth/me');
+export async function fetchAccount(signal: AbortSignal) {
+  const response = await accountRequest('/api/auth/me', signal);
+  return parseResponse(userSchema, await response.json(), '/api/auth/me');
 }
-export async function fetchSavedHoldings(signal:AbortSignal) {
-  return parseResponse(z.array(savedHoldingSchema),await accountRequest('/api/portfolio/holdings',signal),'/api/portfolio/holdings');
+export async function fetchSavedHoldings(signal: AbortSignal) {
+  const response = await accountRequest(HOLDINGS_PATH, signal);
+  return parseResponse(z.array(savedHoldingSchema), await response.json(), HOLDINGS_PATH);
 }
-export async function saveHolding(input:HoldingInput,signal:AbortSignal) {
-  return parseResponse(savedHoldingSchema,await accountRequest('/api/portfolio/holdings',signal,input),'/api/portfolio/holdings');
+export async function saveHolding(input: HoldingInput, signal: AbortSignal) {
+  const response = await accountRequest(HOLDINGS_PATH, signal, 'POST', input);
+  return parseResponse(savedHoldingSchema, await response.json(), HOLDINGS_PATH);
+}
+export async function updateHolding(id: number, input: HoldingInput, signal: AbortSignal) {
+  const response = await accountRequest(`${HOLDINGS_PATH}/${id}`, signal, 'PUT', input);
+  return parseResponse(savedHoldingSchema, await response.json(), HOLDINGS_PATH);
+}
+export async function deleteHolding(id: number, signal: AbortSignal): Promise<void> {
+  await accountRequest(`${HOLDINGS_PATH}/${id}`, signal, 'DELETE');
 }

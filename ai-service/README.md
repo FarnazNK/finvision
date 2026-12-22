@@ -44,7 +44,8 @@ Setup for Claude Code and Cursor is in the [root README](../README.md#use-finvis
 | Method | Path            | Description                              |
 |--------|-----------------|------------------------------------------|
 | GET    | `/health`       | Liveness probe                           |
-| GET    | `/metrics`       | Lightweight request counters for monitoring |
+| GET    | `/metrics` | Prometheus metrics (bearer credential, unless `FINVISION_PUBLIC_METRICS=true`) |
+| GET    | `/metrics/requests` | JSON request counters (bearer credential) |
 | POST   | `/api/insights` | `{question, portfolio}` → grounded answer|
 | GET    | `/api/markets/quote?symbol=AAPL` | Current quote from Finnhub |
 | GET    | `/api/markets/history?symbol=AAPL&start=...&end=...` | Historical candles |
@@ -54,6 +55,8 @@ Setup for Claude Code and Cursor is in the [root README](../README.md#use-finvis
 | GET    | `/api/auth/me` | Return the authenticated user |
 | GET    | `/api/portfolio/holdings` | List the authenticated user's holdings |
 | POST   | `/api/portfolio/holdings` | Add a holding to the authenticated user's portfolio |
+| PUT    | `/api/portfolio/holdings/{id}` | Replace one of the user's holdings |
+| DELETE | `/api/portfolio/holdings/{id}` | Delete one of the user's holdings |
 | POST   | `/api/research/ingest` | Index a document into the retrieval store |
 | POST   | `/api/research` | Retrieve relevant passages with citations |
 
@@ -68,7 +71,8 @@ Set `DATABASE_URL` to a PostgreSQL connection string in deployed environments.
 The local default is SQLite so the API can be tested without external services.
 Users authenticate with a short-lived JWT issued by `/api/auth/login`; portfolio
 queries derive ownership from that token and never accept a browser-supplied
-`user_id`. Set `FINVISION_JWT_SECRET` to a long random value in production.
+`user_id`. Set `FINVISION_JWT_SECRET` to a long random value in production;
+the service refuses to start without it when it runs in production or uses PostgreSQL.
 
 ## Research Assistant and RAG seam
 

@@ -25,6 +25,10 @@ def main():
     assert "http://prometheus:9090" in configs["grafana-datasource"]["data"]["datasource.yaml"]
     scrape = configs["prometheus-config"]["data"]["prometheus.yml"]
     assert "metrics_path: /metrics" in scrape
+    app = next(d for d in yaml.safe_load_all(Path(__file__).with_name("local.yaml").read_text())
+               if d["kind"] == "Deployment" and d["metadata"]["name"] == "ai-service")
+    env = app["spec"]["template"]["spec"]["containers"][0]["env"]
+    assert {"name": "FINVISION_PUBLIC_METRICS", "value": "true"} in env, "Prometheus scrapes without a credential"
     print("PASS: monitoring add-on is private, bounded and configured without plaintext credentials")
 
 if __name__ == "__main__":

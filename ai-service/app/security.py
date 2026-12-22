@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -11,13 +12,34 @@ import jwt
 
 
 JWT_ALGORITHM = "HS256"
+logger = logging.getLogger("finvision.security")
+
+# Earlier versions fell back to this value, which is public in the git history.
+_RETIRED_DEFAULT = "local-development-only-change-me"
+# Local development only: random, so it can't be known, and lost on restart.
+_EPHEMERAL_SECRET = secrets.token_urlsafe(48)
+
+
+def _secret_required() -> bool:
+    """True for production, and wherever accounts live in a real database."""
+    if "production" in (os.getenv("ENVIRONMENT"), os.getenv("VERCEL_ENV")) or os.getenv("RENDER"):
+        return True
+    return not os.getenv("DATABASE_URL", "sqlite://").startswith("sqlite")
 
 
 def _secret() -> str:
-    secret = os.getenv("FINVISION_JWT_SECRET", "")
-    if not secret and os.getenv("ENVIRONMENT", "development") == "production":
-        raise RuntimeError("FINVISION_JWT_SECRET is required in production")
-    return secret or "local-development-only-change-me"
+    secret = os.getenv("FINVISION_JWT_SECRET", "").strip()
+    if secret and secret != _RETIRED_DEFAULT:
+        return secret
+    if _secret_required():
+        raise RuntimeError("FINVISION_JWT_SECRET must be set to a private random value")
+    return _EPHEMERAL_SECRET
+
+
+def check_configuration() -> None:
+    """Called at startup so a missing secret stops the deployment, not each login."""
+    if _secret() is _EPHEMERAL_SECRET:
+        logger.warning("FINVISION_JWT_SECRET is not set; sign-ins will not survive a restart")
 
 
 def hash_password(password: str) -> str:
