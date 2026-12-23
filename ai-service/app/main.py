@@ -951,7 +951,8 @@ async def agentcore_portfolio_ask(
     _: None = Depends(enforce_rate_limit),
 ) -> dict[str, str]:
     """Read-only analysis with a strictly user-scoped, minimal portfolio context."""
-    if os.environ.get("FINVISION_ENABLE_AGENTCORE", "").lower() != "true":
+    if (os.environ.get("CLOUDFLARE_FREE_ONLY", "").lower() == "true"
+            or os.environ.get("FINVISION_ENABLE_AGENTCORE", "").lower() != "true"):
         raise HTTPException(status_code=404, detail="Not found")
     if billing_enabled() and not is_pro(user.id):
         # Same paywall as /api/insights: model calls cost money.
