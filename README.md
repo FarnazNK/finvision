@@ -382,3 +382,42 @@ The public market API uses a read-through archive for recent official data and p
 ### Published FX research
 
 Market Explorer has three tabs, kept in the URL (`/markets?tab=fx`): **Stocks & ETFs** (default) puts the TradingView quote, chart, market snapshot and fundamentals at the top after a one-time opt-in that is remembered in this browser and shared with the Watchlist quotes; **Exchange rates** is the published Bank of Canada FX workspace with date-aligned comparisons and CSV export; **Yields & filings** is the official dataset browser (Statistics Canada, U.S. Treasury, SEC). The sample portfolio still uses simulated prices; there is no ticking simulated feed, and the simulated price set is not shown as market data. No equity prices or intraday data are inferred from currency rates.
+
+## Free Cloudflare Workers AI (optional)
+
+The runtime makes direct requests only to Cloudflare Workers AI's Chat Completions endpoint,
+using the fixed `@cf/meta/llama-3.1-8b-instruct-fp8-fast` model. It caps request input at
+12,000 characters, output at 384 tokens, timeout at 15 seconds and performs no automatic retries.
+Missing credentials, rejected responses, timeouts and exhausted quota fall back to deterministic
+answers. No OpenAI or Anthropic API is used as a fallback.
+
+**Billing safety:** use a Cloudflare account on **Workers Free**, not Workers Paid. The free
+allocation is shared by applications on the account: currently 10,000 neurons/day, resetting at
+00:00 UTC. Requests beyond the allocation fail on Workers Free. The opt-in flag below is an
+operator acknowledgement, not an independent verification of the account's subscription. Never
+upgrade the plan or buy AI Gateway credits; disable the integration if the free terms change.
+
+1. Create or use a Workers Free account and confirm its plan in the Cloudflare dashboard.
+2. Create an account-scoped Workers AI API token with only Workers AI inference permissions.
+3. Set the following server-only environment variables in your hosting dashboard, never in Git,
+   a frontend bundle, a PR comment or chat. Redeploy after setting them.
+
+```dotenv
+CLOUDFLARE_ACCOUNT_ID=<account-id>
+CLOUDFLARE_API_TOKEN=<scoped-token>
+CLOUDFLARE_FREE_ONLY=true
+FINVISION_LLM_PROVIDER=cloudflare
+FINVISION_ENABLE_AGENTCORE=false
+```
+
+Cloudflare receives only redacted questions and masked, read-only analytics results, including
+descriptive metadata such as tickers and asset classes. Financial values are substituted locally
+and checked by the existing numerical verifier. Investment advice and injection refusals happen
+before inference. No paid provider is selected just because an Anthropic key exists.
+The model name in the response distinguishes Cloudflare from deterministic fallback.
+To disable remote inference, set `FINVISION_LLM_PROVIDER=deterministic` and remove the token.
+
+Use `python -m evals.run --local` from `ai-service` for existing loopback-only Ollama
+evaluations. CI uses mocked HTTP and never needs Cloudflare credentials.
+
+Official pricing: https://developers.cloudflare.com/workers-ai/platform/pricing/
