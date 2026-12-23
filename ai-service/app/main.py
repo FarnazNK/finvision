@@ -460,13 +460,6 @@ def public_equity_history(symbol: str, days: int = 90, _: None = Depends(enforce
         raise HTTPException(status_code=503, detail="Historical equity data unavailable for requested range") from exc
 
 
-@app.get("/api/markets/closing-prices")
-def public_closing_prices(_: None = Depends(enforce_rate_limit)) -> dict:
-    """Disabled until public storage and redistribution rights are established."""
-    # Fail closed even if an old key or previously archived prices still exist.
-    raise HTTPException(status_code=503, detail="Public equity closing prices unavailable")
-
-
 @app.get("/api/markets/pipeline-status")
 def public_pipeline_status(_: None = Depends(enforce_rate_limit)) -> dict:
     # Configuration is not provider health. Never disclose credential values.

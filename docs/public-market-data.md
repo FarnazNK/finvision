@@ -57,11 +57,9 @@ and an append-only ingestion history are not implemented. The archive is not
 connected to the portfolio risk engine yet. Verify against synthetic fixtures,
 then perform live checks after approved configuration and deployment.
 
-## Daily closing prices (disabled)
+## Daily closing prices (removed)
 
-The former Tiingo adapter is disconnected from the public API and scheduled ingestion. `GET /api/markets/closing-prices` returns HTTP 503 without reading archived prices or contacting Tiingo, even when an old key is configured. The public frontend no longer requests it. The sample dashboard and Portfolio Lab use clearly labeled synthetic data. TradingView widgets and official datasets are unchanged.
-
-Do not enable Tiingo storage or redistribution until appropriate rights are documented. Remove unused credentials from Vercel and GitHub Actions; separately review and remove any legacy Tiingo archive rows through an authorized operator process. This code change does not delete production data. See [Tiingo terms](https://www.tiingo.com/tos/).
+The former Tiingo adapter, its `/api/markets/closing-prices` endpoint and the frontend code that applied its prices have been removed. Tiingo's free plan does not permit persistent storage or public display. The sample dashboard and Portfolio Lab use clearly labeled synthetic data. Scheduled ingestion deletes any legacy `EOD_` archive rows on each run (`MarketArchive.delete_prefix`). Remove unused `TIINGO_API_KEY` values from Vercel and GitHub Actions. See [Tiingo terms](https://www.tiingo.com/tos/).
 
 ## Read-through archive and native historical equities
 
