@@ -9,15 +9,22 @@ The repository ships its own coding-agent setup, so an agent keeps the product's
 | Piece | What it does |
 | --- | --- |
 | [`CLAUDE.md`](../CLAUDE.md) | Commands, layout and the rules: the model never calculates, never sees customer figures, never gives advice |
+| [Roles](agents/roles.md), [skills catalog](../SKILLS.md), [tool catalog](../TOOLS.md) | On-demand references for the existing agent harness |
 | [Hooks](../.claude/settings.json) ([pre-edit](../.claude/hooks/protect_paths.py), [post-edit](../.claude/hooks/check_file.py)) | Before an edit: block writes to `.env` files, keys and `package-lock.json`. After an edit: syntax-check Python and run ESLint on TypeScript, handing any errors back to the agent |
 | [`.mcp.json`](../.mcp.json) | The FinVision MCP server, so the agent can call the real analytics tools while it works |
-| [`privacy-reviewer`](../.claude/agents/privacy-reviewer.md) subagent | Read-only review for customer data reaching the model, logs or the client, plus billing and validation checks |
-| [`quant-reviewer`](../.claude/agents/quant-reviewer.md) subagent | Read-only review of financial and statistical correctness in analytics and the price model |
-| [AI review workflow](../.github/workflows/ai-review.yml) | Runs both reviewer subagents on every pull request that touches the API, analytics or frontend state, and posts their findings as PR comments (needs an `ANTHROPIC_API_KEY` repository secret) |
+| [`privacy-reviewer`](../.claude/agents/privacy-reviewer.md) subagent | Review-only by instruction for customer data reaching the model, logs or the client, plus billing and validation checks |
+| [`quant-reviewer`](../.claude/agents/quant-reviewer.md) subagent | Review-only by instruction for financial and statistical correctness in analytics and the price model |
+| [AI review workflow](../.github/workflows/ai-review.yml) | Optional paid review, disabled by default. Only non-draft PRs touching the workflow's configured API, evaluation or frontend paths and explicitly labelled `paid-ai-review` are eligible; actual model review requires an `ANTHROPIC_API_KEY` repository secret. Runs privacy review and, for relevant calculation changes, quantitative review; posts findings as PR comments. Leave disabled for free-first operation. |
 | [`add-analytics-tool`](../.claude/skills/add-analytics-tool/SKILL.md) skill | Adds a tool across all six places it touches: calculation, assistant, fallback, privacy masking, MCP and tests |
 | [`add-eval-case`](../.claude/skills/add-eval-case/SKILL.md) skill | Adds grounded or refusal cases to the assistant eval set |
 
-The setup is tested ([`ai-service/tests/test_claude_setup.py`](../ai-service/tests/test_claude_setup.py)): the hooks block and allow the right files, catch real Python and ESLint errors, and fail open on bad input; every subagent is read-only.
+The setup is tested ([`ai-service/tests/test_claude_setup.py`](../ai-service/tests/test_claude_setup.py)): the hooks block and allow the right files, catch real Python and ESLint errors, and fail open on bad input. Reviewers omit direct edit tools and are instructed not to modify files, but retain Bash locally for inspection and tests; this is not enforced filesystem isolation.
+
+A separate [Code Mode proposal](code-mode-proposal.md) is design-only and not part of the agent instructions.
+
+## CI review boundaries
+
+The optional [AI review workflow](../.github/workflows/ai-review.yml) supplies a narrower `--allowedTools` list to Claude Code: Bash patterns for `git diff`, `git log`, `git show`, `gh pr comment`, `gh pr diff` and `gh pr view`, alongside read/search, subagent and inline-comment tools. Repository contents permission is read-only; PR comments are intentional writes. This narrows the pre-approved command surface compared with local reviewers, but is not proof of filesystem isolation or a deny-all policy. Git diff/log/show accept options such as `--output` that can write locally; dropping only git diff would not close that class of gap. The workflow uses an ephemeral runner and instructs reviewers not to edit or push. A stricter future design should constrain arguments or use fixed read-only wrappers and test enforcement before claiming a sandbox. No paid review is required for normal CI.
 
 ## Resume claims → evidence
 
@@ -30,7 +37,7 @@ The setup is tested ([`ai-service/tests/test_claude_setup.py`](../ai-service/tes
 | 361 tests (documented snapshot: 119 frontend + 242 backend) | [CI runs](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml), [frontend tests](../src/), [backend tests](../ai-service/tests/); counts may change |
 | Covariance estimation, Markowitz optimization, risk measurement and out-of-sample backtesting | [Risk engine](../ai-service/app/risk_engine.py), [optimizer](../ai-service/app/portfolio_optimizer.py), [backtesting](../ai-service/app/risk_backtesting.py), [FX valuation](../ai-service/app/fx_valuation.py), [validation tests](../ai-service/tests/test_portfolio_optimizer.py) |
 | 20/20 offline assistant evals | [Committed results](../ai-service/evals/results-offline.md), [cases](../ai-service/evals/cases.json); deterministic fallback, not a live-model benchmark |
-| Automated AI PR review | [Workflow](../.github/workflows/ai-review.yml); requires a configured Anthropic key; no verified bot review comment linked |
+| Automated AI PR review | [Workflow](../.github/workflows/ai-review.yml); optional paid opt-in; requires the `paid-ai-review` label and an Anthropic key; no verified bot review comment linked |
 
 ## FinVision Pro: Stripe subscription billing
 AI insights cost money per question, so they're a paid **Pro** feature. The browser never decides who is on Pro:
