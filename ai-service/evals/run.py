@@ -120,6 +120,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.local:
         args.live = True
+        os.environ["FINVISION_LLM_PROVIDER"] = "local"
         os.environ["ANTHROPIC_API_KEY"] = "ollama"
         os.environ["ANTHROPIC_BASE_URL"] = "http://127.0.0.1:11434"
         os.environ["FINVISION_MODEL_DATA"] = "masked"
