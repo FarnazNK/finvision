@@ -23,6 +23,17 @@ uvicorn app.main:app --reload          # http://localhost:8000/docs
 pytest                                 # tests
 ```
 
+## Prompt caching
+
+Each model call resends the same tool definitions and instructions, so
+`llm._cached_system` marks them as a reusable prefix. The portfolio, question
+and tool results come after the marker and are not marked for caching. One
+question needs at least two model calls, so the second can reuse the prefix.
+
+The provider skips caching when the prefix is below the model's minimum length.
+Check `finvision_model_input_tokens_total` on `/metrics`: `cache="read"` should
+grow. If only `cache="none"` grows, nothing is being cached.
+
 ## MCP server
 
 `app/mcp_server.py` exposes the five analytics tools to coding agents over the

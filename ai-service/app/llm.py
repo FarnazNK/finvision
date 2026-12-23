@@ -31,6 +31,8 @@ import re
 import time
 from typing import Any, Optional
 
+from prometheus_client import Counter
+
 from . import analytics, guardrails, privacy
 from .schemas import Citation, InsightsResponse, PortfolioSnapshot
 
@@ -100,6 +102,37 @@ def _tool_specs() -> list[dict]:
          "input_schema": {"type": "object", "properties": {}, "additionalProperties": False}}
         for name in analytics.TOOLS
     ]
+
+
+# --------------------------------------------------------------------------
+# Prompt caching
+# --------------------------------------------------------------------------
+
+_INPUT_TOKENS = Counter(
+    "finvision_model_input_tokens_total", "Model input tokens by prompt cache result", ["cache"])
+
+
+def _cached_system(text: str) -> list[dict]:
+    """The system prompt, marked as the end of the reusable prefix.
+
+    The provider orders a request as tools, system, messages, so this one marker
+    covers the tool definitions and instructions. Pass static text only: the
+    portfolio, question and tool results belong in ``messages``, which is after
+    the marker and is never marked for caching.
+    """
+    return [{"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}]
+
+
+def _record_cache_usage(response) -> None:
+    """Count tokens only. Zero reads and writes means the prefix wasn't cached,
+    for example because it is below the model's minimum cacheable length."""
+    usage = getattr(response, "usage", None)
+    for label, name in (("read", "cache_read_input_tokens"),
+                        ("write", "cache_creation_input_tokens"),
+                        ("none", "input_tokens")):
+        count = getattr(usage, name, None)
+        if isinstance(count, int) and count > 0:
+            _INPUT_TOKENS.labels(label).inc(count)
 
 
 def _run_tool(name: str, snapshot: PortfolioSnapshot):
@@ -306,9 +339,10 @@ def _model_loop(client, question: str, snapshot: PortfolioSnapshot) -> InsightsR
         if remaining < 1:
             raise _Fallback("timeout")
         resp = client.messages.create(
-            model=MODEL, max_tokens=1024, system=SYSTEM_PROMPT, tools=tools,
+            model=MODEL, max_tokens=1024, system=_cached_system(SYSTEM_PROMPT), tools=tools,
             messages=messages, timeout=min(remaining, float(os.getenv("FINVISION_REQUEST_TIMEOUT", "20"))),
         )
+        _record_cache_usage(resp)
 
         if resp.stop_reason == "tool_use":
             messages.append({"role": "assistant", "content": resp.content})
@@ -382,15 +416,16 @@ def _masked_model_loop(client, question: str, snapshot: PortfolioSnapshot) -> In
         if remaining < 1:
             raise _Fallback("timeout")
         resp = client.messages.create(
-            model=MODEL, max_tokens=1024, system=SYSTEM_PROMPT + MASKED_PROMPT + (
+            model=MODEL, max_tokens=1024, system=_cached_system(SYSTEM_PROMPT + MASKED_PROMPT + (
                 "\nFor concentration questions, use the ranked positions. For the largest positions, "
                 "list the requested number of symbols and copy each weight placeholder verbatim. "
                 "For an individual symbol, quote only its own values. Never add weights or "
                 "calculate a combined percentage. Do not repeat rank numbers in the answer."
                 if len(tools) == 1 and tools[0]["name"] == "get_concentration" else ""
-            ), tools=tools,
+            )), tools=tools,
             messages=messages, timeout=min(remaining, float(os.getenv("FINVISION_REQUEST_TIMEOUT", "20"))),
         )
+        _record_cache_usage(resp)
 
         if resp.stop_reason == "tool_use":
             messages.append({"role": "assistant", "content": resp.content})
