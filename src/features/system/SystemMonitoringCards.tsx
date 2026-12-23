@@ -40,6 +40,7 @@ export function ApiMonitoringCard({observability,infrastructure}:{observability?
         {probe&&checked>0?<><h2>{(100*probe.successful/checked).toFixed(2)}% successful scheduled probes</h2>
           <Muted>{probe.successful} passed / {checked} completed probes · {probe.failed} failed · {probe.other} pending or inconclusive. First: {dateTime(probe.first)} · Latest: {dateTime(probe.latest)}.</Muted>
         </>:<Muted>{!infrastructure?'Loading external probe evidence…':probe?'No completed probes recorded in this window.':'External probe evidence unavailable.'}</Muted>}
+        {infrastructure?.stale&&<Muted>Last known probe evidence from {dateTime(infrastructure.fetchedAt)}; refresh failed.</Muted>}
         <Muted>Probes target the public API every two hours. Missing runs and inconclusive outcomes are not counted; runner failures may affect the result. This is sampled availability, not continuous uptime.</Muted>
         <a href={workflowUrl('api-availability.yml')}>View probe workflow</a>
       </div>
@@ -56,6 +57,7 @@ export function InfrastructureCard({infrastructure}:{infrastructure?:Infrastruct
       {infrastructure.backend&&<tr><td><a href={'https://github.com/FarnazNK/finvision/commit/'+infrastructure.backend.sha}>Backend · Vercel check</a></td><td>{infrastructure.backend.state}</td><td>{dateTime(infrastructure.backend.updatedAt)}</td><td>{infrastructure.backend.sha.slice(0,7)}</td></tr>}
       </tbody>
     </table></TableScroll>}
+    {infrastructure&&infrastructure.runs.some(item=>!item.unavailable)&&<Muted>{infrastructure.stale?'Last known evidence (refresh failed)':'Evidence fetched'}: {dateTime(infrastructure.fetchedAt)}. Cached for up to 10 minutes.</Muted>}
     <Muted>GitHub results are independent of API health; the Vercel check reflects the current main commit, not an independent production probe. <a href="https://github.com/FarnazNK/finvision/actions">All workflow runs</a>.</Muted>
   </Card>;
 }

@@ -39,6 +39,7 @@ from .market_catalog import today as market_today
 from sqlalchemy.exc import SQLAlchemyError
 from .observability import RequestMetricsMiddleware, request_metrics
 from .request_telemetry import telemetry_store
+from .infrastructure import infrastructure_cache
 from .persistence import HoldingRecord, SessionLocal, UserRecord
 from .rag import Document, InMemoryRetriever
 from .fx_valuation import FxRates, rates_from_quotes, to_base_prices, value_portfolio
@@ -196,6 +197,16 @@ def root() -> dict[str, str]:
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/api/system/infrastructure")
+def system_infrastructure(response: Response, _: None = Depends(enforce_rate_limit)) -> dict:
+    """Public aggregate evidence, cached at both origin and CDN."""
+    result = infrastructure_cache.get()
+    response.headers["Cache-Control"] = "public, max-age=60, s-maxage=600"
+    response.headers["Vercel-CDN-Cache-Control"] = "public, s-maxage=600"
+    response.headers["Vary"] = "Origin"
+    return result
 
 
 @app.get("/api/system/observability")

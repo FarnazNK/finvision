@@ -91,3 +91,30 @@ def test_api_reports_unconfigured_without_fake_measurements(monkeypatch):
     from app import main
     monkeypatch.setattr(main, "telemetry_store", None)
     assert main.system_observability() == {"state": "not_configured"}
+
+
+def test_final_response_body_sent_before_telemetry_write(tmp_path, monkeypatch):
+    import asyncio
+
+    store = store_at(tmp_path)
+    events = []
+
+    def record(*args, **kwargs):
+        events.append("write")
+
+    monkeypatch.setattr(store, "record", record)
+
+    async def app(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        if message["type"] == "http.response.body":
+            events.append("body")
+
+    scope = {"type": "http", "method": "GET", "path": "/health", "headers": []}
+    asyncio.run(RequestMetricsMiddleware(app, store=store)(scope, receive, send))
+    assert events == ["body", "write"]
