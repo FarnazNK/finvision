@@ -96,7 +96,7 @@ The optimizer supports per-asset and group constraints. Backtests use trailing o
 
 The [official dataset catalog](ai-service/app/market_catalog.py) supports USD/CAD, EUR/CAD, GBP/CAD, Canadian 2-, 5- and 10-year benchmark bond yields, and annual SEC EDGAR total assets for AAPL, MSFT and NVDA. The Market Explorer exposes historical charts, source attribution, observation dates, freshness and ingestion status. Validated observations are cached and can be archived in PostgreSQL with a weekday GitHub Actions workflow, atomic upserts and explicit last-good fallback. The FX and bond adapters require no API keys; SEC requires a valid contact User-Agent, and scheduled archiving requires a database URL. The archive stores bounded snapshots, not an append-only tick warehouse. Opt-in TradingView charts remain provider-hosted; authorized historical closing prices can be explored locally from CSV. No synthetic prices replace unavailable published data. See [public market data operations](docs/public-market-data.md).
 
-The FastAPI [Finnhub adapter](ai-service/app/market_data.py) provides server-side quote, candle-history and symbol-search endpoints with bounded caching. Authenticated account insights retrieve saved holdings and provider quotes on the server; invalid or unavailable quotes fail explicitly rather than substituting demo prices.
+The FastAPI [Finnhub adapter](ai-service/app/market_data.py) provides server-side quote, candle-history and symbol-search endpoints with bounded caching. Authenticated account insights retrieve saved holdings and provider quotes on the server; when quotes are invalid or unavailable, the answer uses purchase cost and says so, never demo prices.
 
 An optional [local market-data lab](docs/market-data-lab.md) computes one-minute OHLCV, VWAP and trade counts using synthetic trades or a bounded, read-only Alpaca Basic IEX request. The default Python engine needs no additional dependencies. An optional KDB-X Community Edition / PyKX adapter runs a fixed q query and checks the result against independent Python calculations.
 
@@ -113,7 +113,7 @@ KDB-X is proprietary and requires a free community license; no licensed runtime 
 
 The financial assistant also supports deterministic published-market research for supported CAD exchange rates, the Canadian benchmark yield curve and an indicative FX basket. It reuses validated quantitative data, cites dated source fields, rejects stale or unavailable observations, and refuses to infer historical risk from a holdings snapshot. Model tool calls are allowlisted and malformed or truncated responses fall back to deterministic answers. See [financial agent reliability](docs/financial-agent-reliability.md).
 
-FinVision's financial assistant uses five deterministic Python tools for portfolio summary, allocation, concentration, movers and recent activity. The [Anthropic integration](ai-service/app/llm.py) implements a bounded tool-call loop, per-request deadlines, figure-level citations, verification retries and deterministic fallbacks. In the default masked mode, the model receives placeholders rather than customer-derived numeric values; the application restores and validates the figures after generation. Without a configured model key, the deterministic assistant remains available.
+FinVision's financial assistant uses five deterministic Python tools for portfolio summary, allocation, concentration, movers and recent activity. The [Anthropic integration](ai-service/app/llm.py) implements a bounded tool-call loop, per-request deadlines, figure-level citations, verification retries and deterministic fallbacks. In the default masked mode, the model receives placeholders rather than customer-derived numeric values; the application restores and validates the figures after generation. The shared instructions and tool definitions are marked for the provider's prompt caching; portfolio data, questions and tool results are not. Savings have not been measured with a live key, and caching applies only above the model's minimum prompt length. Without a configured model key, the deterministic assistant remains available.
 
 The [evaluation harness](ai-service/evals/run.py) supports deterministic offline evaluation, a configured Anthropic provider and local Ollama inference with Qwen2.5 7B. It checks expected tool selection, unsupported figures and refusal behavior independently of the assistant's own checks. These bounded tests measure specific behaviors, not general model accuracy.
 
@@ -145,7 +145,7 @@ The local read-only Model Context Protocol (MCP) server exposes the same determi
 
 ### Authenticated financial AI and AWS Bedrock AgentCore
 
-- `POST /api/insights` answers questions over a supplied portfolio snapshot. The authenticated `POST /api/insights/account` path loads user-scoped holdings and validated USD quotes server-side, without trusting client-supplied marks or quantities.
+- `POST /api/insights` answers questions over a supplied portfolio snapshot. The authenticated `POST /api/insights/account` path loads user-scoped holdings and validated USD quotes server-side, without trusting client-supplied marks or quantities. Without valid quotes it answers from purchase cost and does not call the model.
 - `POST /api/agentcore/portfolio/ask` is a separate, feature-gated read-only AWS Bedrock AgentCore integration. It requires authentication, applies billing entitlement when enabled, selects only the caller's holdings, and sends a bounded list of asset symbols and names without balances, quantities or cost basis. The runtime ARN is server-configured; the client cannot select a runtime.
 - AgentCore is optional and disabled by default. The adapter and endpoint are implemented; live AWS runtime execution has not been independently verified. See [API implementation](ai-service/app/main.py) and [AgentCore adapter](ai-service/app/agentcore_client.py).
 
@@ -157,7 +157,7 @@ The [research service](ai-service/app/rag.py) implements overlapping document ch
 
 ## Application experience
 
-The account workspace uses authenticated saved holdings and supports adding USD positions and signing out; the sample dashboard remains separate. No current marks are invented for saved positions. AI Research displays measured server processing time and outcome on completed portfolio/market responses; this is not a full span trace. System Health reads actual provider configuration and archived ingestion status, not provider uptime.
+The account workspace uses authenticated saved holdings and supports adding, editing and deleting USD positions and signing out; the sample dashboard remains separate. No current marks are invented for saved positions. AI Research displays measured server processing time and outcome on completed portfolio/market responses; this is not a full span trace. System Health reads actual provider configuration and archived ingestion status, not provider uptime.
 
 The React dashboard includes a Market Explorer with official datasets, historical charts, optional external stock charts, local price CSV and data health, alongside portfolio performance charts, allocation, sortable holdings, transaction activity, market movers, watchlists and a cited AI insights panel. It supports responsive layouts, light/dark themes, keyboard navigation and reduced-motion preferences.
 
@@ -208,7 +208,7 @@ The frontend uses Zustand/Immer state slices, Zod-validated API responses and pe
 | Seeded synthetic market history | Simulated portfolio, risk analysis and investment review |
 | User-supplied prices, FX rates and dated cash flows | Quantitative and performance APIs |
 | Finnhub | Optional market-data adapter for quotes, candles and search; provider availability requires configuration |
-| Saved holdings | Authenticated account analysis; live valuation requires configured market quotes |
+| Saved holdings | Authenticated account analysis; live valuation requires configured market quotes, otherwise answers use purchase cost |
 
 The public demo is not a live brokerage account.
 
@@ -337,7 +337,7 @@ No paid model key is required for deterministic assistant responses. Optional in
 - **Financial correctness:** The legacy dashboard does not normalize mixed-currency holdings; the assistant rejects mixed-currency inputs rather than summing nominal amounts. Use the currency-aware API for valuation. Historical FX cost basis is not established. Cash-flow-aware returns are available through the performance API, not reconstructed from the account ledger.
 - **Product integration:** A synthetic risk and optimization panel is implemented; Portfolio Lab offers a synthetic fixed-weight versus equal-weight backtest; other backtest modes and currency valuation remain API-only. A synthetic TWR/XIRR performance panel uses the performance API; ledger-based returns, historical account reconciliation and attribution remain priorities.
 - **Data and models:** Portfolio demo history is simulated; official daily FX and yields and annual company facts are separate, not yet used to revalue the portfolio. Public real-time equity redistribution is not implemented. Historical mean return estimates are noisy; Gaussian VaR simplifies tail risk.
-- **AI and privacy:** The runner-local Qwen2.5 7B evaluation passed all 20 cases in the linked validation run; this is a bounded synthetic evaluation, not a production accuracy guarantee. Optional paid AI review requires explicit opt-in. Signed-in insights load saved holdings and verified USD quotes server-side; anonymous demo snapshots are browser-supplied. Free-text exposure and pattern-based screening limit assurance.
+- **AI and privacy:** The runner-local Qwen2.5 7B evaluation passed all 20 cases in the linked validation run; this is a bounded synthetic evaluation, not a production accuracy guarantee. Optional paid AI review requires explicit opt-in. Signed-in insights load saved holdings and verified USD quotes server-side, or use purchase cost when quotes are unavailable; anonymous demo snapshots are browser-supplied. Free-text exposure and pattern-based screening limit assurance.
 - **Research:** In-memory retrieval prototype without persistent, user-isolated document storage.
 - **External services:** Live AgentCore, licensed q and market-data provider execution require separately verified credentials and environments. The local market-data lab is bounded historical ingestion, not a live tick database. Numeric citation validation is not a proof of semantic correctness; backtesting excludes initial establishment costs.
 - **Engineering:** Optional Claude Code review remains opt-in; billing is optional test mode.
