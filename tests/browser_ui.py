@@ -52,6 +52,14 @@ with sync_playwright() as playwright:
         else:
             route.fulfill(json=[])
     account.route("**/api/portfolio/holdings", holdings_fixture)
+    def holding_fixture(route):
+        assert route.request.headers.get("authorization") == "Bearer fixture-token"
+        if route.request.method == "PUT":
+            route.fulfill(json={"id":2,**route.request.post_data_json})
+        else:
+            assert route.request.method == "DELETE"
+            route.fulfill(status=204)
+    account.route("**/api/portfolio/holdings/2", holding_fixture)
     account.goto(base + "/auth")
     account.get_by_label("Email",exact=True).fill("demo@example.com")
     account.get_by_label("Password",exact=True).fill("fixture-password")
@@ -64,6 +72,13 @@ with sync_playwright() as playwright:
     account.get_by_label("Cost per unit (USD)").fill("100")
     account.get_by_role("button",name="Save holding").click()
     expect(account.get_by_role("cell",name="AAPL",exact=True)).to_be_visible()
+    account.get_by_role("button",name="Edit AAPL").click()
+    account.get_by_label("Quantity",exact=True).fill("3")
+    account.get_by_role("button",name="Save changes").click()
+    expect(account.get_by_role("cell",name="3",exact=True)).to_be_visible()
+    account.get_by_role("button",name="Delete AAPL",exact=True).click()
+    account.get_by_role("button",name="Confirm delete AAPL").click()
+    expect(account.get_by_text("No saved holdings yet.",exact=False)).to_be_visible()
     account.get_by_role("button",name="Sign out").click()
     expect(account.get_by_role("heading",name="Welcome back")).to_be_visible()
     account.close()

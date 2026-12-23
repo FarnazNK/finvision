@@ -34,5 +34,8 @@ def test_saved_account_isolation_and_verified_marks(monkeypatch):
     assert "999999" not in result.json()["answer"]
     assert client.post("/api/insights/account", json={"question": "portfolio"}).status_code == 401
     monkeypatch.setattr(main.market_client, "quote", lambda symbol: {"c": 0, "pc": 140, "t": 0})
-    assert client.post("/api/insights/account", headers=first, json={"question": "portfolio"}).status_code == 503
+    stale = client.post("/api/insights/account", headers=first, json={"question": "portfolio"})
+    assert stale.status_code == 200
+    assert stale.json()["guardrail"] == "unavailable:market_prices"
+    assert "1,000.00 USD" in stale.json()["answer"]  # cost, not a market value
     main._requests.clear()

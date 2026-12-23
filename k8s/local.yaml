@@ -135,6 +135,9 @@ spec:
           value: "30"
         - name: FINVISION_MODEL
           value: "offline"
+        # Lets the in-cluster Prometheus scrape /metrics; the Service is ClusterIP.
+        - name: FINVISION_PUBLIC_METRICS
+          value: "true"
         - name: FINVISION_JWT_SECRET
           valueFrom:
             secretKeyRef:
