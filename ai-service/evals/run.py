@@ -1,7 +1,7 @@
 """Evaluation set for the FinVision assistant.
 
     python -m evals.run            # offline: no API key, runs in CI on every push
-    python -m evals.run --live     # real model; needs ANTHROPIC_API_KEY
+    python -m evals.run --live     # Workers AI; needs free-plan configuration
 
 Each case in ``cases.json`` is checked for:
 
@@ -120,14 +120,21 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.local:
         args.live = True
+        os.environ["FINVISION_LLM_PROVIDER"] = "local"
         os.environ["ANTHROPIC_API_KEY"] = "ollama"
         os.environ["ANTHROPIC_BASE_URL"] = "http://127.0.0.1:11434"
         os.environ["FINVISION_MODEL_DATA"] = "masked"
         llm.MODEL = "finvision-eval"
-    if args.live and not os.getenv("ANTHROPIC_API_KEY"):
-        print("--live needs ANTHROPIC_API_KEY", file=sys.stderr)
+    if args.live and not args.local and not (
+        os.getenv("FINVISION_LLM_PROVIDER") == "cloudflare"
+        and os.getenv("CLOUDFLARE_FREE_ONLY", "").lower() == "true"
+        and os.getenv("CLOUDFLARE_ACCOUNT_ID")
+        and os.getenv("CLOUDFLARE_API_TOKEN")
+    ):
+        print("--live needs explicitly configured free Workers AI; use --local for Ollama", file=sys.stderr)
         return 2
     if not args.live:
+        os.environ["FINVISION_LLM_PROVIDER"] = "deterministic"
         os.environ.pop("ANTHROPIC_API_KEY", None)
 
     cases = json.loads((HERE / "cases.json").read_text())
@@ -137,7 +144,8 @@ def main(argv: list[str] | None = None) -> int:
 
     mode = "local-live" if args.local else "live" if args.live else "offline"
     results = [run_case(c, args.live) for c in cases]
-    model = llm.MODEL if args.live else "offline (no model)"
+    model = (llm.MODEL if args.local else llm.cloudflare_ai.MODEL
+             if args.live else "offline (no model)")
 
     md = to_markdown(results, mode, model)
     (HERE / f"results-{mode}.md").write_text(md)

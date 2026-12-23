@@ -17,7 +17,7 @@ Request flow (see the README's "How the AI assistant works" diagram):
    ``privacy.py``) the model only sees placeholders such as ``{{F3}}``; the
    server rejects drafts containing figures of its own, renders the real
    values, and then runs the same check on the rendered text.
-4. **Fall back, never 500.** With no ``ANTHROPIC_API_KEY``, on API errors
+4. **Fall back, never 500.** In offline mode or on API errors
    (bad model name, rate limit, outage), on timeouts and on failed verification,
    the service returns a deterministic answer built directly from the tool that
    best fits the question. ``InsightsResponse.guardrail`` says which path ran.
@@ -31,7 +31,7 @@ import re
 import time
 from typing import Any, Optional
 
-from . import analytics, guardrails, privacy
+from . import analytics, cloudflare_ai, guardrails, privacy
 from .schemas import Citation, InsightsResponse, PortfolioSnapshot
 
 logger = logging.getLogger("finvision.llm")
@@ -445,6 +445,47 @@ def _masked_model_loop(client, question: str, snapshot: PortfolioSnapshot) -> In
     raise _Fallback("step_limit")
 
 
+def _cloudflare_insight(question: str, snapshot: PortfolioSnapshot) -> InsightsResponse:
+    """One masked, read-only model call, with the same numeric and advice checks."""
+    tool = route_question(question, snapshot)
+    out = _run_tool(tool, snapshot)
+    focus = mentioned_symbols(question, snapshot)
+    if tool == "get_concentration" and focus:
+        out = [
+            row for row in analytics.concentration(snapshot, top_n=len(snapshot.holdings))
+            if row["symbol"] in focus
+        ]
+    session = privacy.MaskingSession(currency=snapshot.baseCurrency)
+    masked_question = privacy.mask_question(privacy.redact_pii(question), snapshot, session)
+    view = privacy.mask_tool_output(tool, out, session)
+    try:
+        result = cloudflare_ai.chat(
+            account_id=os.getenv("CLOUDFLARE_ACCOUNT_ID", ""),
+            token=os.getenv("CLOUDFLARE_API_TOKEN", ""),
+            free_only=os.getenv("CLOUDFLARE_FREE_ONLY", "").lower() == "true",
+            system=SYSTEM_PROMPT + MASKED_PROMPT + (
+                "\nThe analytics tool has already run. Answer from its masked result; "
+                "do not call tools. Copy the placeholders exactly."
+            ),
+            user=json.dumps({"question": masked_question, "tool": tool, "result": view}),
+        )
+    except cloudflare_ai.WorkersAIUnavailable:
+        return _fallback(question, snapshot, "api_error")
+    rendered = privacy.render_answer(result.text, session, snapshot, question)
+    if not rendered.ok or not rendered.citations:
+        return _fallback(question, snapshot, "unverified_numbers")
+    if guardrails.contains_advice(rendered.text):
+        return _fallback(question, snapshot, "advice_in_output")
+    check = guardrails.verify_numbers(rendered.text, [(tool, out)], snapshot, question)
+    if not check.ok:
+        return _fallback(question, snapshot, "unverified_numbers")
+    return InsightsResponse(
+        answer=rendered.text,
+        citations=[Citation(kind="metric", ref=tool), *rendered.citations],
+        model="cloudflare:" + cloudflare_ai.MODEL,
+    )
+
+
 def generate_insight(question: str, snapshot: PortfolioSnapshot, client=None) -> InsightsResponse:
     """Answer a portfolio question. Always returns a response; never raises for
     model-side failures. ``client`` is injectable for tests and evals."""
@@ -463,7 +504,16 @@ def generate_insight(question: str, snapshot: PortfolioSnapshot, client=None) ->
                                 model="deterministic", guardrail="unavailable:history_required")
 
     if client is None:
-        if not os.getenv("ANTHROPIC_API_KEY"):
+        provider = os.getenv("FINVISION_LLM_PROVIDER", "deterministic").strip().lower()
+        if provider == "cloudflare":
+            return _cloudflare_insight(question, snapshot)
+        # The existing local Ollama evaluation uses an Anthropic-compatible loopback
+        # endpoint. A real Anthropic API key alone must never activate paid inference.
+        if not (
+            provider == "local"
+            and os.getenv("ANTHROPIC_BASE_URL") == "http://127.0.0.1:11434"
+            and os.getenv("ANTHROPIC_API_KEY") == "ollama"
+        ):
             return _fallback(question, snapshot, "offline")
         try:
             client = _make_client()
