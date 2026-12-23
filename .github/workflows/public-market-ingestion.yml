@@ -25,5 +25,5 @@ jobs:
         working-directory: ai-service
         env:
           FINVISION_MARKET_DATABASE_URL: ${{ secrets.FINVISION_MARKET_DATABASE_URL }}
-          FINVISION_SEC_USER_AGENT: ${{ vars.FINVISION_SEC_USER_AGENT }}
+          FINVISION_SEC_USER_AGENT: ${{ secrets.FINVISION_SEC_USER_AGENT }}
         run: python -m app.market_ingest

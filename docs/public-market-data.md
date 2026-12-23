@@ -36,7 +36,7 @@ Configure the same FINVISION_MARKET_DATABASE_URL in the API environment and the
 GitHub Actions repository secret, preferably with a restricted market-data-only
 database role. Do not put database credentials in the repository. For SEC requests,
 set FINVISION_SEC_USER_AGENT in the API environment and as a GitHub Actions
-repository variable, using an organization/project name and a real contact email.
+repository secret (variables are readable in public logs), using an organization/project name and a real contact email.
 No paid API key is required. Without a contact, SEC ingestion is skipped and
 on-demand SEC requests return unavailable.
 
