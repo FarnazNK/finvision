@@ -1,0 +1,39 @@
+name: FinVision Cloudflare live smoke (one-shot)
+on:
+  push:
+    branches: [test/cloudflare-live-smoke]
+    paths: ['.github/workflows/cloudflare-live-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Verify genuine inference on synthetic demo
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, time
+          origin = "https://finvision-api.vercel.app"
+          for attempt in range(8):
+              try:
+                  with urllib.request.urlopen(origin + "/health", timeout=10) as r:
+                      assert json.load(r)["status"] == "ok"
+                  break
+              except Exception:
+                  if attempt == 7: raise
+                  time.sleep(5)
+          data = [("VTI",142,198.4),("VXUS",86,56.2),("BND",220,76.4),("AAPL",35,148.0),("MSFT",22,280.0),("GLD",18,165.0),("CASH",12500,1)]
+          holdings = [dict(id=f"h_{i}",symbol=s,name=s,assetClass="equity",quantity=q,costBasis=c,price=c*1.1,dayChangePct=.01,currency="USD") for i,(s,q,c) in enumerate(data,1)]
+          payload = dict(question="How is my portfolio doing?",portfolio=dict(holdings=holdings,transactions=[],baseCurrency="USD"))
+          req = urllib.request.Request(origin+"/api/insights",data=json.dumps(payload).encode(),headers={"Content-Type":"application/json"},method="POST")
+          with urllib.request.urlopen(req,timeout=35) as r:
+              result=json.load(r)
+              print("HTTP:",r.status)
+          print(json.dumps({k:result.get(k) for k in ("model","guardrail","answer","citations")},indent=2))
+          assert str(result.get("model","")).startswith("cloudflare:"), "Real model was not used"
+          assert result.get("guardrail") is None, "Model answer was rejected"
+          assert result.get("citations"), "Missing verified citations"
+          PY
