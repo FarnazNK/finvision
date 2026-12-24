@@ -1,0 +1,71 @@
+// apiConfig reads Vite's import.meta.env, which Jest's CommonJS build can't parse.
+jest.mock('@/services/apiConfig', () => ({ API_BASE_URL: 'http://api.test' }));
+
+import userEvent from '@testing-library/user-event';
+import { fireEvent, within } from '@testing-library/react';
+import { renderWithProviders, screen } from '@/test/utils';
+import { CurrencyRiskCard } from './CurrencyRiskCard';
+
+const fetchMock = jest.fn();
+const asset = (totalReturn: number, maxDrawdown: number) => ({ totalReturn, maxDrawdown, annualizedVolatility: 0.04 });
+const report = {
+  dataMode: 'published', baseCurrency: 'CAD', dates: ['2025-12-29', '2026-12-24'],
+  risk: { assets: { 'USD/CAD': asset(0.05, -0.03), 'EUR/CAD': asset(-0.05, -0.06), 'GBP/CAD': asset(-0.01, -0.04) } },
+};
+const row = (name: RegExp) => within(screen.getByRole('row', { name }));
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  fetchMock.mockResolvedValue({ ok: true, json: async () => report });
+  global.fetch = fetchMock as unknown as typeof fetch;
+});
+
+describe('CurrencyRiskCard', () => {
+  it('scales the published drop by the amount and compares it with the limit', async () => {
+    renderWithProviders(<CurrencyRiskCard />);
+    expect(await screen.findByRole('row', { name: /Euro/ })).toBeInTheDocument();
+    expect(row(/Euro/).getByText('CA$300.00')).toBeInTheDocument();
+    expect(row(/Euro/).getByText('Above your limit')).toBeInTheDocument();
+    // Exactly at the limit is still within it.
+    expect(row(/British pound/).getByText('CA$200.00')).toBeInTheDocument();
+    expect(row(/British pound/).getByText('Within your limit')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Your amount (CAD)'), { target: { value: '1000' } });
+    expect(row(/Euro/).getByText('CA$60.00')).toBeInTheDocument();
+    expect(row(/Euro/).getByText('Within your limit')).toBeInTheDocument();
+  });
+
+  it('never sends the amount or limit to the server', async () => {
+    renderWithProviders(<CurrencyRiskCard />);
+    await screen.findByRole('row', { name: /Euro/ });
+    fireEvent.change(screen.getByLabelText('Your amount (CAD)'), { target: { value: '98765' } });
+    await userEvent.selectOptions(screen.getByLabelText('Look back'), '90');
+    await screen.findByRole('row', { name: /Euro/ });
+    expect(await screen.findByText(/2025-12-29 to 2026-12-24/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      'http://api.test/api/analytics/published-fx-risk?days=365',
+      'http://api.test/api/analytics/published-fx-risk?days=90',
+    ]);
+    expect(fetchMock.mock.calls.every(([, init]) => init.body === undefined)).toBe(true);
+  });
+
+  it('asks for valid values instead of showing a result', async () => {
+    renderWithProviders(<CurrencyRiskCard />);
+    await screen.findByRole('row', { name: /Euro/ });
+    fireEvent.change(screen.getByLabelText('Your amount (CAD)'), { target: { value: '' } });
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Enter an amount');
+  });
+
+  it.each([
+    ['the API fails', { ok: false, json: async () => ({}) }],
+    ['the data is not published data', { ok: true, json: async () => ({ ...report, dataMode: 'synthetic' }) }],
+  ])('shows no numbers when %s, and can retry', async (_, response) => {
+    fetchMock.mockResolvedValueOnce(response);
+    renderWithProviders(<CurrencyRiskCard />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('No substitute results');
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('row', { name: /Euro/ })).toBeInTheDocument();
+  });
+});
