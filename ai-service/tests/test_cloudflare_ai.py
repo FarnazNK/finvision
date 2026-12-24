@@ -182,3 +182,26 @@ def test_account_id_is_not_logged(monkeypatch, configured, caplog):
     llm.generate_insight(QUESTION, SNAP)
     assert "status=401" in caplog.text
     assert "a" * 32 not in caplog.text
+
+
+def test_fund_is_not_called_a_single_stock(monkeypatch, configured):
+    def handle(request):
+        assert "never a stock or company" in json.loads(request.content)["messages"][0]["content"]
+        return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {
+            "content": "VTI is {{F1}}. This suggests you are over-concentrated in this single stock."}}]})
+
+    transport(monkeypatch, handle)
+    result = llm.generate_insight("Am I over-concentrated in any position?", SNAP)
+    assert result.guardrail is None
+    assert result.answer.endswith("over-concentrated in this single position.")
+
+
+@pytest.mark.parametrize("draft,expected", [
+    ("This stock is large.", "This position is large."),
+    ("an individual stock position", "an individual position"),
+    ("a single equity fund", "a single equity fund"),
+    ("this equity allocation", "this equity allocation"),
+    ("Stocks are the largest class.", "Stocks are the largest class."),
+])
+def test_position_wording_leaves_asset_classes_alone(draft, expected):
+    assert llm._neutral_position_wording(draft) == expected
