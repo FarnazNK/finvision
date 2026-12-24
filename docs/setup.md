@@ -6,7 +6,7 @@
 
 **Frontend** (Node 20+)
 ```bash
-npm install
+npm ci
 npm run dev            # http://localhost:3000
 npm test               # Jest + React Testing Library
 ```
@@ -19,7 +19,41 @@ uvicorn app.main:app --reload     # http://localhost:8000/docs
 pytest
 ```
 
-Optional environment variables: `ANTHROPIC_API_KEY` (real model answers; without it you get offline answers), `FINVISION_MODEL` (model ID, default `claude-sonnet-5-5`), `FINVISION_MODEL_DATA` (`masked`, the default, keeps customer figures away from the model; `full` sends them), `VITE_AI_SERVICE_URL` (API address for the frontend). Or start everything with `docker compose up`.
+Set `VITE_AI_SERVICE_URL=http://localhost:8000` in the frontend environment if needed. The backend defaults to deterministic answers without remote credentials. Use a Python 3.12 virtual environment for local development. For production or non-SQLite databases, configure a private random `FINVISION_JWT_SECRET`. Never commit credentials.
+
+Alternatively run `docker compose up --build` from the repository root (web: port 8080, API: port 8000).
+
+### Optional Cloudflare Workers AI
+
+Deterministic inference is the default; an Anthropic API key alone does not enable remote inference. Workers AI is explicit opt-in. Confirm that the account is on Workers Free and check the [current allocation and pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) before enabling it. The local free-only flag acknowledges the plan; it cannot verify the subscription or remaining quota. Do not upgrade the plan or purchase credits just to use FinVision.
+
+Create an account-scoped token with Workers AI inference permission. Configure these variables server-side only:
+
+```dotenv
+CLOUDFLARE_ACCOUNT_ID=<account-id>
+CLOUDFLARE_API_TOKEN=<scoped-token>
+CLOUDFLARE_FREE_ONLY=true
+FINVISION_LLM_PROVIDER=cloudflare
+FINVISION_ENABLE_AGENTCORE=false
+```
+
+To disable remote inference, set `FINVISION_LLM_PROVIDER=deterministic` and remove the token. Cloudflare inference uses a fixed model, one bounded masked request and deterministic fallback; see [financial AI](financial-ai.md). For an explicit local Ollama evaluation, use `python -m evals.run --local` from `ai-service` with the local model running.
+
+### Validation commands
+
+```bash
+# Repository root
+npm run typecheck
+npm run lint
+npm test
+npm run build
+# Backend (virtual environment active)
+cd ai-service
+pytest
+python -m evals.run
+```
+
+Do not enable optional market providers, billing or AgentCore unless needed. See the [deployment guide](vercel-deployment.md) for hosting configuration.
 
 ## Use FinVision from a coding agent (MCP)
 
