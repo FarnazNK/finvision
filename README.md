@@ -39,7 +39,32 @@ The application opens directly into Market Explorer. The December 24, 2026 [work
 | [System Health](https://farnaznk.github.io/finvision/system-health) | API activity, latency, sampled availability, public deployment evidence, database and market ingestion status | Measured or explicitly unavailable operational evidence |
 | [Account](https://farnaznk.github.io/finvision/account) | Authenticated creation, editing and deletion of saved USD positions | Quantities and unit purchase cost; not a trade or transaction ledger |
 
-The responsive React interface supports light/dark themes, keyboard navigation, a command palette, reduced-motion preferences and a mobile navigation drawer. The source of truth for navigation is [App.tsx](src/App.tsx). December 14 screenshots of the retired interface are not presented as current product evidence; fresh post-redesign captures are not included here.
+The responsive React interface supports light/dark themes, keyboard navigation, a command palette, reduced-motion preferences and a mobile navigation drawer. The source of truth for navigation is [App.tsx](src/App.tsx).
+
+### Workbench screenshots
+
+Actual Chromium captures from the [December 24, 2026 browser CI run](https://github.com/FarnazNK/finvision/actions/runs/51643680777), using the redesigned application at commit [`d5f05d9`](https://github.com/FarnazNK/finvision/commit/d5f05d9ba41bacd6213321a8f57f324487160d72). External provider requests were blocked in these tests; the screenshots demonstrate the interface and responsive layout, not live market data or production provider availability.
+
+**Market Explorer**
+
+![Market Explorer — current workbench, desktop](docs/screenshots/workbench-market-explorer.png)
+
+| Quant Lab | AI Research Analyst |
+| --- | --- |
+| ![Quant Lab](docs/screenshots/workbench-quant-lab.png) | ![AI Research Analyst](docs/screenshots/workbench-ai-research.png) |
+
+**System Health**
+
+![System Health — desktop](docs/screenshots/workbench-system-health.png)
+
+<details>
+<summary>Mobile workbench, navigation and published FX</summary>
+
+| Mobile workbench | Navigation | Published FX |
+| --- | --- | --- |
+| ![Mobile workbench](docs/screenshots/workbench-mobile.png) | ![Mobile navigation](docs/screenshots/workbench-mobile-navigation.png) | ![Published FX](docs/screenshots/workbench-fx.png) |
+
+</details>
 
 ### Research workflow
 
