@@ -126,6 +126,7 @@ def test_no_figure_or_identifier_reaches_the_model(cloudflare):
     "The euro and the US dollar were above your limit; the euro cost {{F4}}.",
     GOOD + " The British pound dropped the least.",                  # wrong ranking
     GOOD + " The US dollar was the worst.",
+    GOOD + " The US dollar had the largest loss.",
     GOOD + " The euro fell less than the British pound.",            # unchecked comparison
     GOOD + " The euro fell due to inflation.",                       # invented cause
     GOOD + " The euro will recover.",
@@ -135,7 +136,7 @@ def test_misleading_drafts_are_replaced(cloudflare, draft):
     cloudflare(draft)
     result = ask()
     assert result.model == "deterministic"
-    assert result.guardrail in ("fallback:unverified_numbers", "fallback:advice_in_output")
+    assert result.guardrail == "fallback:draft_rejected"
     assert "euro's biggest drop (5.84%) would have cost 292.10 CAD, above your limit" in result.answer
 
 
@@ -143,7 +144,8 @@ def test_misleading_drafts_are_replaced(cloudflare, draft):
     (ALL, GOOD.replace("{{F4}}, above your limit", "{{F4}}, which exceeds your limit of {{F2}}")),
     (ALL, "The euro cost {{F4}}, above your limit. The British pound and the US dollar were both within your limit."),
     (ALL, GOOD.replace("{{F8}}, within your limit", "{{F8}}, which did not exceed your limit")),
-    ("Which dropped the least?", "The US dollar dropped the least, costing {{F8}}, within your limit."),
+    (ALL, "The euro had its largest loss of {{F4}}, above your limit. The British pound had its largest loss of {{F6}}, within your limit."),
+    ("How bad was the US dollar?", "The US dollar dropped the least, costing {{F8}}, within your limit."),
     ("Why is the euro above my limit?", "The euro had a biggest drop of {{F3}}, costing {{F4}}, which is above your limit of {{F2}}."),
 ])
 def test_correct_answers_are_accepted(cloudflare, question, draft):
@@ -166,6 +168,17 @@ def test_change_and_meaning_questions_never_call_the_model(cloudflare):
     assert "euro fell 4.67%" in ask("How much did the currencies change?").answer
     assert "high point" in ask("What does biggest drop mean?").answer
     assert sent == []
+
+
+@pytest.mark.parametrize("question,start", [
+    ("Which one dropped the least?", "The US dollar had the smallest drop."),
+    ("Which dropped the most?", "The euro had the largest drop."),
+    ("What was the biggest loss?", "The euro had the largest drop."),
+])
+def test_ranking_questions_are_answered_by_code(cloudflare, question, start):
+    sent = cloudflare(GOOD)
+    result = ask(question)
+    assert result.answer.startswith(start) and result.guardrail is None and sent == []
 
 
 def test_provider_failure_falls_back(cloudflare):
