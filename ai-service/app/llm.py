@@ -462,7 +462,7 @@ def _cloudflare_insight(question: str, snapshot: PortfolioSnapshot) -> InsightsR
         result = cloudflare_ai.chat(
             account_id=os.getenv("CLOUDFLARE_ACCOUNT_ID", ""),
             token=os.getenv("CLOUDFLARE_API_TOKEN", ""),
-            free_only=os.getenv("CLOUDFLARE_FREE_ONLY", "").lower() == "true",
+            free_only=os.getenv("CLOUDFLARE_FREE_ONLY", "").strip().lower() == "true",
             system=SYSTEM_PROMPT + MASKED_PROMPT + (
                 "\nThe analytics tool has already run. Answer from its masked result; "
                 "do not call tools. Copy the placeholders exactly."
@@ -473,12 +473,16 @@ def _cloudflare_insight(question: str, snapshot: PortfolioSnapshot) -> InsightsR
         return _fallback(question, snapshot, "api_error")
     rendered = privacy.render_answer(result.text, session, snapshot, question)
     if not rendered.ok or not rendered.citations:
+        logger.warning("Workers AI output rejected: reason=unverified_numbers")
         return _fallback(question, snapshot, "unverified_numbers")
     if guardrails.contains_advice(rendered.text):
+        logger.warning("Workers AI output rejected: reason=advice_in_output")
         return _fallback(question, snapshot, "advice_in_output")
     check = guardrails.verify_numbers(rendered.text, [(tool, out)], snapshot, question)
     if not check.ok:
+        logger.warning("Workers AI output rejected: reason=unverified_numbers")
         return _fallback(question, snapshot, "unverified_numbers")
+    logger.info("Workers AI answer accepted")
     return InsightsResponse(
         answer=rendered.text,
         citations=[Citation(kind="metric", ref=tool), *rendered.citations],
