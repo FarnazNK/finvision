@@ -26,6 +26,7 @@ from sqlalchemy import select
 
 from .demo_portfolio import is_demo_portfolio
 from .cost_basis import cost_basis_answer
+from .currency_risk_agent import explain_currency_risk
 from .llm import generate_insight
 from .market_agent import market_intent, market_answer
 from .guardrails import screen_question
@@ -34,7 +35,7 @@ from .public_market_data import FxDays, FxSeries, PublicFxClient
 from .market_catalog import CATALOG, CatalogProvider, presentation, series_source
 from .market_archive import configured_archive, utc_now
 from .equity_history import SYMBOLS as EQUITY_SYMBOLS, series_key as equity_series_key, present_equity, TERMS as IEX_TERMS, ATTRIBUTION as IEX_ATTRIBUTION
-from .market_quant import PublishedFxRiskRequest, PublishedPortfolioResearchRequest, cad_portfolio_risk, cad_portfolio_research, fx_basket_risk, yield_curve_report
+from .market_quant import CurrencyRiskInsightRequest, PublishedFxRiskRequest, PublishedPortfolioResearchRequest, cad_portfolio_risk, cad_portfolio_research, fx_basket_risk, fx_loss_check, yield_curve_report
 from .market_catalog import today as market_today
 from sqlalchemy.exc import SQLAlchemyError
 from .observability import RequestMetricsMiddleware, request_metrics
@@ -716,6 +717,19 @@ def risk_insight(req: RiskRequest, _: None = Depends(enforce_rate_limit)) -> Ins
         answer="; ".join(descriptions) + " Results describe submitted observations and fixed portfolio weights, not future performance or investment advice.",
         citations=citations, model="deterministic-risk",
     )
+
+
+@app.post("/api/insights/currency-risk", response_model=InsightsResponse)
+def currency_risk_insight(req: CurrencyRiskInsightRequest,
+                          _: None = Depends(enforce_rate_limit)) -> InsightsResponse:
+    """Explain the published-rate drop check. Code calculates; the model only words it."""
+    started = time.perf_counter()
+    check = fx_loss_check(published_fx_risk(req.days, None), req.amount, req.limit)
+    result = explain_currency_risk(check)
+    result.execution = InsightExecution(
+        route="published_market", durationMs=round((time.perf_counter() - started) * 1000, 2),
+        outcome=result.guardrail or "completed")
+    return result
 
 
 @app.post("/api/investment/review")

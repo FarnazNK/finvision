@@ -2,15 +2,18 @@
  * "What could this have cost me?" for the three published Bank of Canada rates.
  *
  * The API calculates every return and drawdown; this card only scales the drawdown
- * by the visitor's amount and compares it with their limit. Neither value leaves
- * the browser. It describes the past and never suggests a trade.
+ * by the visitor's amount and compares it with their limit. Those two values leave
+ * the browser only when the visitor asks for an explanation; the API then masks them
+ * before the model sees anything. It describes the past and never suggests a trade.
  */
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import styled from 'styled-components';
 import { z } from 'zod';
 import { Card } from '@/components/primitives';
 import { Action, Field, Form, Muted, Select, TableScroll } from '@/components/layout/ResearchWorkspace';
+import { CitedAnswer } from '@/features/insights/CitedAnswer';
 import { API_BASE_URL } from '@/services/apiConfig';
+import { insightsResponseSchema, type InsightsResponse } from '@/services/schemas';
 import { formatMoney, formatPercent } from '@/utils/format';
 
 const PAIRS = [
@@ -39,6 +42,7 @@ const validMoney = (raw: string, min: number) =>
   raw.trim() !== '' && Number.isFinite(Number(raw)) && Number(raw) >= min && Number(raw) <= 1e9;
 
 const Stack = styled.div`display: grid; gap: 14px; min-width: 0;`;
+const Explain = styled.div`margin-top: 14px;`;
 const Inputs = styled(Form)`grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); align-items: end;`;
 
 export function CurrencyRiskCard() {
@@ -62,6 +66,42 @@ export function CurrencyRiskCard() {
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
   }, [days, attempt]);
+
+  const [explanation, setExplanation] = useState<InsightsResponse>();
+  const [explaining, setExplaining] = useState(false);
+  const [explainFailed, setExplainFailed] = useState(false);
+  const explainRef = useRef<AbortController | null>(null);
+
+  // An explanation belongs to the exact inputs it was asked for.
+  useEffect(() => {
+    setExplanation(undefined);
+    setExplaining(false);
+    setExplainFailed(false);
+    return () => explainRef.current?.abort();
+  }, [amount, limit, days]);
+
+  async function explain() {
+    const controller = new AbortController();
+    explainRef.current = controller;
+    setExplanation(undefined);
+    setExplaining(true);
+    setExplainFailed(false);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/insights/currency-risk`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: Number(amount), limit: Number(limit), days: Number(days) }),
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error('Explanation unavailable');
+      const parsed = insightsResponseSchema.parse(await response.json());
+      if (!controller.signal.aborted) setExplanation(parsed);
+    } catch {
+      if (!controller.signal.aborted) setExplainFailed(true);
+    } finally {
+      if (!controller.signal.aborted) setExplaining(false);
+    }
+  }
 
   const valid = validMoney(amount, 1) && validMoney(limit, 0);
 
@@ -118,8 +158,19 @@ export function CurrencyRiskCard() {
           )}
           <Muted>
             Source: <a href="https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/" target="_blank" rel="noopener noreferrer">Bank of Canada</a>.
-            Your amount and limit stay in this browser. Information only, not investment advice.
+            Your amount and limit stay in this browser unless you choose Explain with AI. Then FinVision&apos;s server
+            uses them for that answer, and the AI model sees placeholders instead of your figures. Information only,
+            not investment advice.
           </Muted>
+          {report && valid && (
+            <Explain>
+              <Action onClick={() => void explain()} disabled={explaining}>
+                {explaining ? 'Explaining…' : 'Explain with AI'}
+              </Action>
+              {explainFailed && <p role="alert">The explanation is unavailable. The table above is not affected.</p>}
+              {explanation && <CitedAnswer result={explanation} />}
+            </Explain>
+          )}
         </div>
       </Stack>
     </Card>

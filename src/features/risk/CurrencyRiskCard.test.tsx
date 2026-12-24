@@ -35,7 +35,7 @@ describe('CurrencyRiskCard', () => {
     expect(row(/Euro/).getByText('Within your limit')).toBeInTheDocument();
   });
 
-  it('never sends the amount or limit to the server', async () => {
+  it('does not send the amount or limit unless an explanation is requested', async () => {
     renderWithProviders(<CurrencyRiskCard />);
     await screen.findByRole('row', { name: /Euro/ });
     fireEvent.change(screen.getByLabelText('Your amount (CAD)'), { target: { value: '98765' } });
@@ -47,6 +47,33 @@ describe('CurrencyRiskCard', () => {
       'http://api.test/api/analytics/published-fx-risk?days=90',
     ]);
     expect(fetchMock.mock.calls.every(([, init]) => init.body === undefined)).toBe(true);
+  });
+
+  it('explains on request and clears the answer when an input changes', async () => {
+    renderWithProviders(<CurrencyRiskCard />);
+    await screen.findByRole('row', { name: /Euro/ });
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({
+      answer: 'The euro would have cost you 300.00 CAD, above your limit.', model: 'cloudflare:test',
+      citations: [{ kind: 'metric', ref: 'fx_loss_check' }],
+    }) });
+    await userEvent.click(screen.getByRole('button', { name: 'Explain with AI' }));
+    expect(await screen.findByText(/The euro would have cost you/)).toBeInTheDocument();
+    expect(screen.getByText(/grounded in Currency risk check/)).toBeInTheDocument();
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toBe('http://api.test/api/insights/currency-risk');
+    expect(JSON.parse(init.body)).toEqual({ amount: 5000, limit: 200, days: 365 });
+
+    fireEvent.change(screen.getByLabelText('Your amount (CAD)'), { target: { value: '10' } });
+    expect(screen.queryByText(/The euro would have cost you/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the table when the explanation fails', async () => {
+    renderWithProviders(<CurrencyRiskCard />);
+    await screen.findByRole('row', { name: /Euro/ });
+    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({}) });
+    await userEvent.click(screen.getByRole('button', { name: 'Explain with AI' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('explanation is unavailable');
+    expect(screen.getByRole('row', { name: /Euro/ })).toBeInTheDocument();
   });
 
   it('asks for valid values instead of showing a result', async () => {
