@@ -143,6 +143,8 @@ Privacy masking is not anonymization: ticker symbols, ranks, asset classes and r
 
 The local read-only Model Context Protocol (MCP) server exposes the same deterministic portfolio analytics used by the assistant: summary, allocation, concentration, top movers and recent activity.
 
+Optional [MCP Code Mode](docs/setup.md#optional-mcp-code-mode) exposes a single bounded `execute_code` tool for composing analytics calls and selecting only needed results. The default MCP interface remains available; no arbitrary Python execution or hosted infrastructure is required.
+
 ### Authenticated financial AI and AWS Bedrock AgentCore
 
 - `POST /api/insights` answers questions over a supplied portfolio snapshot. The authenticated `POST /api/insights/account` path loads user-scoped holdings and validated USD quotes server-side, without trusting client-supplied marks or quantities.

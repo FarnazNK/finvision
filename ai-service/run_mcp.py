@@ -13,4 +13,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app.mcp_server import mcp  # noqa: E402
 
 if __name__ == "__main__":
-    mcp.run(transport="stdio")
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Launch FinVision MCP over stdio")
+    parser.add_argument("--code-mode", action="store_true", help="Expose one bounded code tool")
+    args = parser.parse_args()
+    if args.code_mode:
+        from app.mcp_code_mode import code_mcp
+
+        code_mcp.run(transport="stdio")
+    else:
+        mcp.run(transport="stdio")
