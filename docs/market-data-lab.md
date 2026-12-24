@@ -1,5 +1,7 @@
 # Local market data and q analytics
 
+New to q? Start with the [currency drop exercise](kdb-fx-exercise.md).
+
 This isolated research module does not change the public dashboard, the financial risk engine or the deployed API. Python runs with the standard library, without credentials or paid services. KDB-X Community Edition is an optional proprietary runtime with a free license subject to KX terms (including memory limits). Obtain and install it locally using the [official installation guide](https://code.kx.com/kdb-x/get_started/kdb-x-install.html) and [license restrictions](https://code.kx.com/licensing/usage-restrictions.html). Do not commit or redistribute licenses or proprietary binaries.
 
 ```bash

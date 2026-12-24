@@ -19,3 +19,6 @@ market_lab/data/
 *.lic
 kc.lic
 k4.lic
+
+# Downloaded exercise data
+market_lab/data/

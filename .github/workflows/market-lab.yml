@@ -19,6 +19,6 @@ jobs:
       - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b
         with:
           python-version: '3.12'
-      - run: python -m unittest market_lab.test_market_lab -v
+      - run: python -m unittest market_lab.test_market_lab market_lab.test_fx_exercise -v
       - run: python -m market_lab
       - run: python -m compileall -q market_lab
