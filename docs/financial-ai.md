@@ -34,6 +34,8 @@ It's written for agents: every tool says when to use it, inputs are typed and bo
 
 ## How the AI assistant works
 
+The website uses AI in one place, [Risk Check](https://farnaznk.github.io/finvision/), through [`currency_risk_agent.py`](../ai-service/app/currency_risk_agent.py). The portfolio assistant described below remains available through the API and MCP server.
+
 ```mermaid
 flowchart TD
     Q["Question + permitted data"] --> S["Scope, advice and injection screening"]
@@ -50,7 +52,7 @@ Numeric verification is not semantic verification; pattern-based guardrails do n
 
 The local read-only MCP tools share the same analytics implementation. A separate feature-gated AgentCore adapter sends bounded symbols and names without balances, quantities or cost basis, and is disabled by default and blocked in Cloudflare free-only mode. The research retrieval baseline is in-memory lexical retrieval with source excerpts, not a persistent vector store.
 
-![AI Research Analyst browser capture](screenshots/workbench-ai-research.png)
+![Risk Check browser capture](screenshots/workbench-risk-check.png)
 
 *Browser test capture; external inference was not exercised.*
 

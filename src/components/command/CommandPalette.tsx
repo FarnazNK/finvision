@@ -78,9 +78,9 @@ function useCommands(close: () => void): Command[] {
       close();
     };
     const pages: Command[] = [
-      { id: 'nav-markets', label: 'Market Explorer', group: 'Navigate', keywords: 'home fx yields filings quotes', run: go('/') },
+      { id: 'nav-risk-check', label: 'Risk Check', group: 'Navigate', keywords: 'home currency ai question limit loss', run: go('/') },
+      { id: 'nav-markets', label: 'Market Explorer', group: 'Navigate', keywords: 'fx yields filings quotes', run: go('/markets') },
       { id: 'nav-portfolio-lab', label: 'Quant Lab', group: 'Navigate', keywords: 'portfolio weights risk backtest', run: go('/portfolio-lab') },
-      { id: 'nav-research', label: 'AI Research Analyst', group: 'Navigate', keywords: 'insights assistant llm', run: go('/research') },
       { id: 'nav-health', label: 'System Health', group: 'Navigate', keywords: 'monitoring pipeline status', run: go('/system-health') },
     ];
     const prefs: Command[] = [

@@ -6,7 +6,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage';
 import { AuthPage } from '@/pages/AuthPage';
 import { AccountPage } from '@/pages/AccountPage';
 import { PortfolioLabPage } from '@/pages/PortfolioLabPage';
-import { ResearchPage } from '@/pages/ResearchPage';
+import { RiskCheckPage } from '@/pages/RiskCheckPage';
 import { SystemHealthPage } from '@/pages/SystemHealthPage';
 
 export function App() {
@@ -16,10 +16,9 @@ export function App() {
 
   useEffect(() => {
     const titles: Record<string, string> = {
-      '/': 'Market Explorer',
+      '/': 'Risk Check',
       '/markets': 'Market Explorer',
       '/portfolio-lab': 'Quant Lab',
-      '/research': 'AI Research Analyst',
       '/system-health': 'System Health',
       '/auth': 'Sign in',
       '/account': 'Account',
@@ -28,10 +27,10 @@ export function App() {
   }, [pathname]);
   const routes = (
       <Routes>
-        <Route path="/" element={<MarketsPage />} />
+        <Route path="/" element={<RiskCheckPage />} />
         <Route path="/markets" element={<MarketsPage />} />
         <Route path="/portfolio-lab" element={<PortfolioLabPage />} />
-        <Route path="/research" element={<ResearchPage />} />
+        <Route path="/research" element={<Navigate to="/" replace />} />
         <Route path="/system-health" element={<SystemHealthPage />} />
         <Route path="/auth" element={<AuthPage />} />
         <Route path="/account" element={<AccountPage />} />

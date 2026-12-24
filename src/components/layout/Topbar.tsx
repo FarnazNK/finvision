@@ -44,7 +44,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
 
       <Right>
-        <CurrencyLabel title="Demo amounts are denominated in USD">USD</CurrencyLabel>
+        {location.pathname.startsWith('/portfolio-lab') && <CurrencyLabel title="Demo amounts are denominated in USD">USD</CurrencyLabel>}
 
         <ThemeToggle
           type="button"
@@ -201,10 +201,9 @@ const CurrencyLabel = styled.span`display: none; ${media.md`display: inline;`} f
 
 function pageName(path: string): string {
   const names: Record<string, string> = {
-    '/': 'Market Explorer',
+    '/': 'Risk Check',
     '/markets': 'Market Explorer',
     '/portfolio-lab': 'Quant Lab',
-    '/research': 'AI Research Analyst',
     '/system-health': 'System Health',
     '/account': 'Account',
   };

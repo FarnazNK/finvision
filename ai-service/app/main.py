@@ -26,7 +26,7 @@ from sqlalchemy import select
 
 from .demo_portfolio import is_demo_portfolio
 from .cost_basis import cost_basis_answer
-from .currency_risk_agent import explain_currency_risk
+from .currency_risk_agent import answer_currency_question, read_question, refuse
 from .llm import generate_insight
 from .market_agent import market_intent, market_answer
 from .guardrails import screen_question
@@ -722,10 +722,14 @@ def risk_insight(req: RiskRequest, _: None = Depends(enforce_rate_limit)) -> Ins
 @app.post("/api/insights/currency-risk", response_model=InsightsResponse)
 def currency_risk_insight(req: CurrencyRiskInsightRequest,
                           _: None = Depends(enforce_rate_limit)) -> InsightsResponse:
-    """Explain the published-rate drop check. Code calculates; the model only words it."""
+    """Answer a question about the published-rate drop check. Code calculates; the model only words it."""
     started = time.perf_counter()
-    check = fx_loss_check(published_fx_risk(req.days, None), req.amount, req.limit)
-    result = explain_currency_risk(check)
+    scenario = read_question(req.question, req.amount, req.limit, req.days)
+    if isinstance(scenario, str):
+        result = refuse(scenario)
+    else:
+        check = fx_loss_check(published_fx_risk(scenario.days, None), scenario.amount, scenario.limit)
+        result = answer_currency_question(req.question, scenario, check)
     result.execution = InsightExecution(
         route="published_market", durationMs=round((time.perf_counter() - started) * 1000, 2),
         outcome=result.guardrail or "completed")

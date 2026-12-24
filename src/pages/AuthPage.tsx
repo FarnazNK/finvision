@@ -3,7 +3,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { Button, Input } from '@/components/primitives';
 import { BrandLogo } from '@/components/brand/BrandLogo';
-import { useInsightsStore } from '@/features/insights/insightsStore';
 import { authenticate } from '@/services/authClient';
 import { credentialsSchema, firstIssue, MIN_PASSWORD_LENGTH } from '@/services/schemas';
 
@@ -27,7 +26,6 @@ export function AuthPage() {
     setLoading(true);
     try {
       await authenticate(mode, parsed.data.email, parsed.data.password);
-      useInsightsStore.getState().reset();
       navigate('/account');
     } catch (reason) {
       setError(reason instanceof globalThis.Error ? reason.message : 'Authentication failed');

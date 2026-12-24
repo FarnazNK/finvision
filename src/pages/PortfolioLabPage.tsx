@@ -7,7 +7,6 @@ import { seedHoldings } from '@/services/seed';
 import { simulateHistory } from '@/services/priceModel';
 import { API_BASE_URL } from '@/services/apiConfig';
 import { ASSET_CLASS_LABEL, formatMoney, formatPercent } from '@/utils/format';
-import { CurrencyRiskCard } from '@/features/risk/CurrencyRiskCard';
 import { RiskDecisionPanel } from '@/features/risk/RiskDecisionPanel';
 import { InvestmentReviewPanel } from '@/features/risk/InvestmentReviewPanel';
 import { PerformancePanel } from '@/features/performance/PerformancePanel';
@@ -115,9 +114,8 @@ export function PortfolioLabPage() {
   const fixed = result?.data.walkForward.strategies.fixed;
   const reference = result?.data.walkForward.strategies.equal_weight;
   return <Workspace>
-    <WorkspaceHeader><div><Eyebrow>Quantitative Research</Eyebrow><h1>Quant Lab</h1><p>Build a hypothetical allocation, backtest it and save it in this browser · USD · not connected to an account</p></div><Controls><Action variant="secondary" disabled={busy} onClick={reset}>Reset sample</Action><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>save(true)}>Duplicate</Action><Button disabled={busy || !valid || !name.trim()} onClick={()=>save()}>Save changes</Button><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>downloadModel({mode:'synthetic',currency:'USD',portfolio:model(selected || 'export',name),backtest:result ?? null})}>Export</Action><Link to="/research">AI Research Analyst</Link></Controls></WorkspaceHeader>
+    <WorkspaceHeader><div><Eyebrow>Quantitative Research</Eyebrow><h1>Quant Lab</h1><p>Build a hypothetical allocation, backtest it and save it in this browser · practice with simulated prices · USD</p></div><Controls><Action variant="secondary" disabled={busy} onClick={reset}>Reset sample</Action><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>save(true)}>Duplicate</Action><Button disabled={busy || !valid || !name.trim()} onClick={()=>save()}>Save changes</Button><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>downloadModel({mode:'synthetic',currency:'USD',portfolio:model(selected || 'export',name),backtest:result ?? null})}>Export</Action><Link to="/">Risk Check</Link></Controls></WorkspaceHeader>
     <Warning>All changes are hypothetical. Saved models stay in this browser, not in an account. No trades or account changes.</Warning>
-    <CurrencyRiskCard/>
     <Card title="Sample portfolio" description="Choose a saved hypothetical model, or edit the current model.">
       <Form>
         <div><label htmlFor="saved-model">Saved portfolios</label><Select id="saved-model" disabled={busy} value={selected} onChange={e=>load(e.target.value)}><option value="">Sample / unsaved</option>{saved.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</Select></div>

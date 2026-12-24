@@ -71,7 +71,7 @@ export function SystemHealthPage() {
         </tbody></table></TableScroll>
       </>}
     </Card>
-    <Muted>AI Research shows per-answer measured processing time. Historical offline evidence: <a href="https://github.com/FarnazNK/finvision/blob/main/ai-service/evals/results-offline.md">evaluation results</a>. No live model or local MCP monitoring is collected.</Muted>
+    <Muted>Historical offline evidence: <a href="https://github.com/FarnazNK/finvision/blob/main/ai-service/evals/results-offline.md">evaluation results</a>. No live model or local MCP monitoring is collected.</Muted>
   </Workspace>;
 }
 
