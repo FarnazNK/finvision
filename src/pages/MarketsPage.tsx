@@ -22,9 +22,9 @@ export function MarketsPage() {
     <Page>
       <PageHeader>
         <div>
-          <Eyebrow>Research</Eyebrow>
+          <Eyebrow>Applied AI &amp; Quantitative Research Workbench</Eyebrow>
           <Title>Market Explorer</Title>
-          <Subtitle>Live stock quotes, published exchange rates and bond yields, and company filings.</Subtitle>
+          <Subtitle>Published exchange rates, government bond yields, SEC filings, and opt-in live stock quotes.</Subtitle>
         </div>
       </PageHeader>
 

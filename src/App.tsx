@@ -1,43 +1,45 @@
 import { useEffect } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
-import { OverviewPage } from '@/pages/OverviewPage';
-import { HoldingsPage } from '@/pages/HoldingsPage';
 import { MarketsPage } from '@/pages/MarketsPage';
-import { TransactionsPage } from '@/pages/TransactionsPage';
-import { WatchlistPage } from '@/pages/WatchlistPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { AuthPage } from '@/pages/AuthPage';
 import { AccountPage } from '@/pages/AccountPage';
-import { LandingPage } from '@/pages/LandingPage';
 import { PortfolioLabPage } from '@/pages/PortfolioLabPage';
 import { ResearchPage } from '@/pages/ResearchPage';
 import { SystemHealthPage } from '@/pages/SystemHealthPage';
 
 export function App() {
   const location = useLocation();
-  // The marketing page is the front door; the dashboard lives at /app.
   const pathname = location.pathname.replace(/\/+$/, '') || '/';
-  const isPublicRoute = pathname === '/' || pathname === '/welcome' || pathname === '/auth';
+  const isPublicRoute = pathname === '/auth';
 
   useEffect(() => {
-    const titles: Record<string, string> = {'/':'Investment analytics','/welcome':'Investment analytics','/app':'Overview','/holdings':'Holdings','/markets':'Market Explorer','/portfolio-lab':'Portfolio Lab','/research':'AI Research Analyst','/system-health':'System Health','/transactions':'Transactions','/watchlist':'Watchlist','/auth':'Sign in','/account':'Account'};
+    const titles: Record<string, string> = {
+      '/': 'Market Explorer',
+      '/markets': 'Market Explorer',
+      '/portfolio-lab': 'Quant Lab',
+      '/research': 'AI Research Analyst',
+      '/system-health': 'System Health',
+      '/auth': 'Sign in',
+      '/account': 'Account',
+    };
     document.title = (titles[pathname] ?? 'Page not found') + ' | FinVision';
   }, [pathname]);
   const routes = (
       <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/welcome" element={<LandingPage />} />
-        <Route path="/app" element={<OverviewPage />} />
+        <Route path="/" element={<MarketsPage />} />
+        <Route path="/markets" element={<MarketsPage />} />
         <Route path="/portfolio-lab" element={<PortfolioLabPage />} />
         <Route path="/research" element={<ResearchPage />} />
         <Route path="/system-health" element={<SystemHealthPage />} />
-        <Route path="/holdings" element={<HoldingsPage />} />
-        <Route path="/markets" element={<MarketsPage />} />
-        <Route path="/transactions" element={<TransactionsPage />} />
-        <Route path="/watchlist" element={<WatchlistPage />} />
         <Route path="/auth" element={<AuthPage />} />
         <Route path="/account" element={<AccountPage />} />
+        <Route path="/welcome" element={<Navigate to="/" replace />} />
+        <Route path="/app" element={<Navigate to="/" replace />} />
+        <Route path="/holdings" element={<Navigate to="/" replace />} />
+        <Route path="/transactions" element={<Navigate to="/" replace />} />
+        <Route path="/watchlist" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
   );

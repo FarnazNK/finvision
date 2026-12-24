@@ -1,5 +1,4 @@
 User-agent: *
-Allow: /welcome
-Allow: /markets
+Allow: /
 
 Sitemap: https://farnaznk.github.io/finvision/sitemap.xml

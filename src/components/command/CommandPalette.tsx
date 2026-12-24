@@ -78,14 +78,10 @@ function useCommands(close: () => void): Command[] {
       close();
     };
     const pages: Command[] = [
-      { id: 'nav-overview', label: 'Overview', group: 'Navigate', keywords: 'home dashboard', run: go('/app') },
-      { id: 'nav-holdings', label: 'Holdings', group: 'Navigate', keywords: 'positions portfolio', run: go('/holdings') },
-      { id: 'nav-markets', label: 'Market Explorer', group: 'Navigate', keywords: 'quotes movers', run: go('/markets') },
-      { id: 'nav-portfolio-lab', label: 'Portfolio Lab', group: 'Navigate', keywords: 'weights risk backtest', run: go('/portfolio-lab') },
-      { id: 'nav-research', label: 'AI Research Analyst', group: 'Navigate', keywords: 'insights assistant', run: go('/research') },
-      { id: 'nav-health', label: 'System Health', group: 'Navigate', keywords: 'monitoring pipeline', run: go('/system-health') },
-      { id: 'nav-transactions', label: 'Transactions', group: 'Navigate', keywords: 'activity history', run: go('/transactions') },
-      { id: 'nav-watchlist', label: 'Watchlist', group: 'Navigate', keywords: 'favourites', run: go('/watchlist') },
+      { id: 'nav-markets', label: 'Market Explorer', group: 'Navigate', keywords: 'home fx yields filings quotes', run: go('/') },
+      { id: 'nav-portfolio-lab', label: 'Quant Lab', group: 'Navigate', keywords: 'portfolio weights risk backtest', run: go('/portfolio-lab') },
+      { id: 'nav-research', label: 'AI Research Analyst', group: 'Navigate', keywords: 'insights assistant llm', run: go('/research') },
+      { id: 'nav-health', label: 'System Health', group: 'Navigate', keywords: 'monitoring pipeline status', run: go('/system-health') },
     ];
     const prefs: Command[] = [
       {

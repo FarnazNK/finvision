@@ -16,20 +16,12 @@ interface NavItem {
 
 const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
-    label: 'Portfolio',
+    label: 'Workbench',
     items: [
-      { to: '/app', label: 'Overview', icon: iconHome() },
-      { to: '/holdings', label: 'Holdings', icon: iconBriefcase() },
-      { to: '/transactions', label: 'Transactions', icon: iconReceipt() },
-      { to: '/watchlist', label: 'Watchlist', icon: iconStar() },
-    ],
-  },
-  {
-    label: 'Research',
-    items: [
-      { to: '/markets', label: 'Market Explorer', icon: iconChart() },
-      { to: '/portfolio-lab', label: 'Portfolio Lab', icon: iconBriefcase() },
+      { to: '/', label: 'Market Explorer', icon: iconChart() },
+      { to: '/portfolio-lab', label: 'Quant Lab', icon: iconBriefcase() },
       { to: '/research', label: 'AI Research Analyst', icon: <span>◇</span> },
+      { to: '/system-health', label: 'System Health', icon: iconPulse() },
     ],
   },
 ];
@@ -50,7 +42,7 @@ export function Sidebar() {
             {!collapsed && <GroupLabel aria-hidden="true">{group.label}</GroupLabel>}
             {group.items.map((item) => (
               <li key={item.to}>
-                <NavItemLink to={item.to} aria-label={item.label} end={item.to === '/app'}>
+                <NavItemLink to={item.to} aria-label={item.label} end={item.to === '/'}>
                   <span aria-hidden="true">{item.icon}</span>
                   {!collapsed && <span>{item.label}</span>}
                 </NavItemLink>
@@ -59,7 +51,7 @@ export function Sidebar() {
           </ul>
         ))}
       </Nav>
-      {!collapsed && <Footer><SidebarNote /><FooterLinks><NavLink to="/system-health">System status</NavLink><NavLink to="/">Home / Help</NavLink></FooterLinks></Footer>}
+      {!collapsed && <Footer><SidebarNote /></Footer>}
 
       <CollapseBtn
         type="button"
@@ -98,13 +90,13 @@ export function MobileSidebar({ dialogRef }: { dialogRef: RefObject<HTMLDialogEl
           {NAV_GROUPS.map(group => <ul key={group.label} aria-label={group.label}>
             <GroupLabel aria-hidden="true">{group.label}</GroupLabel>
             {group.items.map(item => <li key={item.to}>
-              <NavItemLink to={item.to} aria-label={item.label} end={item.to === '/app'} onClick={close}>
+              <NavItemLink to={item.to} aria-label={item.label} end={item.to === '/'} onClick={close}>
                 <span aria-hidden="true">{item.icon}</span><span>{item.label}</span>
               </NavItemLink>
             </li>)}
           </ul>)}
         </Nav>
-        <Footer><SidebarNote /><FooterLinks><NavLink to="/system-health" onClick={close}>System status</NavLink><NavLink to="/" onClick={close}>Home / Help</NavLink></FooterLinks></Footer>
+        <Footer><SidebarNote /></Footer>
       </DrawerContent>
     </Drawer>
   );
@@ -213,14 +205,6 @@ const CollapseBtn = styled.button`
 `;
 
 // ----- Inline SVG icons -----
-function iconHome() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 11.5 12 4l9 7.5" />
-      <path d="M5 10v10h14V10" />
-    </svg>
-  );
-}
 function iconBriefcase() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -237,29 +221,20 @@ function iconChart() {
     </svg>
   );
 }
-function iconReceipt() {
+function iconPulse() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M5 3h14v18l-3-2-3 2-3-2-3 2-2-1.4Z" />
-      <path d="M9 8h6M9 12h6M9 16h4" />
-    </svg>
-  );
-}
-function iconStar() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 3l2.7 5.5 6 .9-4.4 4.3 1 6L12 17l-5.4 2.7 1-6L3.3 9.4l6-.9z" />
+      <path d="M3 12h4l3-7 4 14 3-7h4" />
     </svg>
   );
 }
 
 const GroupLabel = styled.li`list-style: none; color: ${({ theme }) => theme.color.textMuted}; text-transform: uppercase; font-size: 11px; font-weight: 600; padding: 0 8px 8px;`;
 function SidebarNote() {
-  return <p>Sample portfolio with simulated prices. Real quotes are in Market Explorer.</p>;
+  return <p>Applied AI &amp; Quantitative Research Workbench. Published FX, yields, filings, deterministic quant models, and masked AI insights.</p>;
 }
 
-const FooterLinks = styled.div`display: flex; flex-wrap: wrap; gap: 12px;`;
-const Footer = styled.div`border-top: 1px solid ${({ theme }) => theme.color.border}; padding: 12px 4px; font-size: 12px; color: ${({ theme }) => theme.color.textMuted}; p { margin-bottom: 10px; }`;
+const Footer = styled.div`border-top: 1px solid ${({ theme }) => theme.color.border}; padding: 12px 4px; font-size: 12px; color: ${({ theme }) => theme.color.textMuted}; p { margin-bottom: 0; }`;
 
 const Drawer = styled.dialog`
   position: fixed;
