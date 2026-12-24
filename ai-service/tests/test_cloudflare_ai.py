@@ -98,8 +98,11 @@ def test_refusal_never_calls_cloudflare(monkeypatch, configured):
     assert result.guardrail == "refused:injection"
 
 
-def test_copied_token_whitespace_is_trimmed(monkeypatch, configured):
-    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "  test-token\r\n")
+@pytest.mark.parametrize("token", ["  test-token\r\n", "Bearer test-token", "  bEaReR  test-token\n"])
+def test_copied_token_whitespace_is_trimmed(monkeypatch, configured, token, caplog):
+    caplog.set_level("INFO")
+    monkeypatch.setenv("CLOUDFLARE_FREE_ONLY", " TRUE ")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", token)
     monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", " " + "a" * 32 + "\n")
 
     def handle(request):
@@ -111,10 +114,26 @@ def test_copied_token_whitespace_is_trimmed(monkeypatch, configured):
 
     transport(monkeypatch, handle)
     assert llm.generate_insight(QUESTION, SNAP).model == "cloudflare:" + cloudflare_ai.MODEL
+    assert "Workers AI success" in caplog.text
+    assert "test-token" not in caplog.text
 
 
-@pytest.mark.parametrize("token", ["Bearer test-token", "test\n-token", "test token"])
-def test_invalid_token_rejected_without_http(monkeypatch, configured, token):
+@pytest.mark.parametrize("token", ["Bearer", "test\n-token", "test token", "test.token"])
+def test_invalid_token_rejected_without_http(monkeypatch, configured, token, caplog):
     monkeypatch.setenv("CLOUDFLARE_API_TOKEN", token)
     transport(monkeypatch, lambda _: pytest.fail("Malformed credentials sent"))
     assert llm.generate_insight(QUESTION, SNAP).guardrail == "fallback:api_error"
+
+    assert "reason=invalid_token_format" in caplog.text
+
+
+@pytest.mark.parametrize("key,value,reason", [
+    ("CLOUDFLARE_FREE_ONLY", "false", "free_only_disabled"),
+    ("CLOUDFLARE_ACCOUNT_ID", "invalid", "invalid_account_id"),
+])
+def test_preflight_reason_logged_without_credentials(monkeypatch, configured, caplog, key, value, reason):
+    monkeypatch.setenv(key, value)
+    transport(monkeypatch, lambda _: pytest.fail("Unexpected HTTP request"))
+    assert llm.generate_insight(QUESTION, SNAP).guardrail == "fallback:api_error"
+    assert f"reason={reason}" in caplog.text
+    assert "test-token" not in caplog.text
