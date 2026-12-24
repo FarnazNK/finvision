@@ -1,10 +1,9 @@
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import styled, { useTheme } from 'styled-components';
 import { useAppStore } from '@/app/hooks';
 import {
   selectThemeMode,
   } from '@/features/ui/uiSlice';
-import { getAccessToken } from '@/services/authClient';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { media } from '@/utils/responsive';
 import { CommandPalette, Kbd, useCommandPaletteHotkey } from '@/components/command/CommandPalette';
@@ -58,7 +57,6 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z" /></svg>
           )}
         </ThemeToggle>
-        <SignInLink to={getAccessToken() ? "/account" : "/auth"}>{getAccessToken() ? "Account" : "Sign in"}</SignInLink>
       </Right>
     </Bar>
   );
@@ -177,25 +175,6 @@ const ThemeToggle = styled.button`
   }
 `;
 
-const SignInLink = styled(Link)`
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 6px 8px;
-  ${media.md`min-height: 0; padding: 6px ${({ theme }) => theme.space[3]};`}
-  border-radius: ${({ theme }) => theme.radius.md};
-  background: ${({ theme }) => theme.color.primary};
-  color: ${({ theme }) => theme.color.primaryText};
-  font-size: ${({ theme }) => theme.fontSize.sm};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: none;
-    filter: brightness(1.08);
-  }
-`;
 
 const CurrencyLabel = styled.span`display: none; ${media.md`display: inline;`} font-size: ${({ theme }) => theme.fontSize.xs}; color: ${({ theme }) => theme.color.textMuted};`;
 
@@ -205,7 +184,6 @@ function pageName(path: string): string {
     '/markets': 'Market Explorer',
     '/portfolio-lab': 'Quant Lab',
     '/system-health': 'System Health',
-    '/account': 'Account',
   };
   return names[path] ?? '';
 }

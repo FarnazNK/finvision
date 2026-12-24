@@ -20,6 +20,13 @@ _RETIRED_DEFAULT = "local-development-only-change-me"
 _EPHEMERAL_SECRET = secrets.token_urlsafe(48)
 
 
+def accounts_enabled() -> bool:
+    """Accounts are off unless explicitly enabled. There is no email verification,
+    password reset, account lockout or session revocation, so do not enable them on
+    a public deployment without adding those."""
+    return os.getenv("FINVISION_ENABLE_ACCOUNTS", "").strip().lower() == "true"
+
+
 def _secret_required() -> bool:
     """True for production, and wherever accounts live in a real database."""
     if "production" in (os.getenv("ENVIRONMENT"), os.getenv("VERCEL_ENV")) or os.getenv("RENDER"):
@@ -71,6 +78,8 @@ def create_access_token(user_id: int) -> str:
 
 
 def decode_access_token(token: str) -> int:
+    if not accounts_enabled():
+        raise jwt.InvalidTokenError("Accounts are disabled")
     payload = jwt.decode(token, _secret(), algorithms=[JWT_ALGORITHM])
     user_id = payload.get("sub")
     if not isinstance(user_id, str) or not user_id.isdigit():

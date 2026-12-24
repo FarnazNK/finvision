@@ -49,6 +49,7 @@ from .risk_backtesting import backtest_report
 from .risk_engine import RiskInputError, risk_report
 from .investment_process import InvestmentRequest, PerformanceRequest, investment_report, performance_report
 from .security import (
+    accounts_enabled,
     check_configuration,
     create_access_token,
     decode_access_token,
@@ -226,9 +227,15 @@ def metrics(_: None = Depends(authorize)) -> dict[str, dict[str, int]]:
     return {"requests_total": request_metrics()}
 
 
+def require_accounts() -> None:
+    if not accounts_enabled():
+        raise HTTPException(status_code=404, detail="Accounts are disabled")
+
+
 @app.post("/api/auth/register", response_model=AuthResponse, status_code=201)
 def register(
     req: RegisterRequest,
+    __: None = Depends(require_accounts),
     _: None = Depends(enforce_rate_limit),
 ) -> AuthResponse:
     email = req.email.strip().lower()
@@ -245,6 +252,7 @@ def register(
 @app.post("/api/auth/login", response_model=AuthResponse)
 def login(
     req: LoginRequest,
+    __: None = Depends(require_accounts),
     _: None = Depends(enforce_rate_limit),
 ) -> AuthResponse:
     with SessionLocal() as session:

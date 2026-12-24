@@ -8,26 +8,6 @@
  */
 import { z } from 'zod';
 
-export const MIN_PASSWORD_LENGTH = 12;
-
-export const credentialsSchema = z.object({
-  email: z.string().trim().min(1, 'Enter your email.').email('Enter a valid email address.'),
-  password: z
-    .string()
-    .min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters.`),
-});
-export type Credentials = z.infer<typeof credentialsSchema>;
-
-export const authResponseSchema = z.object({
-  accessToken: z.string().min(1),
-  tokenType: z.string(),
-});
-export type AuthResponse = z.infer<typeof authResponseSchema>;
-
-export const apiErrorSchema = z.object({
-  detail: z.string(),
-});
-
 /**
  * `metric` names a tool the assistant called. `figure` ties one number in the
  * answer (`text`, exactly as written) to the tool output it came from: `ref` is
@@ -65,25 +45,6 @@ export const marketQuoteSchema = z.object({
 });
 export type MarketQuote = z.infer<typeof marketQuoteSchema>;
 
-export const billingStatusSchema = z.object({
-  billingEnabled: z.boolean(),
-  plan: z.enum(['free', 'pro']),
-  status: z.string(),
-  currentPeriodEnd: z.string().nullable(),
-});
-export type BillingStatus = z.infer<typeof billingStatusSchema>;
-
-/** Stripe-hosted page to send the browser to. Only Stripe origins are accepted. */
-export const billingRedirectSchema = z.object({
-  url: z
-    .string()
-    .url()
-    .refine(
-      (u) => /^https:\/\/(checkout|billing)\.stripe\.com\//.test(u),
-      'Billing redirects must go to stripe.com',
-    ),
-});
-
 /** Raised when a response does not match its contract. */
 export class ContractError extends Error {
   constructor(endpoint: string, issues: z.ZodIssue[]) {
@@ -105,10 +66,6 @@ export function parseResponse<T>(schema: z.ZodType<T>, data: unknown, endpoint: 
   return result.data;
 }
 
-/** First human-readable validation message, for showing inline in forms. */
-export function firstIssue(error: z.ZodError): string {
-  return error.issues[0]?.message ?? 'Check the form and try again.';
-}
 
 export const publicFxSchema = z.object({
   series: z.enum(['FXUSDCAD', 'FXEURCAD', 'FXGBPCAD']),
