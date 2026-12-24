@@ -1,406 +1,311 @@
-# FinVision
+# FinVision — Applied AI & Quantitative Research Workbench
 
-**Quantitative finance · Investment analytics · Governed financial AI**
+**Quantitative finance · Published market data · Governed financial AI · Measured system health**
 
 [![CI](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml)
 [![Security](https://github.com/FarnazNK/finvision/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/security.yml)
 [![Deploy](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml)
 [![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-FinVision is an open-source, full-stack investment analytics and financial AI platform. It combines numerical risk models, constrained optimization, statistical backtesting, market-data adapters and cash-flow-aware performance measurement with tool-calling LLMs, privacy controls and deterministic verification.
+FinVision is an open-source, full-stack research workbench for investment analytics, numerical risk modeling, constrained portfolio construction, statistical backtesting and grounded financial AI. It separates published market observations, hypothetical portfolios and authenticated saved holdings. Deterministic software calculates financial results; optional AI explains them using masked inputs and numerical verification.
 
-**[Live demo](https://farnaznk.github.io/finvision/) · [Open dashboard](https://farnaznk.github.io/finvision/app) · [Explore API](https://finvision-api.vercel.app/docs)**
+**[Open the workbench](https://farnaznk.github.io/finvision/) · [Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab) · [AI Research Analyst](https://farnaznk.github.io/finvision/research) · [System Health](https://farnaznk.github.io/finvision/system-health) · [API documentation](https://finvision-api.vercel.app/docs)**
 
-![FinVision portfolio dashboard — current sample workspace](docs/screenshots/dashboard.jpg)
-
-## Engineering at a glance
-
-| Domain | Implementation and source |
-| --- | --- |
-| Quantitative research | [Risk engine](ai-service/app/risk_engine.py), [constrained optimization](ai-service/app/portfolio_optimizer.py), [statistical backtesting](ai-service/app/risk_backtesting.py), [FX valuation](ai-service/app/fx_valuation.py), [investment review and TWR/XIRR](ai-service/app/investment_process.py) |
-| Market data | [Official data catalog](ai-service/app/market_catalog.py), [public archive](ai-service/app/market_archive.py), [Finnhub quotes, candles and search](ai-service/app/market_data.py), [Alpaca IEX historical trades](market_lab/alpaca.py), [KDB-X/PyKX q analytics](market_lab/kx_engine.py), [reproducible price simulation](src/services/priceModel.ts) |
-| Financial AI | [Anthropic tool calling](ai-service/app/llm.py), [placeholder-based privacy masking](ai-service/app/privacy.py), [numerical verification and refusal](ai-service/app/guardrails.py), [MCP tools](ai-service/app/mcp_server.py), [read-only AWS Bedrock AgentCore adapter](ai-service/app/agentcore_client.py), [research retrieval](ai-service/app/rag.py) |
-| Application and security | [React/TypeScript/Zustand state](src/app/store.ts), [FastAPI REST](ai-service/app/main.py), [authenticated read-only GraphQL](ai-service/app/graphql_portfolio.py), [SQLAlchemy persistence](ai-service/app/persistence.py), [Stripe subscriptions](ai-service/app/billing.py) |
-| Infrastructure and validation | [CI](.github/workflows/ci.yml), [browser journeys](.github/workflows/ui-browser.yml), [security](.github/workflows/security.yml), [Docker publishing](.github/workflows/docker-publish.yml), [Kubernetes](k8s/README.md), [Prometheus/Grafana](k8s/MONITORING.md) |
-
-FinVision separates published official financial datasets from the simulated investment portfolio. The Market Explorer supports daily Bank of Canada FX and government bond yields, selected SEC annual company assets, opt-in TradingView stock/ETF charts and local CSV price exploration. The new data features are implemented but deployment verification is pending. See [deployment boundaries](#architecture) and [limitations](#limitations-and-next-priorities) for what is and is not verified.
+FinVision is a research and human decision-support application, not a brokerage, trade execution system, live account ledger or investment adviser.
 
 ## Contents
 
-- [Financial decision support](#financial-decision-support)
+- [The workbench](#the-workbench)
 - [Quantitative finance](#quantitative-finance)
 - [Market data and q analytics](#market-data-and-q-analytics)
 - [Financial AI and governance](#financial-ai-and-governance)
-- [Application experience](#application-experience)
-- [Architecture](#architecture)
+- [Accounts and security](#accounts-and-security)
+- [System health and observability](#system-health-and-observability)
+- [Architecture and engineering](#architecture-and-engineering)
 - [Validation and evidence](#validation-and-evidence)
 - [Run locally](#run-locally)
-- [Limitations and next priorities](#limitations-and-next-priorities)
+- [Limitations](#limitations)
 - [Documentation](#documentation)
 
-## Financial decision support
+## The workbench
 
-**A typical review:** validate prices and weights → assess portfolio risk → compare policy limits → stress-test exposures → review exceptions → export a decision-support report.
+The application opens directly into Market Explorer. The December 24, 2026 [workbench redesign](https://github.com/FarnazNK/finvision/pull/143) replaces the marketing landing page and simulated brokerage-style overview, holdings, transactions and watchlist pages with four research destinations. Existing links to those retired pages redirect to the workbench home.
 
-| Management question | FinVision capability | Availability |
+| Workspace | Capabilities | Data boundary |
 | --- | --- | --- |
-| What is the portfolio worth? | Holdings, cost basis, unrealized gains and allocation | Dashboard |
-| Where is capital concentrated? | Position weights, asset-class exposure, largest holdings | Dashboard / AI tools |
-| What are the main sources of investment risk? | Volatility, covariance, risk contributions, diversification | Synthetic dashboard / API |
-| What is the potential downside? | Historical and Gaussian VaR, expected shortfall, maximum drawdown | Synthetic dashboard / API |
-| How can capital be allocated under constraints? | Minimum variance, maximum Sharpe, target return, efficient frontier | Synthetic dashboard / API |
-| How does a strategy perform out of sample? | Walk-forward testing, transaction costs, turnover and VaR calibration | Quantitative API |
-| How does currency exposure affect value? | Base-currency valuation, consistent FX quotes and historical price conversion | Quantitative API |
-| Are investment limits breached? | Data-quality gates, position and risk limits, exception reporting | Synthetic dashboard / API |
-| What happens under adverse market conditions? | Equity, bond and combined shocks; batch asset-level scenarios | Synthetic dashboard / API |
-| How did investments perform after external cash flows? | Time-weighted return (TWR), annualized money-weighted return (XIRR) | Synthetic dashboard / API |
-| How did performance compare with a benchmark? | Benchmark-relative return | API |
-| Can AI explain the figures reliably? | Deterministic analytics, figure citations, privacy masking and fallback | Dashboard / API |
+| [Market Explorer](https://farnaznk.github.io/finvision/) (`/`, also `/markets`) | Stock/ETF research, FX history and comparison, government yields, SEC company facts, local CSV charts | Published observations, opt-in provider-hosted widgets or user-supplied data |
+| [Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab) | Edit hypothetical weights, save and duplicate models locally, configure and run walk-forward backtests, export research, explore fixed risk/review/performance examples | Seeded synthetic USD prices; not linked to a real account |
+| [AI Research Analyst](https://farnaznk.github.io/finvision/research) | Cited portfolio and published-market answers, calculation sources, model identity and measured execution outcome | Synthetic sample or authenticated saved holdings; no invented current account prices |
+| [System Health](https://farnaznk.github.io/finvision/system-health) | API activity, latency, sampled availability, public deployment evidence, database and market ingestion status | Measured or explicitly unavailable operational evidence |
+| [Account](https://farnaznk.github.io/finvision/account) | Authenticated creation, editing and deletion of saved USD positions | Quantities and unit purchase cost; not a trade or transaction ledger |
 
-FinVision focuses on investment portfolios, not corporate budgeting, general ledger accounting or FP&A.
+The responsive React interface supports light/dark themes, keyboard navigation, a command palette, reduced-motion preferences and a mobile navigation drawer. The source of truth for navigation is [App.tsx](src/App.tsx). December 14 screenshots of the retired interface are not presented as current product evidence; fresh post-redesign captures are not included here.
 
-### Investment review workflow
+### Research workflow
 
-A deterministic review pipeline validates dated prices and portfolio weights, computes risk, flags investment-policy exceptions and evaluates batched scenarios. The synthetic dashboard exports a review report with a reproducibility fingerprint; the performance API computes TWR and XIRR from supplied dated valuations and cash flows, and the dashboard's synthetic performance panel shows both for an account with illustrative deposits and withdrawals. See [investment process methodology](docs/investment-process.md). [Application CI passed on the merged implementation](https://github.com/FarnazNK/finvision/actions/runs/47595659443). Live transaction and real-account workflows are not independently verified.
+1. Inspect published observations in Market Explorer, including their date, source and freshness.
+2. Define a hypothetical allocation in Quant Lab, select the test period, rebalancing frequency, capital and transaction costs, and run the calculation.
+3. Compare fixed-weight and equal-weight walk-forward strategies; save the model in this browser or export the model and available results.
+4. Explore separate fixed synthetic risk, investment-review and cash-flow performance examples.
+5. Ask AI Research Analyst about the sample portfolio, authenticated saved holdings or supported published market datasets. Inspect citations, source tools, outcome and model.
+
+**Important:** the additional risk, investment review and performance panels use their own fixed synthetic examples, not the editable weights from the Quant Lab backtest. The broader quantitative APIs accept caller-supplied research inputs.
 
 ## Quantitative finance
 
+The Python numerical engines use NumPy and SciPy to support reproducible portfolio research and independent numerical validation.
+
 | Discipline | Models and methods |
 | --- | --- |
-| Risk estimation | Sample covariance, RiskMetrics EWMA, Ledoit–Wolf shrinkage; covariance conditioning |
-| Portfolio construction | Constrained Markowitz optimization, analytic gradients, feasibility checks, efficient frontier |
+| Risk estimation | Sample covariance, RiskMetrics EWMA, Ledoit–Wolf shrinkage, covariance conditioning |
+| Portfolio construction | Constrained Markowitz optimization, analytic gradients, feasibility checks, minimum variance, maximum Sharpe and efficient frontier |
 | Performance and exposure | Annualized return and volatility, Sharpe, Sortino, beta, Jensen's alpha, tracking error, information ratio |
-| Downside risk | Historical VaR and CVaR, parametric VaR, drawdown and recovery |
-| Risk decomposition | Euler marginal/component contributions, diversification ratio, effective risk contributors |
-| Model validation | Walk-forward strategy testing, Kupiec and Christoffersen tests, Basel-style traffic light, predicted vs. realized volatility |
-| Currency valuation | Base-currency normalization, triangular consistency, conversion round-trip checks |
-| Market simulation | Seeded correlated geometric Brownian motion, Cholesky factorization, mean-reverting intraday prices |
+| Downside risk | Historical and parametric VaR, expected shortfall (CVaR), drawdown and recovery |
+| Risk decomposition | Euler marginal/component risk contributions, diversification ratio, effective risk contributors |
+| Model validation | Walk-forward testing, turnover, transaction costs, Kupiec and Christoffersen tests, Basel-style traffic light, predicted versus realized volatility |
+| Currency valuation | Base-currency normalization, FX consistency and conversion round-trip checks |
+| Market simulation | Seeded correlated geometric Brownian motion, Cholesky factorization and mean-reverting intraday simulation |
+| Investment process | Dated price and weight validation, investment-policy exceptions, batch scenarios, time-weighted return (TWR), annualized money-weighted return (XIRR) and benchmark-relative return |
 
-The optimizer supports per-asset and group constraints. Backtests use trailing observations only and include transaction costs; tests verify that changing future prices does not alter earlier forecasts or allocations.
+The optimizer supports per-asset and group constraints. Walk-forward backtests use trailing observations; regression tests check that changing future prices does not alter earlier forecasts or allocations. Risk and performance outputs depend on input quality and model assumptions.
 
-| API endpoint | Output |
+### Quantitative API
+
+| Endpoint | Output |
 | --- | --- |
-| `POST /api/analytics/risk` | Risk report, covariance, benchmark metrics and risk contributions |
-| `POST /api/analytics/optimize` | Minimum-variance and maximum-Sharpe portfolios, efficient frontier |
-| `POST /api/analytics/backtest` | Out-of-sample strategies and risk model backtesting |
+| `POST /api/analytics/risk` | Risk metrics, covariance, benchmark measures and risk contributions |
+| `POST /api/analytics/optimize` | Minimum-variance and maximum-Sharpe allocations, efficient frontier |
+| `POST /api/analytics/backtest` | Out-of-sample strategies and risk-model validation |
 | `POST /api/portfolio/valuation` | Base-currency valuation and currency exposure |
-| `POST /api/investment/review` | Data quality, risk limits, scenarios and human-review report |
-| `POST /api/investment/performance` | TWR, XIRR and benchmark-relative return |
+| `POST /api/investment/review` | Data quality, risk limits, batched scenarios and human-review report |
+| `POST /api/investment/performance` | TWR, XIRR and benchmark-relative return from dated valuations and cash flows |
 | `POST /api/insights/risk` | Deterministic risk explanation with figure-level citations |
+| `GET /api/analytics/published-fx-risk` | Risk analytics for an indicative published FX basket |
+| `GET /api/analytics/published-yield-curve` | Canadian benchmark yield spreads |
+| `POST /api/analytics/cad-portfolio-risk` | Dated user-supplied asset prices converted with aligned published FX |
+| `POST /api/analytics/cad-portfolio-research` | In-sample optimization, separate walk-forward strategies, optional benchmark and historical stress-window replay |
 
-[Quantitative methodology, assumptions and numerical validation](docs/quantitative-finance.md)
+The published-data research APIs reuse the deterministic risk and FX engines, align dated observations, reject stale or unavailable required inputs and return provenance. Availability of every provider and endpoint in production is not inferred from source implementation or CI alone.
+
+[Risk engine](ai-service/app/risk_engine.py) · [Optimizer](ai-service/app/portfolio_optimizer.py) · [Backtesting](ai-service/app/risk_backtesting.py) · [FX valuation](ai-service/app/fx_valuation.py) · [Investment review and performance](ai-service/app/investment_process.py) · [Methodology](docs/quantitative-finance.md)
 
 ## Market data and q analytics
 
-[Published market-data quantitative integration](docs/market-quant-integration.md) adds deterministic FX-basket risk, Canadian benchmark yield spreads and historical CAD risk analysis of user-supplied dated prices converted using same-date published FX observations. The APIs share the existing risk and currency-valuation engines, reject unavailable or stale published inputs, and return aligned observation provenance. A dated CAD portfolio research API additionally exposes in-sample optimization and efficient frontier, separate walk-forward strategies with transaction costs, optional benchmark comparison and historical stress-window replay. These backend features are pending deployment verification.
+Market Explorer has three URL-selectable tabs: **Stocks & ETFs** (default), **Exchange rates** (`/?tab=fx`) and **Yields & filings** (`/?tab=datasets`).
 
-The [official dataset catalog](ai-service/app/market_catalog.py) supports USD/CAD, EUR/CAD, GBP/CAD, Canadian 2-, 5- and 10-year benchmark bond yields, and annual SEC EDGAR total assets for AAPL, MSFT and NVDA. The Market Explorer exposes historical charts, source attribution, observation dates, freshness and ingestion status. Validated observations are cached and can be archived in PostgreSQL with a weekday GitHub Actions workflow, atomic upserts and explicit last-good fallback. The FX and bond adapters require no API keys; SEC requires a valid contact User-Agent, and scheduled archiving requires a database URL. The archive stores bounded snapshots, not an append-only tick warehouse. Opt-in TradingView charts remain provider-hosted; authorized historical closing prices can be explored locally from CSV. No synthetic prices replace unavailable published data. See [public market data operations](docs/public-market-data.md).
+| Data source | Use and boundary |
+| --- | --- |
+| Bank of Canada Valet | Daily USD/CAD, EUR/CAD and GBP/CAD observations; no API key |
+| Statistics Canada WDS | Canadian 2-, 5- and 10-year benchmark government bond yields |
+| U.S. Treasury | US 2-, 5- and 10-year daily par yields |
+| SEC EDGAR | Annual total assets for AAPL, MSFT and NVDA; requires a valid contact User-Agent |
+| TradingView | Opt-in provider-hosted quote, chart, market snapshot and fundamentals for a fixed instrument catalog; data may be delayed |
+| User CSV | Local charting of authorized `date,close` files, up to 5,000 unique observations and 512 KiB; no server upload |
+| Finnhub | Optional server-side quote, historical candle and symbol-search adapter; not a public-demo requirement |
+| Alpaca Basic IEX | Optional bounded local historical trades; equity-history API serves only verified, explicitly imported licensed data |
 
-The FastAPI [Finnhub adapter](ai-service/app/market_data.py) provides server-side quote, candle-history and symbol-search endpoints with bounded caching. Authenticated account insights retrieve saved holdings and provider quotes on the server; invalid or unavailable quotes fail explicitly rather than substituting demo prices.
+The FX workspace supports date-aligned comparison and source-attributed CSV export. Official observations include source, dates, freshness and ingestion status. A read-through PostgreSQL archive stores bounded snapshots with explicit last-good fallback. Scheduled weekday ingestion uses validated data and atomic upserts. Supported Bank of Canada data can also fall back to validated direct browser retrieval when appropriate.
 
-An optional [local market-data lab](docs/market-data-lab.md) computes one-minute OHLCV, VWAP and trade counts using synthetic trades or a bounded, read-only Alpaca Basic IEX request. The default Python engine needs no additional dependencies. An optional KDB-X Community Edition / PyKX adapter runs a fixed q query and checks the result against independent Python calculations.
+TradingView data remains inside third-party widgets, with remembered and revocable browser consent; its values are not extracted into FinVision's quantitative calculations. Missing published observations are not replaced by simulated prices. Public Tiingo ingestion/serving and the retired native closing-price implementation have been removed or disabled; no paid stock-price feed is required. Imported historical equity data remains unavailable without a verified operator import and appropriate data rights.
+
+[Dataset catalog](ai-service/app/market_catalog.py) · [Archive](ai-service/app/market_archive.py) · [Finnhub adapter](ai-service/app/market_data.py) · [Market data operations](docs/public-market-data.md) · [Quantitative integration](docs/market-quant-integration.md)
+
+### Optional local market-data lab
+
+The separate [market-data lab](docs/market-data-lab.md) computes one-minute OHLCV, VWAP and trade counts from synthetic trades or a bounded read-only Alpaca Basic IEX historical request. An optional KDB-X/PyKX adapter executes a fixed q query and checks results against independent Python calculations.
 
 ```bash
 python -m market_lab
 python -m unittest market_lab.test_market_lab -v
 ```
 
-KDB-X is proprietary and requires a free community license; no licensed runtime is bundled or required by the public application. The optional Alpaca equity adapter requires locally configured provider credentials and its equity data is not redistributed through the public demo. This does not apply to the separate official public dataset catalog. The adapter is historical single-page ingestion, not a live streaming or persistent tick database. Licensed q execution and live provider access remain unverified.
+The default Python engine requires no extra dependency. KDB-X is proprietary and requires its own community license. Licensed q execution and live Alpaca access require separate verification; this lab is not a live streaming tick database or a public equity redistribution service.
 
 ## Financial AI and governance
 
-**AI generates; deterministic software validates; humans govern.**
+**AI generates explanations; deterministic software calculates and verifies; humans govern.**
 
-The financial assistant also supports deterministic published-market research for supported CAD exchange rates, the Canadian benchmark yield curve and an indicative FX basket. It reuses validated quantitative data, cites dated source fields, rejects stale or unavailable observations, and refuses to infer historical risk from a holdings snapshot. Model tool calls are allowlisted and malformed or truncated responses fall back to deterministic answers. See [financial agent reliability](docs/financial-agent-reliability.md).
-
-FinVision's financial assistant uses five deterministic Python tools for portfolio summary, allocation, concentration, movers and recent activity. The [Anthropic integration](ai-service/app/llm.py) implements a bounded tool-call loop, per-request deadlines, figure-level citations, verification retries and deterministic fallbacks. In the default masked mode, the model receives placeholders rather than customer-derived numeric values; the application restores and validates the figures after generation. Without a configured model key, the deterministic assistant remains available.
-
-The [evaluation harness](ai-service/evals/run.py) supports deterministic offline evaluation, a configured Anthropic provider and local Ollama inference with Qwen2.5 7B. It checks expected tool selection, unsupported figures and refusal behavior independently of the assistant's own checks. These bounded tests measure specific behaviors, not general model accuracy.
+The assistant supports portfolio summary, allocation, concentration, top movers and recent activity, as well as deterministic research into supported published FX, Canadian yield curves and indicative FX-basket risk. Historical risk, optimization and backtesting require dated research inputs; the assistant does not infer historical risk from a holdings snapshot.
 
 ```mermaid
 flowchart LR
-    Q["Portfolio question"] --> G["Scope and safety checks"]
-    G --> T["Deterministic analytics"]
-    T --> M["Optional AI explanation with masked figures"]
-    M --> V["Restore and verify figures"]
+    Q["Research question"] --> G["Scope, advice and injection checks"]
+    G --> T["Deterministic routing and analytics"]
+    T --> M["Optional masked Workers AI explanation"]
+    M --> V["Restore figures and verify"]
     V --> A["Cited answer"]
-    T --> F["Deterministic fallback"]
+    T --> F["Deterministic answer"]
+    M --> F
+    V --> F
     F --> A
 ```
 
+### Inference providers and free-mode design
+
+| Mode | Behavior |
+| --- | --- |
+| Deterministic (default) | No remote model required; calculated, cited answers |
+| Cloudflare Workers AI (explicit opt-in) | One bounded, masked request to the fixed Granite model; local figure restoration and verification; deterministic fallback on failure |
+| Local Ollama evaluation | Explicit local provider via Anthropic-compatible loopback at `127.0.0.1:11434`; Qwen2.5 evaluation workflow |
+| Anthropic-compatible tool loop | Existing bounded tool-calling implementation retained for injected clients and explicit local evaluation; a real Anthropic API key alone does not activate paid inference |
+
+The [Workers AI client](ai-service/app/cloudflare_ai.py) uses direct Chat Completions, not AI Gateway, with `@cf/ibm-granite/granite-4.0-h-micro`, a combined input budget of 12,000 characters, at most 384 output tokens and a timeout capped at 15 seconds. It does not automatically retry, follow redirects or fall back to paid Anthropic/OpenAI inference. Missing credentials, malformed or incomplete responses, quota errors, timeouts and failed numerical verification fall back to deterministic answers.
+
+Recent fixes normalize copied bearer tokens and account IDs, reject malformed credentials, suppress HTTP client logs containing account IDs, and log sanitized outcome diagnostics rather than prompts, tokens or provider response bodies. The [recent-activity fix](https://github.com/FarnazNK/finvision/pull/145) handles ISO timestamps in deterministic fallback and avoids repeated percent signs in model explanations.
+
+### Governance controls
+
 | Control | Implementation |
 | --- | --- |
-| Numerical integrity | Reject unsupported numbers; retry or fall back to deterministic output |
-| Data minimization | Mask customer figures by default; redact recognized identifiers |
-| Advice boundary | Pattern-based screening of advice and out-of-scope requests |
-| Prompt injection | Screen user questions and portfolio text; bounded model calls |
-| Authorization | JWT, user-scoped persisted holdings, rate limits and server-side billing entitlement |
-| Reproducibility | Shared calculations across the assistant and local read-only MCP server |
+| Financial grounding | Deterministic calculations, source tools and figure-level citations |
+| Numeric integrity | Placeholder restoration, unsupported-number rejection and deterministic fallback |
+| Data minimization | Redact recognized identifiers; mask customer figures before Workers AI inference |
+| Advice and injection boundaries | Pattern-based screening and refusal before model invocation; output checks |
+| Data availability | No synthetic replacement for missing official data or verified account marks |
+| Execution evidence | Model identity, calculation sources, measured server processing time and outcome when provided; not a full tool-span trace |
 
-Privacy masking is not anonymization: ticker symbols, ranks, asset classes and remaining question text can still reach the optional provider. Pattern-based guardrails do not cover every adversarial input.
+Masking is not anonymization: symbols, asset classes, ranks and remaining question text may reach the optional provider. Pattern matching and numeric citation checks do not guarantee semantic correctness or protection against every adversarial input.
 
 ### Financial MCP tools
 
-The local read-only Model Context Protocol (MCP) server exposes the same deterministic portfolio analytics used by the assistant: summary, allocation, concentration, top movers and recent activity.
+The local read-only MCP server exposes five shared deterministic tools: `get_portfolio_summary`, `get_allocation`, `get_concentration`, `get_top_movers` and `get_recent_activity`. They accept caller-supplied portfolio data; no saved-account lookup or model key is needed.
 
-### Authenticated financial AI and AWS Bedrock AgentCore
+```bash
+python ai-service/run_mcp.py
+```
 
-- `POST /api/insights` answers questions over a supplied portfolio snapshot. The authenticated `POST /api/insights/account` path loads user-scoped holdings and validated USD quotes server-side, without trusting client-supplied marks or quantities.
-- `POST /api/agentcore/portfolio/ask` is a separate, feature-gated read-only AWS Bedrock AgentCore integration. It requires authentication, applies billing entitlement when enabled, selects only the caller's holdings, and sends a bounded list of asset symbols and names without balances, quantities or cost basis. The runtime ARN is server-configured; the client cannot select a runtime.
-- AgentCore is optional and disabled by default. The adapter and endpoint are implemented; live AWS runtime execution has not been independently verified. See [API implementation](ai-service/app/main.py) and [AgentCore adapter](ai-service/app/agentcore_client.py).
+See [MCP implementation](ai-service/app/mcp_server.py), [tool catalog](TOOLS.md) and [setup](docs/setup.md).
 
-### Research retrieval
+### Optional AgentCore and research retrieval
 
-The [research service](ai-service/app/rag.py) implements overlapping document chunks, deterministic lexical ranking, optional symbol filtering and source excerpts. Service-key-protected ingestion (`POST /api/research/ingest`) and authenticated retrieval (`POST /api/research`) are implemented. This is an in-memory retrieval baseline with a pluggable retriever interface, not an embedding-based or persistent multi-tenant RAG system.
+- `POST /api/agentcore/portfolio/ask` is a separate authenticated, feature-gated, read-only AWS Bedrock AgentCore adapter. It sends bounded asset symbols and names without balances, quantities or cost basis to a server-configured runtime. It is disabled by default and blocked in Cloudflare free-only mode. Live AWS runtime execution has not been independently verified.
+- `POST /api/research/ingest` and `POST /api/research` implement service-key-protected ingestion and authenticated lexical retrieval with overlapping chunks, optional symbol filtering and source excerpts. This is an in-memory baseline, not a persistent multi-tenant embedding/vector system.
 
-[Assistant architecture, privacy details, MCP and evaluations](docs/financial-ai.md)
+[Assistant](ai-service/app/llm.py) · [Privacy](ai-service/app/privacy.py) · [Guardrails](ai-service/app/guardrails.py) · [AgentCore](ai-service/app/agentcore_client.py) · [Retrieval](ai-service/app/rag.py) · [Evaluations](ai-service/evals/run.py) · [Financial AI design](docs/financial-ai.md)
 
-## Application experience
+## Accounts and security
 
-The account workspace uses authenticated saved holdings and supports adding USD positions and signing out; the sample dashboard remains separate. No current marks are invented for saved positions. AI Research displays measured server processing time and outcome on completed portfolio/market responses; this is not a full span trace. System Health reads actual provider configuration and archived ingestion status, not provider uptime.
-
-The React dashboard includes a Market Explorer with official datasets, historical charts, optional external stock charts, local price CSV and data health, alongside portfolio performance charts, allocation, sortable holdings, transaction activity, market movers, watchlists and a cited AI insights panel. It supports responsive layouts, light/dark themes, keyboard navigation and reduced-motion preferences.
-
-### Current application screenshots
-
-Captured from the December 14, 2026 production-equivalent frontend build in Chromium ([capture run](https://github.com/FarnazNK/finvision/actions/runs/49419821616)). The captures use the sample portfolio; external requests were blocked, so provider availability and live account access are not demonstrated.
-
-| Landing page | Holdings |
-| --- | --- |
-| ![Landing page](docs/screenshots/landing.jpg) | ![Holdings](docs/screenshots/holdings.jpg) |
-| **Market Explorer** | **Portfolio Lab** |
-| ![Market Explorer](docs/screenshots/markets.jpg) | ![Portfolio Lab](docs/screenshots/portfolio-lab.jpg) |
-| **AI Research** | **System Health** |
-| ![AI Research](docs/screenshots/research.jpg) | ![System Health](docs/screenshots/system-health.jpg) |
-| **Transactions** | **Watchlist** |
-| ![Transactions](docs/screenshots/transactions.jpg) | ![Watchlist](docs/screenshots/watchlist.jpg) |
-
-<details>
-<summary>Mobile dashboard (390 px viewport)</summary>
-
-<img src="docs/screenshots/mobile.jpg" width="390" alt="Current responsive mobile dashboard">
-
-</details>
-
-The frontend uses Zustand/Immer state slices, Zod-validated API responses and persisted user state, charting with Recharts, a three.js portfolio visualization, and Vite code splitting. The backend uses FastAPI/Pydantic, SQLAlchemy persistence and authenticated read-only GraphQL.
-
-### Application services and security
+Saved positions are separate from the synthetic Quant Lab. Authenticated users can add, edit and delete USD holdings. Server-side account insights (`POST /api/insights/account`) load only the caller's positions and attempt to obtain validated USD quotes. If quotes are unavailable, the deterministic [cost-basis fallback](ai-service/app/cost_basis.py) reports what the user paid and concentration by purchase cost, explicitly withholding current market value, gains and daily moves. It makes no model call. Actual account transaction history is not persisted.
 
 | Capability | Implementation |
 | --- | --- |
-| Identity and accounts | Scrypt password hashing, short-lived JWTs, user-scoped holdings and server-side authentication |
-| REST and GraphQL | Typed REST endpoints plus authenticated, bounded read-only GraphQL; mutation, introspection and oversized query rejection |
-| Billing | Optional Stripe test-mode hosted checkout and customer portal, server-selected price, idempotency keys, signed webhook validation, event deduplication and subscription-state reconciliation |
-| Entitlements | Server-enforced Pro access when billing is enabled; cancellation and failed-renewal handling |
-| Observability | Request IDs, structured request logs, route-level counters and latency histograms |
+| Authentication | Scrypt password hashing, short-lived HS256 JWTs and user-scoped data |
+| Startup configuration | Private `FINVISION_JWT_SECRET` required in production or with a non-SQLite database; ephemeral secret only in local development when not configured |
+| Holdings API | Authenticated GET/POST `/api/portfolio/holdings`, PUT/DELETE `/api/portfolio/holdings/{holding_id}`; ownership checks |
+| Input validation | Typed Pydantic requests, valid emails, finite numeric values, sanitized validation errors; Zod response validation on frontend |
+| Persistence | SQLAlchemy, PostgreSQL in configured deployments, local SQLite for development, connection pre-ping |
+| GraphQL | Authenticated bounded read-only portfolio API; mutation, introspection and oversized query rejection |
+| Billing | Optional Stripe test-mode checkout/portal, signed and deduplicated webhooks, server-selected pricing, entitlement checks |
+| Metrics | Credential-protected `/metrics` by default; local monitoring can explicitly opt in to public scraping |
 
-[Authentication](ai-service/app/security.py) · [GraphQL](ai-service/app/graphql_portfolio.py) · [Billing](ai-service/app/billing.py) · [Observability](ai-service/app/observability.py)
+[API](ai-service/app/main.py) · [Security](ai-service/app/security.py) · [Persistence](ai-service/app/persistence.py) · [GraphQL](ai-service/app/graphql_portfolio.py) · [Billing](ai-service/app/billing.py)
 
-### Financial data
+## System health and observability
 
-| Source | Use and availability |
-| --- | --- |
-| Bank of Canada Valet | Published daily FX; no API key |
-| Statistics Canada WDS | Canada 2/5/10-year benchmark yields; open licence, no API key |
-| U.S. Treasury | US 2/5/10-year par yields; public domain, no API key |
-| SEC EDGAR | Annual total assets for three companies; contact required |
-| TradingView and user CSV | Separate provider-hosted charts and local authorized historical prices |
-| Seeded synthetic market history | Simulated portfolio, risk analysis and investment review |
-| User-supplied prices, FX rates and dated cash flows | Quantitative and performance APIs |
-| Finnhub | Optional market-data adapter for quotes, candles and search; provider availability requires configuration |
-| Saved holdings | Authenticated account analysis; live valuation requires configured market quotes |
+System Health presents measured evidence, not simulated monitoring dashboards.
 
-The public demo is not a live brokerage account.
+- **API activity:** seven-day aggregate request count, server-side latency, nearest-rank P95 and 5xx rate from anonymous route templates, statuses, durations and UTC timestamps. The existing PostgreSQL database stores best-effort observations, periodically trimming to 50,000 rows and seven days. Persistence is awaited after sending the response body; serverless termination can still affect capture.
+- **Sampled availability:** an independent GitHub Actions workflow probes `/health` every two hours. Successful versus completed success/failure checks are reported for the last seven days, not continuous uptime.
+- **Infrastructure:** public GitHub Actions evidence, including available deployment status, with a ten-minute origin cache, CDN caching and explicitly stale last-good fallback for up to 24 hours. This is not independent proof of current Vercel or provider health.
+- **Database and ingestion:** PostgreSQL database size (not a billing-quota measure), anonymous telemetry counts and last write, market archive counts, source freshness and last recorded ingestion attempt. No private account rows, request bodies, tokens or user identifiers are published.
 
-## Architecture
+`GET /api/system/observability` exposes aggregate measurements; `GET /api/system/infrastructure` provides public infrastructure evidence. Provider configuration is not connectivity, and archive ingestion status is not a live probe. Failures occurring before the application starts cannot be captured by application middleware.
 
-FinVision separates the investment management interface, financial calculation engine, governed AI assistant and supporting services. Financial results are calculated in Python; the optional language model explains verified analytics rather than acting as a pricing or risk engine.
+[Monitoring design](docs/system-monitoring.md) · [Request telemetry](ai-service/app/request_telemetry.py) · [Infrastructure evidence](ai-service/app/infrastructure.py) · [Observability middleware](ai-service/app/observability.py) · [Availability workflow](.github/workflows/api-availability.yml)
+
+## Architecture and engineering
 
 ```mermaid
 flowchart TD
-    U["Investment manager"] --> UI
-
-    subgraph FE["Presentation · GitHub Pages"]
-        UI["React / TypeScript dashboard"]
-        UI --- P["Holdings · allocation · performance"]
-        UI --- R["Risk · optimization · investment review"]
-        UI --- I["Financial AI insights"]
-    end
-
-    UI -->|HTTPS / JSON| API
-
-    subgraph BE["Application services · FastAPI / Vercel"]
-        API["REST / read-only GraphQL"]
-        API --> C["Authentication · input validation · rate limits"]
-        C --> INV["Investment review and performance APIs"]
-        C --> Q["Quantitative analytics APIs"]
-        C --> A["Portfolio insights"]
-        C --> H["Account and holdings services"]
-        C --> M["Market data adapter"]
-        C --> D["Document retrieval prototype"]
-        C --> B["Optional test-mode billing"]
-    end
-
-    subgraph FIN["Deterministic financial engine · NumPy / SciPy"]
-        INV --> V["Data quality · FX normalization"]
-        V --> K["Risk limits · scenarios · report fingerprint"]
-        INV --> T["TWR · XIRR"]
-        Q --> E["Risk · covariance · attribution of risk"]
-        Q --> O["Constrained optimization · efficient frontier"]
-        Q --> W["Walk-forward backtesting · FX valuation"]
-        K --> E
-        K -.->|Optional| O
-    end
-
-    subgraph AI["Governed financial AI"]
-        A --> G["Question screening"]
-        G --> F["Five portfolio analytics tools"]
-        F --> S["Privacy masking"]
-        S -.-> L["Optional language model"]
-        L --> N["Numerical verification"]
-        F --> X["Deterministic fallback"]
-        N --> Y["Cited financial response"]
-        N -->|Verification failure| X
-        X --> Y
-    end
-
-    H --> DB[("PostgreSQL · users and holdings")]
-    M -.-> MD["Finnhub · optional"]
-    M --> PUBLIC["Public dataset catalog · Bank of Canada / SEC"]
-    PUBLIC --> ARCHIVE[("Public market snapshots")]
-    INGEST["Scheduled ingestion · GitHub Actions"] --> ARCHIVE
-    AG["External AI client"] --> MCP["Local read-only MCP server"]
-    MCP --> F
-    C -.-> AC["Optional read-only AgentCore route"]
-    AC -.-> AR["Configured AWS AgentCore runtime"]
+    UI["React + TypeScript workbench / GitHub Pages"] --> API["FastAPI / Vercel"]
+    UI --> TV["Opt-in TradingView widgets"]
+    UI --> CSV["Local CSV charting"]
+    API --> Quant["NumPy / SciPy quantitative engines"]
+    API --> AI["Deterministic analyst + verification"]
+    AI -. "Optional masked inference" .-> CF["Cloudflare Workers AI"]
+    API --> DB["PostgreSQL / SQLAlchemy"]
+    API --> Data["Official datasets / optional licensed providers"]
+    API --> Ops["Anonymous telemetry + public GitHub evidence"]
+    MCP["Local read-only MCP"] --> Quant
+    CI["GitHub Actions"] --> UI
+    CI --> API
 ```
 
-| Architectural layer | Responsibility | Technology |
-| --- | --- | --- |
-| Presentation | Portfolio dashboard, risk visualization, investment review and report export | React, TypeScript, Zustand, Zod, Recharts, styled-components, three.js |
-| Application services | Typed APIs, authentication, account isolation, validation and rate limiting | Python, FastAPI, Pydantic, JWT, read-only GraphQL |
-| Investment process | Input-quality gates, policy exceptions, vectorized scenario analysis, TWR and XIRR | [Investment workflow](docs/investment-process.md) |
-| Quantitative engine | Portfolio risk, covariance estimation, constrained optimization, backtesting and FX valuation | NumPy, SciPy |
-| Financial AI | Tool-based analysis, privacy masking, numerical citations and deterministic fallback; separate gated read-only agent | Python analytics, optional Anthropic model, local MCP, AWS Bedrock AgentCore |
-| Data and persistence | Official public datasets, separate simulated portfolio history, submitted inputs and holdings | PostgreSQL, Bank of Canada Valet, Statistics Canada, U.S. Treasury, SEC EDGAR, Finnhub adapter |
-| Delivery and engineering | Automated tests, security checks and deployment | GitHub Actions, GitHub Pages, Vercel, Docker/GHCR |
-| Local infrastructure | Container orchestration and monitoring demonstrations | Kubernetes, Prometheus, Grafana; optional AWS AgentCore demonstration |
+| Layer | Stack and source |
+| --- | --- |
+| Frontend | React 18, TypeScript, Zustand/Immer, Zod, React Router, styled-components, Recharts, Vite |
+| Backend | Python 3.12, FastAPI, Pydantic, NumPy, SciPy, SQLAlchemy, PostgreSQL, read-only GraphQL |
+| AI | Deterministic tool routing, masked Workers AI inference, numerical guardrails, local MCP and optional AgentCore |
+| Delivery | GitHub Actions, GitHub Pages frontend, Vercel API, Docker Compose, GHCR container publishing |
+| Local infrastructure | Kubernetes manifest validation and optional Prometheus/Grafana monitoring; not proof of a production cluster |
+| Agentic engineering | Documented roles, reusable skills, tool contracts, privacy and quantitative review, and a Code Mode design proposal (not an implemented runtime) |
 
-**Deployment boundaries:** GitHub Pages hosts the frontend and Vercel hosts the API. The local MCP server and market-data lab are separate from the public application. The dashboard connects to risk, optimization, investment review and performance APIs; Portfolio Lab offers a synthetic fixed-weight versus equal-weight backtest; other backtest modes and currency valuation remain API-only. The investment review is for human decision support, not trade execution or certified compliance. Published Bank of Canada data requires no provider credentials; scheduled archive ingestion, SEC contact identification, optional equity quotes, billing and AgentCore require configuration.
-
-### Infrastructure and delivery
-
-Docker Compose defines local web/API services; GitHub Actions builds and publishes images to GHCR. Local Kubernetes manifests and validators demonstrate deployment configuration, service exposure and security constraints. Prometheus/Grafana manifests provide a local monitoring setup; they are not evidence of a production cluster. GitHub Actions also runs browser journeys, dependency and CodeQL checks, and deployment workflows. See [Kubernetes](k8s/README.md), [monitoring](k8s/MONITORING.md) and [engineering details](docs/engineering.md).
-
-[Engineering details](docs/engineering.md) · [Quantitative methodology](docs/quantitative-finance.md) · [Financial AI](docs/financial-ai.md) · [API reference](https://finvision-api.vercel.app/docs)
+[Engineering guide](docs/engineering.md) · [Agent roles](docs/agents/roles.md) · [Skills](SKILLS.md) · [Tools](TOOLS.md) · [Code Mode proposal](docs/code-mode-proposal.md) · [Kubernetes](k8s/README.md) · [Local monitoring](k8s/MONITORING.md)
 
 ## Validation and evidence
 
-| Evidence | What it establishes |
-| --- | --- |
-| Earlier reviewed source commit | [Application CI](https://github.com/FarnazNK/finvision/actions/runs/48876909959), [security](https://github.com/FarnazNK/finvision/actions/runs/48876909927), [browser journeys](https://github.com/FarnazNK/finvision/actions/runs/48876909904), [Kubernetes manifest validation](https://github.com/FarnazNK/finvision/actions/runs/48876909909), [public demo deployment](https://github.com/FarnazNK/finvision/actions/runs/48876909898) and [Docker publishing](https://github.com/FarnazNK/finvision/actions/runs/48876909869) passed for commit `8990a06` |
-| Latest verified baseline `4796f7b` | [CI](https://github.com/FarnazNK/finvision/actions/runs/49355064376): 503 application tests passed (168 frontend + 335 backend; one skipped), 20/20 offline AI cases, 11 separate AgentCore tests. [Browser journeys](https://github.com/FarnazNK/finvision/actions/runs/49355064313) passed with external requests blocked; production provider availability is not established. |
-| 371 application tests (earlier merged run) | [Verified merged CI run](https://github.com/FarnazNK/finvision/actions/runs/47595659443): 119 frontend and 252 backend passed; 1 backend test skipped |
-| 79 quantitative tests (included in backend count) | Independent numerical references, analytical solutions, statistical checks and no-look-ahead tests |
-| 20/20 offline AI evaluations | Deterministic tool grounding and tested refusal cases |
-| 20/20 live local-model evaluations | [Verified Qwen2.5 7B run](https://github.com/FarnazNK/finvision/actions/runs/47593258181): 10/10 grounded cases and 10/10 code-enforced refusals; $0 model API charges |
-| 38 → 0 matching customer figures | Before/after privacy regression fixture; not a universal privacy guarantee |
-| CI, dependency audits and delivery checks | Automated TypeScript/Python validation, CodeQL, audits, build and deployment workflows |
+**Verified application baseline: December 24, 2026, commit [`d5f05d9`](https://github.com/FarnazNK/finvision/commit/d5f05d9ba41bacd6213321a8f57f324487160d72).** Counts below come from the completed GitHub Actions job logs for that source commit.
 
-[CI history](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml) · [Security history](https://github.com/FarnazNK/finvision/actions/workflows/security.yml) · [Deployment history](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml) · [Offline evaluation results](ai-service/evals/results-offline.md) · [Quantitative tests](ai-service/tests/test_portfolio_optimizer.py)
+| Evidence | Result |
+| --- | --- |
+| [Application CI](https://github.com/FarnazNK/finvision/actions/runs/51643680783) | **564 application tests passed** (174 frontend in 30 suites + 390 backend; one backend test skipped); TypeScript, ESLint, build and container checks passed |
+| [Offline AI evaluations](https://github.com/FarnazNK/finvision/actions/runs/51643680783) | **20/20**: 10/10 grounded tool/number cases, 4/4 advice refusals, 3/3 off-topic refusals and 3/3 injection refusals |
+| [AgentCore regression tests](https://github.com/FarnazNK/finvision/actions/runs/51643680783) | **11/11** separate tests and offline demonstration passed |
+| [Browser journeys](https://github.com/FarnazNK/finvision/actions/runs/51643680777) | Passed for the redesigned workbench; external calls blocked in the demo journey |
+| [Security](https://github.com/FarnazNK/finvision/actions/runs/51643680822) | Workflow passed |
+| [Public demo deployment](https://github.com/FarnazNK/finvision/actions/runs/51643680834) | Workflow passed |
+| [Docker publishing](https://github.com/FarnazNK/finvision/actions/runs/51643680818) | Workflow passed |
+| [Kubernetes validation](https://github.com/FarnazNK/finvision/actions/runs/51643680788) | Workflow passed |
+
+Earlier evidence includes a [20/20 local Qwen2.5 7B evaluation](https://github.com/FarnazNK/finvision/actions/runs/47593258181) (10/10 grounded cases, 10/10 code-enforced refusals), and a privacy regression fixture reducing matching customer figures from 38 to zero. These are bounded evaluations, not general accuracy or privacy guarantees. Cloudflare provider tests use mocked HTTP in CI; a successful live production inference or comprehensive provider audit is not established by these results.
+
+[CI history](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml) · [Security history](https://github.com/FarnazNK/finvision/actions/workflows/security.yml) · [Offline results](ai-service/evals/results-offline.md)
 
 ## Run locally
 
-Frontend (Node.js 20+):
+Prerequisites: Git, Node.js 20+ and Python 3.12.
 
 ```bash
+git clone https://github.com/FarnazNK/finvision.git
+cd finvision
 npm ci
 npm run dev
-npm test
 ```
 
-Backend (Python 3.12, separate terminal):
+In a separate terminal, from the repository root:
 
 ```bash
 cd ai-service
+python -m venv .venv
+# Activate .venv using the command for your operating system.
 pip install -r requirements-dev.txt
 uvicorn app.main:app --reload
-pytest
 ```
 
-Frontend: `http://localhost:3000` · API: `http://localhost:8000/docs`
+Frontend: `http://localhost:3000` · API: `http://localhost:8000/docs`. Set `VITE_AI_SERVICE_URL=http://localhost:8000` in the frontend environment if needed. Alternatively, use `docker compose up`.
 
-No paid model key is required for deterministic assistant responses. Optional integrations require configuration. See the [setup guide](docs/setup.md) for environment variables, MCP clients, Docker and Stripe test-mode instructions.
+Checks:
 
-## Limitations and next priorities
+```bash
+# Repository root
+npm run typecheck
+npm run lint
+npm test
+npm run build
 
-- **Financial correctness:** The legacy dashboard does not normalize mixed-currency holdings; the assistant rejects mixed-currency inputs rather than summing nominal amounts. Use the currency-aware API for valuation. Historical FX cost basis is not established. Cash-flow-aware returns are available through the performance API, not reconstructed from the account ledger.
-- **Product integration:** A synthetic risk and optimization panel is implemented; Portfolio Lab offers a synthetic fixed-weight versus equal-weight backtest; other backtest modes and currency valuation remain API-only. A synthetic TWR/XIRR performance panel uses the performance API; ledger-based returns, historical account reconciliation and attribution remain priorities.
-- **Data and models:** Portfolio demo history is simulated; official daily FX and yields and annual company facts are separate, not yet used to revalue the portfolio. Public real-time equity redistribution is not implemented. Historical mean return estimates are noisy; Gaussian VaR simplifies tail risk.
-- **AI and privacy:** The runner-local Qwen2.5 7B evaluation passed all 20 cases in the linked validation run; this is a bounded synthetic evaluation, not a production accuracy guarantee. Optional paid AI review requires explicit opt-in. Signed-in insights load saved holdings and verified USD quotes server-side; anonymous demo snapshots are browser-supplied. Free-text exposure and pattern-based screening limit assurance.
-- **Research:** In-memory retrieval prototype without persistent, user-isolated document storage.
-- **External services:** Live AgentCore, licensed q and market-data provider execution require separately verified credentials and environments. The local market-data lab is bounded historical ingestion, not a live tick database. Numeric citation validation is not a proof of semantic correctness; backtesting excludes initial establishment costs.
-- **Engineering:** Optional Claude Code review remains opt-in; billing is optional test mode.
+# Backend, with the virtual environment active
+cd ai-service
+pytest
+python -m evals.run
+```
 
-[Full limitations and development priorities](docs/limitations.md)
+No paid model key is needed for deterministic research. For production accounts or PostgreSQL, configure a private random JWT secret before startup. Configure database, optional market providers, Stripe test mode and AgentCore only when needed; never commit credentials.
 
-## Documentation
+### Optional Cloudflare Workers AI
 
-| Guide | Contents |
-| --- | --- |
-| [Investment process](docs/investment-process.md) | Data quality, policy checks, scenario analysis and cash-flow returns |
-| [Quantitative finance](docs/quantitative-finance.md) | Model assumptions, methods, tests and API contracts |
-| [Financial AI](docs/financial-ai.md) | Assistant internals, privacy, MCP and evaluation design |
-| [Engineering](docs/engineering.md) | Architecture, validation, billing and evidence |
-| [Market-data quantitative integration](docs/market-quant-integration.md) | Published FX risk, benchmark yield spreads and dated CAD portfolio risk |
-| [Public market data operations](docs/public-market-data.md) | Dataset provenance, scheduling, archive and data health |
-| [Market data lab](docs/market-data-lab.md) | Local q analytics, free IEX feed and licensing boundaries |
-| [Setup](docs/setup.md) | Installation, integrations and test-mode billing |
-| [Limitations](docs/limitations.md) | Detailed constraints, local infrastructure and roadmap |
-| [Security policy](SECURITY.md) | Security reporting |
+Use an account on **Workers Free**, not Workers Paid. Confirm the current [free allocation and pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) in Cloudflare before enabling inference. The free allocation is shared across applications on the account; the local opt-in flag is an acknowledgement, not an independent check of the subscription. Do not upgrade the plan or purchase gateway credits merely to enable this integration.
 
-MIT licensed. Built by **Farnaz Nasehi** · [LinkedIn](https://www.linkedin.com/in/farnaz-nasehi/) · [GitHub](https://github.com/FarnazNK)
-
-### Mobile dashboard
-On phones, the portfolio snapshot uses two columns, the performance chart comes before secondary research shortcuts, and a hamburger button in the header opens a left-side navigation drawer with all eight destinations. No bottom navigation is rendered. The compact header remains accessible while scrolling; the drawer closes on navigation, Escape, or backdrop click. Desktop navigation and the public landing page are unchanged.
-
-### Market Explorer presentation
-The native research view shows a compact saved watchlist, closing-price chart with trading-period ranges and indexed comparison, a market snapshot and CSV export from the existing deterministic synthetic seed. Missing volume, P/E and market cap remain unavailable. Published datasets, optional provider charts and local licensed CSV prices remain separate. No ingestion, storage, backend or API contract changes.
-
-### Watchlist quote availability
-
-The public Watchlist uses opt-in TradingView-hosted quote widgets for a fixed catalog of instruments, independent of the demo simulator and FINNHUB_API_KEY. The provider displays latest prices and daily changes where licensed and available; quotes can be delayed. Links are provided for other symbols. No raw provider prices are extracted or simulated, and no more than the first 20 watchlist rows load widgets. The existing Finnhub backend adapter remains optional and is not a public-demo dependency.
-
-The Market Explorer's opt-in TradingView displays include a selected-instrument quote/summary, price chart, multi-instrument market snapshot and company fundamentals for a fixed catalog including the default watchlist. These are provider-hosted displays, not a native historical price or fundamentals feed. Availability, delays and applicable terms remain provider-dependent. Finnhub remains an optional backend integration; the public demo does not depend on it. Its personal-use free plan does not itself authorize public redistribution.
-
-Bank of Canada daily FX and yields may also be fetched directly by the browser when the API is unavailable or stale. This key-free fallback validates observations and labels provenance; it does not generate synthetic substitutes.
-
-### Market data pipeline
-
-The public market API uses a read-through archive for recent official data and provides `/api/markets/pipeline-status` plus `/api/markets/equity-history` for explicitly imported, licensed IEX historical daily OHLCV. The equity endpoint returns unavailable until a verified operator import exists; it is not a real-time feed. See [pipeline and ingestion instructions](docs/public-market-data.md). No new paid data feed is enabled. Public Tiingo ingestion and serving are disabled pending documented storage and redistribution rights. The legacy closing-price endpoint returns unavailable without reading the archive. See [daily closing prices](docs/public-market-data.md#daily-closing-prices-disabled).
-
-### Published FX research
-
-Market Explorer has three tabs, kept in the URL (`/markets?tab=fx`): **Stocks & ETFs** (default) puts the TradingView quote, chart, market snapshot and fundamentals at the top after a one-time opt-in that is remembered in this browser and shared with the Watchlist quotes; **Exchange rates** is the published Bank of Canada FX workspace with date-aligned comparisons and CSV export; **Yields & filings** is the official dataset browser (Statistics Canada, U.S. Treasury, SEC). The sample portfolio still uses simulated prices; there is no ticking simulated feed, and the simulated price set is not shown as market data. No equity prices or intraday data are inferred from currency rates.
-
-## Free Cloudflare Workers AI (optional)
-
-The runtime makes direct requests only to Cloudflare Workers AI's Chat Completions endpoint,
-using the fixed `@cf/ibm-granite/granite-4.0-h-micro` model. It caps request input at
-12,000 characters, output at 384 tokens, timeout at 15 seconds and performs no automatic retries.
-Missing credentials, rejected responses, timeouts and exhausted quota fall back to deterministic
-answers. No OpenAI or Anthropic API is used as a fallback.
-
-**Billing safety:** use a Cloudflare account on **Workers Free**, not Workers Paid. The free
-allocation is shared by applications on the account: currently 10,000 neurons/day, resetting at
-00:00 UTC. Requests beyond the allocation fail on Workers Free. The opt-in flag below is an
-operator acknowledgement, not an independent verification of the account's subscription. Never
-upgrade the plan or buy AI Gateway credits; disable the integration if the free terms change.
-
-1. Create or use a Workers Free account and confirm its plan in the Cloudflare dashboard.
-2. Create an account-scoped Workers AI API token with only Workers AI inference permissions.
-3. Set the following server-only environment variables in your hosting dashboard, never in Git,
-   a frontend bundle, a PR comment or chat. Redeploy after setting them.
+Create an account-scoped token with only Workers AI inference permissions. Set these variables on the API server or in the hosting dashboard and redeploy; never include them in frontend bundles, commits, chat or PR comments.
 
 ```dotenv
 CLOUDFLARE_ACCOUNT_ID=<account-id>
@@ -410,14 +315,34 @@ FINVISION_LLM_PROVIDER=cloudflare
 FINVISION_ENABLE_AGENTCORE=false
 ```
 
-Cloudflare receives only redacted questions and masked, read-only analytics results, including
-descriptive metadata such as tickers and asset classes. Financial values are substituted locally
-and checked by the existing numerical verifier. Investment advice and injection refusals happen
-before inference. No paid provider is selected just because an Anthropic key exists.
-The model name in the response distinguishes Cloudflare from deterministic fallback.
-To disable remote inference, set `FINVISION_LLM_PROVIDER=deterministic` and remove the token.
+To disable remote inference, set `FINVISION_LLM_PROVIDER=deterministic` and remove the token. For the separate loopback-only Ollama evaluation, run `python -m evals.run --local` from `ai-service` with the documented local model setup.
 
-Use `python -m evals.run --local` from `ai-service` for existing loopback-only Ollama
-evaluations. CI uses mocked HTTP and never needs Cloudflare credentials.
+## Limitations
 
-Official pricing: https://developers.cloudflare.com/workers-ai/platform/pricing/
+- **Financial scope:** no trade execution, brokerage integration, live account transaction ledger, certified compliance or personalized investment advice. Mixed-currency assistant snapshots are rejected; use currency-aware valuation APIs. Historical FX cost basis and ledger-based cash-flow reconstruction are not established.
+- **Research integration:** editable Quant Lab models drive the synthetic backtest; extra risk, review and cash-flow panels use independent fixed examples. More advanced quantitative and historical CAD portfolio research remains API-side.
+- **Data:** synthetic portfolio prices are distinct from published observations and TradingView displays. Public real-time equity redistribution is not implemented. Optional provider access depends on credentials, data rights and availability.
+- **Model risk:** estimated returns and covariance are uncertain; Gaussian VaR simplifies tails; historical results are not forecasts. Backtests exclude initial establishment costs.
+- **AI:** numerical verification is not semantic verification. Masking is not anonymization. Bounded offline and local-model evaluations do not establish live-model accuracy. Live Workers AI, AgentCore and licensed q operation require independent runtime checks.
+- **Operations:** monitoring reports bounded measurements and public evidence, not continuous uptime, full traces or billing-quota usage. Telemetry writes and probes consume database resources within configured quotas. Local Kubernetes/Grafana demonstrations are not production deployments.
+- **Retrieval:** in-memory lexical research retrieval is not persistent, user-isolated vector storage.
+
+## Documentation
+
+| Guide | Contents |
+| --- | --- |
+| [Quantitative finance](docs/quantitative-finance.md) | Mathematical models, assumptions and validation |
+| [Investment process](docs/investment-process.md) | Policy checks, scenarios and cash-flow-aware returns |
+| [Market-data integration](docs/market-quant-integration.md) | Published FX risk, yield spreads and historical CAD research |
+| [Public market data](docs/public-market-data.md) | Dataset provenance, archive, scheduling and licensing |
+| [Market-data lab](docs/market-data-lab.md) | Local q analytics and optional IEX historical trades |
+| [Financial AI](docs/financial-ai.md) | Grounding, privacy, MCP and evaluation architecture |
+| [Financial agent reliability](docs/financial-agent-reliability.md) | Deterministic routing and fallback |
+| [System monitoring](docs/system-monitoring.md) | Measured API activity and infrastructure evidence |
+| [Engineering](docs/engineering.md) | Architecture, validation and delivery |
+| [Agent roles](docs/agents/roles.md), [skills](SKILLS.md), [tools](TOOLS.md) | Agentic engineering workflows and capability contracts |
+| [Setup](docs/setup.md) | Additional configuration and local integrations; use this README for the current inference-provider selection |
+| [Limitations](docs/limitations.md) | Additional model and infrastructure constraints |
+| [Security policy](SECURITY.md) | Security reporting |
+
+MIT licensed. Built by **Farnaz Nasehi** · [LinkedIn](https://www.linkedin.com/in/farnaz-nasehi/) · [GitHub](https://github.com/FarnazNK)
