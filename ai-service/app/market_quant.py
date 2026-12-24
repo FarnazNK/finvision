@@ -35,6 +35,14 @@ class DatedAsset(BaseModel):
     prices: list[FiniteFloat] = Field(min_length=MIN_OBSERVATIONS, max_length=366)
 
 
+class CurrencyRiskInsightRequest(BaseModel):
+    """A visitor's own amount and limit, in CAD. Used for one answer and never stored."""
+    model_config = ConfigDict(extra="forbid")
+    amount: FiniteFloat = Field(ge=1, le=1e9)
+    limit: FiniteFloat = Field(ge=0, le=1e9)
+    days: Literal[90, 365] = 365
+
+
 class PublishedFxRiskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     dates: list[date] = Field(min_length=MIN_OBSERVATIONS, max_length=366)
@@ -113,6 +121,20 @@ def fx_basket_risk(days: int, loader: DatasetLoader) -> dict:
         "methodology": "Equal-weight indicative FX-rate basket, constant weights each observation; no interest, costs or executable trade prices. Annualization assumes 252 observation periods; gaps are not filled.",
         "risk": risk_report(prices),
     }
+
+
+CURRENCY_NAMES = {"USD": "US dollar", "EUR": "euro", "GBP": "British pound"}
+
+
+def fx_loss_check(report: dict, amount: float, limit: float) -> dict:
+    """Largest published drop per currency, scaled to an amount and compared with a limit."""
+    rows = []
+    for code, series in CURRENCY_SERIES.items():
+        drop = abs(report["risk"]["assets"][FX[series]]["maxDrawdown"])
+        rows.append({"symbol": code, "name": CURRENCY_NAMES[code], "biggestDrop": drop,
+                     "loss": amount * drop, "aboveLimit": amount * drop > limit})
+    rows.sort(key=lambda row: row["loss"], reverse=True)
+    return {"amount": amount, "limit": limit, "currencies": rows}
 
 
 def yield_curve_report(days: int, loader: DatasetLoader) -> dict:

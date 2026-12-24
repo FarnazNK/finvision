@@ -30,6 +30,7 @@ Inputs support up to 500 holdings and 2,000 transactions. Fractions represent we
 | --- | --- |
 | Risk | [risk_engine.py](ai-service/app/risk_engine.py) |
 | Optimization | [portfolio_optimizer.py](ai-service/app/portfolio_optimizer.py) |
+| Currency risk explanation | [currency_risk_agent.py](ai-service/app/currency_risk_agent.py) |
 | Backtesting | [risk_backtesting.py](ai-service/app/risk_backtesting.py) |
 | FX valuation | [fx_valuation.py](ai-service/app/fx_valuation.py) |
 | Market data | [market_catalog.py](ai-service/app/market_catalog.py), [market_archive.py](ai-service/app/market_archive.py) |

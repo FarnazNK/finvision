@@ -211,6 +211,18 @@ def mask_tool_output(tool: str, out: Any, session: MaskingSession) -> Any:
              "status": row["status"]}
             for i, row in enumerate(out)
         ]}
+    if tool == "fx_loss_check":
+        return {
+            "amount": s.money(tool, "amount", out["amount"]),
+            "limit": s.money(tool, "limit", out["limit"]),
+            "currencies": [
+                {"rank": i + 1, "currency": row["name"],
+                 "biggestDrop": s.percent(tool, f"[{row['symbol']}].biggestDrop", row["biggestDrop"], 2),
+                 "loss": s.money(tool, f"[{row['symbol']}].loss", row["loss"]),
+                 "result": "above your limit" if row["aboveLimit"] else "within your limit"}
+                for i, row in enumerate(out["currencies"])
+            ],
+        }
     raise ValueError(f"No masked view for tool: {tool}")
 
 

@@ -34,7 +34,7 @@ const SOURCE_NAMES: Record<string, string> = {
   portfolio_snapshot: 'Portfolio input', get_portfolio_summary: 'Portfolio summary',
   get_allocation: 'Asset allocation', get_concentration: 'Position concentration',
   get_top_movers: 'Market movements', get_recent_activity: 'Recent activity',
-  get_cost_basis: 'Purchase cost',
+  get_cost_basis: 'Purchase cost', fx_loss_check: 'Currency risk check',
 };
 export function sourceName(ref: string) { return SOURCE_NAMES[ref] ?? 'Calculation source'; }
 
