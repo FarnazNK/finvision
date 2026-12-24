@@ -71,7 +71,7 @@ export function AccountPage() {
   }
   if(!token)return <Workspace><h1>Account</h1><Card><p>Sign in to manage saved holdings.</p><Link to="/auth">Sign in</Link></Card></Workspace>;
   return <Workspace>
-    <WorkspaceHeader><div><Eyebrow>Account</Eyebrow><h1>Saved holdings</h1><p>{email||'Authenticated account'} · separate from sample dashboard</p></div><Controls><Link to="/app">Sample dashboard</Link><Button onClick={logout}>Sign out</Button></Controls></WorkspaceHeader>
+    <WorkspaceHeader><div><Eyebrow>Account</Eyebrow><h1>Saved holdings</h1><p>{email||'Authenticated account'} · used by AI Research Analyst</p></div><Controls><Link to="/">Market Explorer</Link><Button onClick={logout}>Sign out</Button></Controls></WorkspaceHeader>
     <Card title="Account positions" description="Saved quantities and cost basis only. Market values require verified quotes; no simulated marks are substituted.">
       {status==='loading'&&<p role="status">Loading saved holdings…</p>}
       {error&&<p role="alert">{error}</p>}

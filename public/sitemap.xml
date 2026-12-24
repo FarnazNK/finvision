@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://farnaznk.github.io/finvision/welcome</loc>
+    <loc>https://farnaznk.github.io/finvision/</loc>
   </url>
   <url>
-    <loc>https://farnaznk.github.io/finvision/markets</loc>
+    <loc>https://farnaznk.github.io/finvision/portfolio-lab</loc>
+  </url>
+  <url>
+    <loc>https://farnaznk.github.io/finvision/research</loc>
   </url>
 </urlset>

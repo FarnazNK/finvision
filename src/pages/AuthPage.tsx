@@ -108,7 +108,7 @@ export function AuthPage() {
             )}
           </Switch>
           <DemoHint>
-            Just looking? <Link to="/app">Open the demo</Link> without signing in.
+            Just looking? <Link to="/">Open the workbench</Link> without signing in.
           </DemoHint>
         </FormBox>
       </FormSide>

@@ -201,15 +201,12 @@ const CurrencyLabel = styled.span`display: none; ${media.md`display: inline;`} f
 
 function pageName(path: string): string {
   const names: Record<string, string> = {
-    '/app': 'Overview',
-    '/holdings': 'Holdings',
-    '/account': 'Account',
+    '/': 'Market Explorer',
     '/markets': 'Market Explorer',
-    '/portfolio-lab': 'Portfolio Lab',
+    '/portfolio-lab': 'Quant Lab',
     '/research': 'AI Research Analyst',
     '/system-health': 'System Health',
-    '/transactions': 'Transactions',
-    '/watchlist': 'Watchlist',
+    '/account': 'Account',
   };
   return names[path] ?? '';
 }

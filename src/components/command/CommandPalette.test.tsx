@@ -52,16 +52,16 @@ describe('<CommandPalette />', () => {
 
   test('filters commands and navigates with the keyboard', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<Harness />, { route: '/app' });
+    renderWithProviders(<Harness />, { route: '/' });
     await user.click(screen.getByRole('button', { name: 'open' }));
 
-    await user.keyboard('hold');
+    await user.keyboard('quant');
     const options = screen.getAllByRole('option');
-    expect(options[0]).toHaveTextContent('Holdings');
+    expect(options[0]).toHaveTextContent('Quant Lab');
     expect(options[0]).toHaveAttribute('aria-selected', 'true');
 
     await user.keyboard('{Enter}');
-    expect(screen.getByTestId('path')).toHaveTextContent('/holdings');
+    expect(screen.getByTestId('path')).toHaveTextContent('/portfolio-lab');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -88,7 +88,7 @@ test('group headers appear once each while filtering', async () => {
   const user = userEvent.setup();
   renderWithProviders(<Harness />);
   await user.click(screen.getByRole('button', { name: 'open' }));
-  await user.keyboard('ho');
+  await user.keyboard('m');
   expect(screen.getAllByText('Navigate')).toHaveLength(1);
   expect(screen.getAllByText('Preferences')).toHaveLength(1);
 });

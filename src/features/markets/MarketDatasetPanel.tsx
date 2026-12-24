@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import styled, { useTheme } from 'styled-components';
 import { useAppStore } from '@/app/hooks';
-import { selectWatchlist } from '@/features/watchlist/watchlistSlice';
 import { selectTradingViewConsent } from '@/features/ui/uiSlice';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Card } from '@/components/primitives';
@@ -273,16 +272,12 @@ export function LiveStockResearch() {
   const colorTheme = theme.name === 'dark' ? 'dark' : 'light';
   const consent = useAppStore(selectTradingViewConsent);
   const setConsent = useAppStore(s => s.tradingViewConsentSet);
-  const watchlist = useAppStore(selectWatchlist);
-  const add = useAppStore(s => s.watchlistItemAdded);
   const ticker = symbol.split(':')[1];
-  const alreadySaved = watchlist.some(item => item.symbol === ticker);
   return <ResearchStack>
     <ResearchHeader>
       <div><Small>LIVE MARKET DATA · TRADINGVIEW</Small><h2>{stockNames[symbol]} ({ticker})</h2><Small>Quotes, chart and fundamentals hosted by TradingView · may be delayed</Small></div>
       <Controls>
         <SymbolPicker htmlFor="stock-explorer-symbol"><Small>Symbol</Small><select id="stock-explorer-symbol" aria-label="Symbol" value={symbol} onChange={e=>{const value=e.target.value;if(isStockSymbol(value))setSymbol(value);}}>{stocks.map(s=><option key={s} value={s}>{s.split(':')[1]} · {stockNames[s]}</option>)}</select></SymbolPicker>
-        <button type="button" disabled={alreadySaved} onClick={()=>add({symbol:ticker,name:stockNames[symbol]})}>{alreadySaved?'Saved to watchlist':'+ Add to watchlist'}</button>
         <a href={chartLinks[symbol]} target="_blank" rel="noreferrer">Open on TradingView</a>
       </Controls>
     </ResearchHeader>

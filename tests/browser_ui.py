@@ -88,60 +88,45 @@ with sync_playwright() as playwright:
         page.on("pageerror", lambda error: errors.append(str(error)))
         # Do not send demo requests to an external backend in the browser test.
         page.route("https://**/*", lambda route: route.abort())
-        page.goto(base + "/app")
-        expect(page.get_by_role("heading", name="Portfolio overview")).to_be_visible()
-        expect(page.locator("main").get_by_text("Sample portfolio", exact=False).first).to_be_visible()
+        page.goto(base + "/")
+        expect(page.get_by_role("heading", name="Market Explorer", exact=True)).to_be_visible()
         assert page.get_by_role("button", name="Pause simulated price updates").count() == 0
         if width < 768:
             menu = page.get_by_role("button", name="Open navigation")
             drawer = page.get_by_role("dialog", name="Navigation menu")
             expect(menu).to_be_visible()
             expect(drawer).not_to_be_visible()
-            metrics = page.locator('[aria-label="Portfolio metrics"] > section')
-            assert metrics.count() == 4
-            assert abs(metrics.nth(0).bounding_box()["y"] - metrics.nth(1).bounding_box()["y"]) < 2
             menu.click()
             expect(drawer).to_be_visible()
             assert drawer.bounding_box()["x"] <= 1, "Drawer must open on left"
             assert drawer.bounding_box()["width"] < width
-            expect(drawer.get_by_role("link", name="Overview")).to_have_attribute("aria-current", "page")
-            expect(drawer.get_by_role("link", name="System status")).to_be_visible()
+            expect(drawer.get_by_role("link", name="Market Explorer")).to_have_attribute("aria-current", "page")
+            expect(drawer.get_by_role("link", name="System Health")).to_be_visible()
             page.screenshot(path=str(out / f"mobile-sidebar-{width}.png"), animations="disabled")
             page.keyboard.press("Escape")
             expect(drawer).not_to_be_visible()
             expect(menu).to_be_focused()
             menu.click()
-            drawer.get_by_role("link", name="Holdings", exact=True).click()
-            expect(page).to_have_url(base + "/holdings")
-            # Wait for the Holdings render itself; the URL changes before the route transition commits.
-            expect(page.locator("main h1")).to_contain_text("positions")
+            drawer.get_by_role("link", name="Quant Lab", exact=True).click()
+            expect(page).to_have_url(base + "/portfolio-lab")
+            expect(page.get_by_role("heading", name="Quant Lab", level=1)).to_be_visible()
             expect(drawer).not_to_be_visible()
             menu.click()
             expect(drawer).to_be_visible()
-            drawer.get_by_role("link", name="Overview", exact=True).click()
-            expect(page.get_by_role("heading", name="Portfolio overview")).to_be_visible()
+            drawer.get_by_role("link", name="Market Explorer", exact=True).click()
+            expect(page.get_by_role("heading", name="Market Explorer", exact=True)).to_be_visible()
             expect(drawer).not_to_be_visible()
-            page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
-            expect(menu).to_be_visible()
-            assert page.locator("main section").last.bounding_box()["y"] + page.locator("main section").last.bounding_box()["height"] <= 900
             page.evaluate("window.scrollTo(0, 0)")
             page.screenshot(path=str(out / f"mobile-first-screen-{width}.png"), animations="disabled")
         for mode in ("light", "dark"):
             toggle = page.get_by_role("button", name=f"Switch to {mode} mode")
             if toggle.count():
                 toggle.click()
-            group = page.get_by_role("radiogroup", name="Time range")
-            expect(group).to_be_visible()
-            week = group.get_by_role("radio", name="1 week")
-            week.click()
-            expect(week).to_have_attribute("aria-checked", "true")
-            week.press("ArrowRight")
-            expect(group.get_by_role("radio", name="1 month")).to_have_attribute("aria-checked", "true")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Horizontal overflow: {width}/{mode}"
             assert page.locator("svg filter[id*=Glow]").count() == 0
             page.evaluate("window.scrollTo(0, 0)")
-            page.screenshot(path=str(out / f"overview-{width}-{mode}.png"), full_page=True, animations="disabled")
-        for path in ("/holdings", "/markets", "/transactions", "/watchlist", "/portfolio-lab", "/research", "/system-health"):
+            page.screenshot(path=str(out / f"workbench-{width}-{mode}.png"), full_page=True, animations="disabled")
+        for path in ("/", "/markets", "/portfolio-lab", "/research", "/system-health"):
             page.goto(base + path)
             expect(page.locator("main h1").first).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Horizontal overflow: {width}/{path}"
@@ -186,7 +171,7 @@ with sync_playwright() as playwright:
         expect(page.get_by_role("heading", name="AI Research Analyst", level=1)).to_be_visible()
         page.screenshot(path=str(out / f"research-{width}.png"), full_page=True, animations="disabled")
         page.goto(base + "/portfolio-lab")
-        expect(page.get_by_role("heading", name="Portfolio Lab", level=1)).to_be_visible()
+        expect(page.get_by_role("heading", name="Quant Lab", level=1)).to_be_visible()
         page.get_by_label("Portfolio name", exact=True).fill("Browser model")
         page.get_by_role("button", name="Save changes").click()
         expect(page.get_by_text("Saved locally in this browser.")).to_be_visible()
@@ -207,31 +192,6 @@ with sync_playwright() as playwright:
         page.get_by_role("button", name="Reset sample").click()
         page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=str(out / f"portfolio-lab-{width}.png"), full_page=True, animations="disabled")
-        page.goto(base + "/transactions")
-        filters = page.get_by_role("radiogroup", name="Filter by type")
-        expect(filters).to_be_visible()
-        fees = filters.get_by_role("radio", name="Fees")
-        fees.click()
-        expect(fees).to_have_attribute("aria-checked", "true")
-        filters.get_by_role("radio", name="All").click()
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Transaction filter overflow: {width}"
-        page.goto(base + "/watchlist")
-        # Assert consent gating and fixed provider wiring without a network dependency.
-        page.route("https://www.tradingview-widget.com/**", lambda route: route.abort())
-        assert page.locator("iframe[title^='TradingView quote for']").count() == 0
-        page.get_by_role("button", name="Load market quotes").click()
-        expect(page.locator("iframe[title='TradingView quote for NVDA']")).to_be_attached()
-        assert "NASDAQ%3ANVDA" in page.locator("iframe[title='TradingView quote for NVDA']").get_attribute("src")
-        page.get_by_role("button", name="Hide market quotes").click()
-        assert page.locator("iframe[title^='TradingView quote for']").count() == 0
-        page.get_by_role("textbox", name="Symbol", exact=True).fill("ZZTEST")
-        page.get_by_role("textbox", name="Name (optional)").fill("Browser regression test security")
-        page.get_by_role("button", name="Add to watchlist").click()
-        remove = page.get_by_role("button", name="Remove ZZTEST from watchlist")
-        expect(remove).to_be_visible()
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Watchlist form overflow: {width}"
-        remove.click()
-        expect(remove).to_have_count(0)
         assert not errors, errors
         page.close()
     browser.close()
