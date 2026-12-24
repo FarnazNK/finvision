@@ -1,7 +1,5 @@
 import {
   ContractError,
-  credentialsSchema,
-  firstIssue,
   insightsResponseSchema,
   marketQuoteSchema,
   parseResponse,
@@ -18,28 +16,6 @@ const validQuote = {
   previousClose: 189.3,
   timestamp: 1_730_000_000,
 };
-
-describe('credentialsSchema', () => {
-  it('accepts a valid email and trims it', () => {
-    const parsed = credentialsSchema.parse({
-      email: '  user@example.com ',
-      password: 'correct-horse-battery',
-    });
-    expect(parsed.email).toBe('user@example.com');
-  });
-
-  it('rejects a malformed email with a readable message', () => {
-    const result = credentialsSchema.safeParse({ email: 'nope', password: 'long-enough-pass' });
-    expect(result.success).toBe(false);
-    if (!result.success) expect(firstIssue(result.error)).toBe('Enter a valid email address.');
-  });
-
-  it('rejects passwords shorter than 12 characters', () => {
-    const result = credentialsSchema.safeParse({ email: 'a@b.co', password: 'short' });
-    expect(result.success).toBe(false);
-    if (!result.success) expect(firstIssue(result.error)).toMatch(/at least 12/);
-  });
-});
 
 describe('marketQuoteSchema', () => {
   it('parses a well-formed quote', () => {

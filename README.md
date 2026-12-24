@@ -35,7 +35,7 @@ Test counts refer to the completed [December 24, 2026 CI baseline](https://githu
 | **[Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab)** | Build and save hypothetical allocations, compare walk-forward strategies with transaction costs, export results and explore risk and performance examples. |
 | **[System Health](https://farnaznk.github.io/finvision/system-health)** | Inspect aggregate API latency, errors, sampled availability, deployment evidence and dataset ingestion health. |
 
-Authenticated accounts support saved USD positions with ownership checks. Market values require validated quotes; purchase-cost analysis remains available when quotes fail.
+No sign-in is needed, and the site stores no personal accounts. The API contains an account and saved-holdings module with ownership checks, off by default (`FINVISION_ENABLE_ACCOUNTS`).
 
 ## Architecture
 
@@ -63,7 +63,7 @@ flowchart LR
 | **Out-of-sample validation** | Estimate from trailing observations and model turnover and transaction costs to reduce look-ahead bias. [Backtesting](ai-service/app/risk_backtesting.py) |
 | **Bounded, privacy-aware AI** | Mask financial values before optional inference, restore and verify figures locally, enforce scope checks and fall back to deterministic answers on failure. [Assistant](ai-service/app/llm.py) · [Guardrails](ai-service/app/guardrails.py) |
 | **Provenance-first data pipelines** | Align dated observations, validate data, archive bounded snapshots and disclose stale or unavailable values instead of silently substituting simulated prices. [Data catalog](ai-service/app/market_catalog.py) · [Archive](ai-service/app/market_archive.py) |
-| **Observable, isolated services** | Use authenticated account access, typed API contracts, anonymous request telemetry and independent availability probes to make failures diagnosable. [Security](ai-service/app/security.py) · [Monitoring](docs/system-monitoring.md) |
+| **Observable, isolated services** | Keep accounts off by default, with typed API contracts, anonymous request telemetry and independent availability probes to make failures diagnosable. [Security](ai-service/app/security.py) · [Monitoring](docs/system-monitoring.md) |
 
 The read-only [MCP server](ai-service/app/mcp_server.py) exposes five reusable portfolio tools using the same deterministic analytics as the application. Optional integrations include a local q market-data lab and a feature-gated AgentCore adapter.
 
