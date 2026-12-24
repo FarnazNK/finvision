@@ -36,8 +36,9 @@ class DatedAsset(BaseModel):
 
 
 class CurrencyRiskInsightRequest(BaseModel):
-    """A visitor's own amount and limit, in CAD. Used for one answer and never stored."""
-    model_config = ConfigDict(extra="forbid")
+    """A visitor's question, amount and limit, in CAD. Used for one answer and never stored."""
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    question: str = Field(min_length=1, max_length=300)
     amount: FiniteFloat = Field(ge=1, le=1e9)
     limit: FiniteFloat = Field(ge=0, le=1e9)
     days: Literal[90, 365] = 365
@@ -130,8 +131,9 @@ def fx_loss_check(report: dict, amount: float, limit: float) -> dict:
     """Largest published drop per currency, scaled to an amount and compared with a limit."""
     rows = []
     for code, series in CURRENCY_SERIES.items():
-        drop = abs(report["risk"]["assets"][FX[series]]["maxDrawdown"])
-        rows.append({"symbol": code, "name": CURRENCY_NAMES[code], "biggestDrop": drop,
+        asset = report["risk"]["assets"][FX[series]]
+        drop = abs(asset["maxDrawdown"])
+        rows.append({"symbol": code, "name": CURRENCY_NAMES[code], "change": asset["totalReturn"], "biggestDrop": drop,
                      "loss": amount * drop, "aboveLimit": amount * drop > limit})
     rows.sort(key=lambda row: row["loss"], reverse=True)
     return {"amount": amount, "limit": limit, "currencies": rows}

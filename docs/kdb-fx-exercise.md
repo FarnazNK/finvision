@@ -1,6 +1,6 @@
 # First q exercise: the biggest drop in real exchange rates
 
-Calculate in q what the [Currency risk check](https://farnaznk.github.io/finvision/portfolio-lab) shows, using the same Bank of Canada rates. The site and a separate Python answer key let you check your work. This is a learning exercise; the live app does not use kdb+.
+Calculate in q what the [Risk Check](https://farnaznk.github.io/finvision/) shows, using the same Bank of Canada rates. The site and a separate Python answer key let you check your work. This is a learning exercise; the live app does not use kdb+.
 
 ## 1. Install KDB-X (free Community Edition)
 

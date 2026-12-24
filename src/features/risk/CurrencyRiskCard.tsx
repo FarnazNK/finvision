@@ -3,10 +3,10 @@
  *
  * The API calculates every return and drawdown; this card only scales the drawdown
  * by the visitor's amount and compares it with their limit. Those two values leave
- * the browser only when the visitor asks for an explanation; the API then masks them
+ * the browser only when the visitor asks a question; the API then masks them
  * before the model sees anything. It describes the past and never suggests a trade.
  */
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import styled from 'styled-components';
 import { z } from 'zod';
 import { Card } from '@/components/primitives';
@@ -37,12 +37,25 @@ const reportSchema = z.object({
 });
 type Report = z.infer<typeof reportSchema>;
 
+const SUGGESTIONS = [
+  'Explain my result',
+  'Which one dropped the least?',
+  'What if I had $10,000?',
+  'What does biggest drop mean?',
+];
+
 const cad = (value: number) => formatMoney(value, { currency: 'CAD' });
 const validMoney = (raw: string, min: number) =>
   raw.trim() !== '' && Number.isFinite(Number(raw)) && Number(raw) >= min && Number(raw) <= 1e9;
 
 const Stack = styled.div`display: grid; gap: 14px; min-width: 0;`;
-const Explain = styled.div`margin-top: 14px;`;
+const Ask = styled.form`
+  display: grid; gap: 10px; margin-top: 18px; padding-top: 16px;
+  border-top: 1px solid ${({ theme }) => theme.color.border};
+  label { font-weight: 600; font-size: 14px; }
+`;
+const AskRow = styled.div`display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px;`;
+const Suggestions = styled.div`display: flex; flex-wrap: wrap; gap: 8px;`;
 const Inputs = styled(Form)`grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); align-items: end;`;
 
 export function CurrencyRiskCard() {
@@ -67,39 +80,44 @@ export function CurrencyRiskCard() {
     return () => controller.abort();
   }, [days, attempt]);
 
-  const [explanation, setExplanation] = useState<InsightsResponse>();
-  const [explaining, setExplaining] = useState(false);
-  const [explainFailed, setExplainFailed] = useState(false);
-  const explainRef = useRef<AbortController | null>(null);
+  const [question, setQuestion] = useState('');
+  const [answer, setAnswer] = useState<InsightsResponse>();
+  const [asking, setAsking] = useState(false);
+  const [askFailed, setAskFailed] = useState(false);
+  const askRef = useRef<AbortController | null>(null);
 
-  // An explanation belongs to the exact inputs it was asked for.
+  // An answer belongs to the exact inputs it was asked for.
   useEffect(() => {
-    setExplanation(undefined);
-    setExplaining(false);
-    setExplainFailed(false);
-    return () => explainRef.current?.abort();
+    setAnswer(undefined);
+    setAsking(false);
+    setAskFailed(false);
+    return () => askRef.current?.abort();
   }, [amount, limit, days]);
 
-  async function explain() {
+  async function ask(raw: string) {
+    const text = raw.trim();
+    if (!text) return;
+    askRef.current?.abort();
     const controller = new AbortController();
-    explainRef.current = controller;
-    setExplanation(undefined);
-    setExplaining(true);
-    setExplainFailed(false);
+    askRef.current = controller;
+    setQuestion(text);
+    setAnswer(undefined);
+    setAsking(true);
+    setAskFailed(false);
     try {
       const response = await fetch(`${API_BASE_URL}/api/insights/currency-risk`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: Number(amount), limit: Number(limit), days: Number(days) }),
+        body: JSON.stringify({ question: text, amount: Number(amount), limit: Number(limit), days: Number(days) }),
         signal: controller.signal,
       });
-      if (!response.ok) throw new Error('Explanation unavailable');
+      if (!response.ok) throw new Error('Answer unavailable');
       const parsed = insightsResponseSchema.parse(await response.json());
-      if (!controller.signal.aborted) setExplanation(parsed);
+      if (!controller.signal.aborted) setAnswer(parsed);
     } catch {
-      if (!controller.signal.aborted) setExplainFailed(true);
+      if (!controller.signal.aborted) setAskFailed(true);
     } finally {
-      if (!controller.signal.aborted) setExplaining(false);
+      if (!controller.signal.aborted) setAsking(false);
     }
   }
 
@@ -107,8 +125,8 @@ export function CurrencyRiskCard() {
 
   return (
     <Card
-      title="Currency risk check"
-      description="Real Bank of Canada daily rates. See what the biggest drop would have cost on your amount."
+      title="Your numbers"
+      description="US dollar, euro and British pound against the Canadian dollar."
     >
       <Stack>
         <Inputs>
@@ -158,18 +176,26 @@ export function CurrencyRiskCard() {
           )}
           <Muted>
             Source: <a href="https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/" target="_blank" rel="noopener noreferrer">Bank of Canada</a>.
-            Your amount and limit stay in this browser unless you choose Explain with AI. Then FinVision&apos;s server
-            uses them for that answer, and the AI model sees placeholders instead of your figures. Information only,
+            Your amount and limit stay in this browser unless you ask a question. Then FinVision&apos;s server uses
+            them for that answer. The AI model sees your words, with placeholders instead of figures. Information only,
             not investment advice.
           </Muted>
           {report && valid && (
-            <Explain>
-              <Action onClick={() => void explain()} disabled={explaining}>
-                {explaining ? 'Explaining…' : 'Explain with AI'}
-              </Action>
-              {explainFailed && <p role="alert">The explanation is unavailable. The table above is not affected.</p>}
-              {explanation && <CitedAnswer result={explanation} />}
-            </Explain>
+            <Ask onSubmit={(e: FormEvent) => { e.preventDefault(); void ask(question); }}>
+              <label htmlFor="risk-question">Ask about your result</label>
+              <AskRow>
+                <Field id="risk-question" maxLength={300} value={question} placeholder="e.g. What if my limit was $500?"
+                  onChange={(e: ChangeEvent<HTMLInputElement>) => setQuestion(e.target.value)} />
+                <Action type="submit" disabled={asking || !question.trim()}>{asking ? 'Checking…' : 'Ask'}</Action>
+              </AskRow>
+              <Suggestions>
+                {SUGGESTIONS.map((text) => (
+                  <Action key={text} type="button" variant="secondary" size="sm" disabled={asking} onClick={() => void ask(text)}>{text}</Action>
+                ))}
+              </Suggestions>
+              {askFailed && <p role="alert">An answer is unavailable right now. The table above is not affected.</p>}
+              {answer && <CitedAnswer result={answer} />}
+            </Ask>
           )}
         </div>
       </Stack>

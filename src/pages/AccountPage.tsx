@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Card, Button } from '@/components/primitives';
 import { Action, Workspace, WorkspaceHeader, Eyebrow, Form, Field, Select, Muted, TableScroll, Controls } from '@/components/layout/ResearchWorkspace';
 import { clearAccessToken, deleteHolding, fetchAccount, fetchSavedHoldings, getAccessToken, saveHolding, updateHolding, type SavedHolding, type HoldingInput } from '@/services/authClient';
-import { useInsightsStore } from '@/features/insights/insightsStore';
 import { formatMoney } from '@/utils/format';
 
 export function AccountPage() {
@@ -31,7 +30,7 @@ export function AccountPage() {
     return ()=>controller.abort();
   },[token]);
   function logout(){
-    clearAccessToken();useInsightsStore.getState().reset();navigate('/auth',{replace:true});
+    clearAccessToken();navigate('/auth',{replace:true});
   }
   function resetForm(){
     setEditing(null);setSymbol('');setName('');setQuantity('');setCost('');setAssetClass('equity');
@@ -71,7 +70,7 @@ export function AccountPage() {
   }
   if(!token)return <Workspace><h1>Account</h1><Card><p>Sign in to manage saved holdings.</p><Link to="/auth">Sign in</Link></Card></Workspace>;
   return <Workspace>
-    <WorkspaceHeader><div><Eyebrow>Account</Eyebrow><h1>Saved holdings</h1><p>{email||'Authenticated account'} · used by AI Research Analyst</p></div><Controls><Link to="/">Market Explorer</Link><Button onClick={logout}>Sign out</Button></Controls></WorkspaceHeader>
+    <WorkspaceHeader><div><Eyebrow>Account</Eyebrow><h1>Saved holdings</h1><p>{email||'Authenticated account'}</p></div><Controls><Link to="/">Market Explorer</Link><Button onClick={logout}>Sign out</Button></Controls></WorkspaceHeader>
     <Card title="Account positions" description="Saved quantities and cost basis only. Market values require verified quotes; no simulated marks are substituted.">
       {status==='loading'&&<p role="status">Loading saved holdings…</p>}
       {error&&<p role="alert">{error}</p>}
@@ -85,7 +84,7 @@ export function AccountPage() {
           <Action size="sm" disabled={busy} onClick={()=>setConfirmingId(h.id)} aria-label={`Delete ${h.symbol}`}>Delete</Action>
         </>}
       </Controls></td></tr>)}</tbody></table></TableScroll>)}
-      {status==='ready'&&<p><Link to="/research">Analyze saved holdings</Link> · Account transaction history is not available.</p>}
+      {status==='ready'&&<p>Account transaction history is not available.</p>}
     </Card>
     {status==='ready'&&<Card title={editing?`Edit ${editing.symbol}`:'Add a holding'} description="USD positions only; this records a position, not a trade.">
       <form onSubmit={submit}><Form>

@@ -4,7 +4,7 @@
 
 FinVision is a full-stack financial research platform for portfolio risk modeling, constrained optimization, statistical backtesting and grounded financial AI. It combines published financial datasets with reproducible numerical methods, keeping calculations independent of language models and preserving data provenance.
 
-**[Live Demo](https://farnaznk.github.io/finvision/) · [Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab) · [AI Research Analyst](https://farnaznk.github.io/finvision/research) · [API Reference](https://finvision-api.vercel.app/docs) · [Architecture](#architecture)**
+**[Live Demo](https://farnaznk.github.io/finvision/) · [Risk Check](https://farnaznk.github.io/finvision/) · [Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab) · [API Reference](https://finvision-api.vercel.app/docs) · [Architecture](#architecture)**
 
 [![CI](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml)
 [![Security](https://github.com/FarnazNK/finvision/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/security.yml)
@@ -30,9 +30,9 @@ Test counts refer to the completed [December 24, 2026 CI baseline](https://githu
 
 | Workspace | Capabilities |
 | --- | --- |
-| **[Market Explorer](https://farnaznk.github.io/finvision/)** | Research stocks and ETFs through opt-in market widgets; explore official FX, government yields, SEC filings and local CSV price series. |
-| **[Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab)** | Check what the biggest drop in published USD, EUR and GBP rates would have cost on your own amount, with an optional AI explanation of the calculated result, build and save hypothetical allocations, compare walk-forward strategies with transaction costs, export results and explore risk and performance examples. |
-| **[AI Research Analyst](https://farnaznk.github.io/finvision/research)** | Ask questions about sample portfolios, saved holdings and supported market datasets; inspect cited calculations and execution outcomes. |
+| **[Risk Check](https://farnaznk.github.io/finvision/)** | Enter an amount and a loss limit, see what the biggest drop in published USD, EUR and GBP rates would have cost, and ask questions about the result. Code calculates; the AI explains and its answers are checked. |
+| **[Market Explorer](https://farnaznk.github.io/finvision/markets)** | Research stocks and ETFs through opt-in market widgets; explore official FX, government yields, SEC filings and local CSV price series. |
+| **[Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab)** | Build and save hypothetical allocations, compare walk-forward strategies with transaction costs, export results and explore risk and performance examples. |
 | **[System Health](https://farnaznk.github.io/finvision/system-health)** | Inspect aggregate API latency, errors, sampled availability, deployment evidence and dataset ingestion health. |
 
 Authenticated accounts support saved USD positions with ownership checks. Market values require validated quotes; purchase-cost analysis remains available when quotes fail.
@@ -69,9 +69,9 @@ The read-only [MCP server](ai-service/app/mcp_server.py) exposes five reusable p
 
 ## Screenshots
 
-| AI Research Analyst | Market Explorer |
+| Risk Check | Market Explorer |
 | --- | --- |
-| [![AI Research Analyst](docs/screenshots/workbench-ai-research.png)](https://farnaznk.github.io/finvision/research) | [![Market Explorer](docs/screenshots/workbench-market-explorer.png)](https://farnaznk.github.io/finvision/) |
+| [![Risk Check](docs/screenshots/workbench-risk-check.png)](https://farnaznk.github.io/finvision/) | [![Market Explorer](docs/screenshots/workbench-market-explorer.png)](https://farnaznk.github.io/finvision/markets) |
 
 [![System Health](docs/screenshots/workbench-system-health.png)](https://farnaznk.github.io/finvision/system-health)
 
@@ -86,7 +86,7 @@ The read-only [MCP server](ai-service/app/mcp_server.py) exposes five reusable p
 
 </details>
 
-*All seven captures are from the [December 24 Chromium browser tests](https://github.com/FarnazNK/finvision/actions/runs/51643680777), with isolated or synthetic data where applicable.*
+*The Risk Check capture shows published rates with a sample answer. The other captures are from the [December 24 Chromium browser tests](https://github.com/FarnazNK/finvision/actions/runs/51643680777), with isolated or synthetic data where applicable.*
 
 ## Quick start
 
@@ -104,7 +104,7 @@ For native development, environment configuration, tests and optional inference,
 
 ## Scope and documentation
 
-FinVision is a research platform, not a brokerage or investment adviser. Quant Lab's currency risk check uses Bank of Canada daily rates; its backtests use synthetic prices; the additional risk, review and cash-flow panels use separate fixed examples. Advanced research APIs accept caller-supplied inputs. Offline evaluations demonstrate bounded behavior, not general live-model accuracy; masking is not anonymization. Operational metrics are sampled and aggregate measurements.
+FinVision is a research platform, not a brokerage or investment adviser. Risk Check uses Bank of Canada daily rates; Quant Lab backtests use synthetic prices; the additional risk, review and cash-flow panels use separate fixed examples. Advanced research APIs accept caller-supplied inputs. Offline evaluations demonstrate bounded behavior, not general live-model accuracy; masking is not anonymization. Operational metrics are sampled and aggregate measurements.
 
 | Technical guide | Topics |
 | --- | --- |

@@ -89,7 +89,7 @@ with sync_playwright() as playwright:
         # Do not send demo requests to an external backend in the browser test.
         page.route("https://**/*", lambda route: route.abort())
         page.goto(base + "/")
-        expect(page.get_by_role("heading", name="Market Explorer", exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name="Risk Check", level=1)).to_be_visible()
         assert page.get_by_role("button", name="Pause simulated price updates").count() == 0
         if width < 768:
             menu = page.get_by_role("button", name="Open navigation")
@@ -100,7 +100,7 @@ with sync_playwright() as playwright:
             expect(drawer).to_be_visible()
             assert drawer.bounding_box()["x"] <= 1, "Drawer must open on left"
             assert drawer.bounding_box()["width"] < width
-            expect(drawer.get_by_role("link", name="Market Explorer")).to_have_attribute("aria-current", "page")
+            expect(drawer.get_by_role("link", name="Risk Check")).to_have_attribute("aria-current", "page")
             expect(drawer.get_by_role("link", name="System Health")).to_be_visible()
             page.screenshot(path=str(out / f"mobile-sidebar-{width}.png"), animations="disabled")
             page.keyboard.press("Escape")
@@ -113,8 +113,8 @@ with sync_playwright() as playwright:
             expect(drawer).not_to_be_visible()
             menu.click()
             expect(drawer).to_be_visible()
-            drawer.get_by_role("link", name="Market Explorer", exact=True).click()
-            expect(page.get_by_role("heading", name="Market Explorer", exact=True)).to_be_visible()
+            drawer.get_by_role("link", name="Risk Check", exact=True).click()
+            expect(page.get_by_role("heading", name="Risk Check", level=1)).to_be_visible()
             expect(drawer).not_to_be_visible()
             page.evaluate("window.scrollTo(0, 0)")
             page.screenshot(path=str(out / f"mobile-first-screen-{width}.png"), animations="disabled")
@@ -167,9 +167,22 @@ with sync_playwright() as playwright:
         assert page.locator("iframe[title='TradingView stock chart']").count() == 0
         page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=str(out / f"market-explorer-{width}.png"), full_page=True, animations="disabled")
+        # Published rates and answers are fixtures here, never the live API or model.
+        asset = lambda change, drop: {"totalReturn": change, "maxDrawdown": drop, "annualizedVolatility": 0.04}
+        page.route("**/api/analytics/published-fx-risk?*", lambda route: route.fulfill(json={
+            "dataMode": "published", "baseCurrency": "CAD", "dates": ["2025-01-02", "2025-12-31"],
+            "risk": {"assets": {"USD/CAD": asset(0.05, -0.03), "EUR/CAD": asset(-0.05, -0.06), "GBP/CAD": asset(-0.01, -0.04)}}}))
+        page.route("**/api/insights/currency-risk", lambda route: route.fulfill(json={
+            "answer": "The euro would have cost you 300.00 CAD, above your limit.", "model": "browser-fixture",
+            "citations": [{"kind": "figure", "ref": "fx_loss_check", "path": "[EUR].loss", "value": 300, "text": "300.00 CAD"}]}))
         page.goto(base + "/research")
-        expect(page.get_by_role("heading", name="AI Research Analyst", level=1)).to_be_visible()
-        page.screenshot(path=str(out / f"research-{width}.png"), full_page=True, animations="disabled")
+        expect(page.get_by_role("heading", name="Risk Check", level=1)).to_be_visible()
+        expect(page.get_by_text("CA$300.00")).to_be_visible()
+        page.get_by_role("button", name="Explain my result").click()
+        expect(page.get_by_text("The euro would have cost you")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Risk check overflow: {width}"
+        page.evaluate("window.scrollTo(0, 0)")
+        page.screenshot(path=str(out / f"risk-check-{width}.png"), full_page=True, animations="disabled")
         page.goto(base + "/portfolio-lab")
         expect(page.get_by_role("heading", name="Quant Lab", level=1)).to_be_visible()
         page.get_by_label("Portfolio name", exact=True).fill("Browser model")
