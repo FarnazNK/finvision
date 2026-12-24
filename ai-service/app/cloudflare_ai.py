@@ -12,6 +12,8 @@ MODEL = "@cf/ibm-granite/granite-4.0-h-micro"
 MAX_INPUT_CHARS = 12000
 MAX_OUTPUT_TOKENS = 384
 logger = logging.getLogger(__name__)
+# httpx logs full request URLs at INFO, and this URL contains the account ID.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 class WorkersAIUnavailable(Exception):

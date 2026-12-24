@@ -1,5 +1,6 @@
 """Workers AI tests use mocked HTTP only: no real API, no quota consumed."""
 import json
+import logging
 
 import httpx
 import pytest
@@ -137,3 +138,47 @@ def test_preflight_reason_logged_without_credentials(monkeypatch, configured, ca
     assert llm.generate_insight(QUESTION, SNAP).guardrail == "fallback:api_error"
     assert f"reason={reason}" in caplog.text
     assert "test-token" not in caplog.text
+
+
+def _browser_snapshot():
+    """The dashboard sends JavaScript toISOString() timestamps, not plain dates."""
+    return SNAP.model_copy(update={"transactions": [
+        t.model_copy(update={"date": f"{t.date[:10]}T18:06:21.150Z"}) for t in SNAP.transactions
+    ]})
+
+
+def test_activity_timeout_falls_back_with_browser_timestamps(monkeypatch, configured):
+    def handle(request):
+        raise httpx.ReadTimeout("slow", request=request)
+
+    transport(monkeypatch, handle)
+    result = llm.generate_insight("Summarize my recent activity.", _browser_snapshot())
+    assert result.guardrail == "fallback:api_error"
+    assert "T18:06" not in result.answer
+
+
+def test_activity_answer_verifies_with_browser_timestamps(monkeypatch, configured):
+    transport(monkeypatch, lambda _: httpx.Response(200, json={
+        "choices": [{"finish_reason": "stop",
+                     "message": {"content": "On {{D1}} there was a transaction of {{F2}}."}}],
+    }))
+    result = llm.generate_insight("Summarize my recent activity.", _browser_snapshot())
+    assert result.guardrail is None
+    assert "T18:06" not in result.answer
+
+
+def test_percent_sign_after_placeholder_is_not_doubled(monkeypatch, configured):
+    transport(monkeypatch, lambda _: httpx.Response(200, json={
+        "choices": [{"finish_reason": "stop", "message": {"content": "A gain of {{F4}}%."}}],
+    }))
+    result = llm.generate_insight(QUESTION, SNAP)
+    assert result.guardrail is None
+    assert "%" in result.answer and "%%" not in result.answer
+
+
+def test_account_id_is_not_logged(monkeypatch, configured, caplog):
+    caplog.set_level(logging.INFO)
+    transport(monkeypatch, lambda _: httpx.Response(401))
+    llm.generate_insight(QUESTION, SNAP)
+    assert "status=401" in caplog.text
+    assert "a" * 32 not in caplog.text
