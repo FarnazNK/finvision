@@ -1,0 +1,127 @@
+/**
+ * "What could this have cost me?" for the three published Bank of Canada rates.
+ *
+ * The API calculates every return and drawdown; this card only scales the drawdown
+ * by the visitor's amount and compares it with their limit. Neither value leaves
+ * the browser. It describes the past and never suggests a trade.
+ */
+import { useEffect, useState, type ChangeEvent } from 'react';
+import styled from 'styled-components';
+import { z } from 'zod';
+import { Card } from '@/components/primitives';
+import { Action, Field, Form, Muted, Select, TableScroll } from '@/components/layout/ResearchWorkspace';
+import { API_BASE_URL } from '@/services/apiConfig';
+import { formatMoney, formatPercent } from '@/utils/format';
+
+const PAIRS = [
+  { key: 'USD/CAD', name: 'US dollar' },
+  { key: 'EUR/CAD', name: 'Euro' },
+  { key: 'GBP/CAD', name: 'British pound' },
+] as const;
+
+const assetSchema = z.object({
+  totalReturn: z.number().finite(),
+  annualizedVolatility: z.number().finite().nonnegative(),
+  maxDrawdown: z.number().finite().min(-1).max(0),
+});
+const reportSchema = z.object({
+  dataMode: z.literal('published'),
+  baseCurrency: z.literal('CAD'),
+  dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(2),
+  risk: z.object({
+    assets: z.object({ 'USD/CAD': assetSchema, 'EUR/CAD': assetSchema, 'GBP/CAD': assetSchema }),
+  }),
+});
+type Report = z.infer<typeof reportSchema>;
+
+const cad = (value: number) => formatMoney(value, { currency: 'CAD' });
+const validMoney = (raw: string, min: number) =>
+  raw.trim() !== '' && Number.isFinite(Number(raw)) && Number(raw) >= min && Number(raw) <= 1e9;
+
+const Stack = styled.div`display: grid; gap: 14px; min-width: 0;`;
+const Inputs = styled(Form)`grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); align-items: end;`;
+
+export function CurrencyRiskCard() {
+  const [amount, setAmount] = useState('5000');
+  const [limit, setLimit] = useState('200');
+  const [days, setDays] = useState('365');
+  const [attempt, setAttempt] = useState(0);
+  const [report, setReport] = useState<Report>();
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setReport(undefined);
+    setFailed(false);
+    fetch(`${API_BASE_URL}/api/analytics/published-fx-risk?days=${days}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Currency risk unavailable');
+        const parsed = reportSchema.parse(await response.json());
+        if (!controller.signal.aborted) setReport(parsed);
+      })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [days, attempt]);
+
+  const valid = validMoney(amount, 1) && validMoney(limit, 0);
+
+  return (
+    <Card
+      title="Currency risk check"
+      description="Real Bank of Canada daily rates. See what the biggest drop would have cost on your amount."
+    >
+      <Stack>
+        <Inputs>
+          <label htmlFor="fx-risk-amount">Your amount (CAD)<Field id="fx-risk-amount" type="number" min="1" max="1000000000" value={amount} onChange={(e: ChangeEvent<HTMLInputElement>) => setAmount(e.target.value)} /></label>
+          <label htmlFor="fx-risk-limit">Biggest loss you could accept (CAD)<Field id="fx-risk-limit" type="number" min="0" max="1000000000" value={limit} onChange={(e: ChangeEvent<HTMLInputElement>) => setLimit(e.target.value)} /></label>
+          <label htmlFor="fx-risk-days">Look back<Select id="fx-risk-days" value={days} onChange={(e: ChangeEvent<HTMLSelectElement>) => setDays(e.target.value)}><option value="90">3 months</option><option value="365">1 year</option></Select></label>
+        </Inputs>
+        <div>
+          {failed ? (
+            <>
+              <p role="alert">Published rates are unavailable. No substitute results were generated.</p>
+              <Action variant="secondary" onClick={() => setAttempt((n) => n + 1)}>Try again</Action>
+            </>
+          ) : !report ? (
+            <p role="status">Loading published rates…</p>
+          ) : !valid ? (
+            <p role="status">Enter an amount of at least $1 and a limit of $0 or more.</p>
+          ) : (
+            <TableScroll tabIndex={0} role="region" aria-label="Currency risk results">
+              <table>
+                <thead>
+                  <tr><th>Currency</th><th>Change</th><th>Biggest drop</th><th>Drop on your amount</th></tr>
+                </thead>
+                <tbody>
+                  {PAIRS.map(({ key, name }) => {
+                    const asset = report.risk.assets[key];
+                    const loss = Number(amount) * Math.abs(asset.maxDrawdown);
+                    return (
+                      <tr key={key}>
+                        <td><strong>{name}</strong><Muted>{key}</Muted></td>
+                        <td>{formatPercent(asset.totalReturn)}</td>
+                        <td>{formatPercent(Math.abs(asset.maxDrawdown), { signed: false })}</td>
+                        <td><strong>{cad(loss)}</strong><Muted>{loss > Number(limit) ? 'Above your limit' : 'Within your limit'}</Muted></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </TableScroll>
+          )}
+          {report && (
+            <Muted>
+              {report.dates[0]} to {report.dates[report.dates.length - 1]}. The drop assumes you exchanged your
+              Canadian dollars at the highest rate before the fall. Excludes fees and interest. Past drops do not
+              predict future ones.
+            </Muted>
+          )}
+          <Muted>
+            Source: <a href="https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/" target="_blank" rel="noopener noreferrer">Bank of Canada</a>.
+            Your amount and limit stay in this browser. Information only, not investment advice.
+          </Muted>
+        </div>
+      </Stack>
+    </Card>
+  );
+}

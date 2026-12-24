@@ -31,7 +31,7 @@ Test counts refer to the completed [December 24, 2026 CI baseline](https://githu
 | Workspace | Capabilities |
 | --- | --- |
 | **[Market Explorer](https://farnaznk.github.io/finvision/)** | Research stocks and ETFs through opt-in market widgets; explore official FX, government yields, SEC filings and local CSV price series. |
-| **[Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab)** | Build and save hypothetical allocations, compare walk-forward strategies with transaction costs, export results and explore risk and performance examples. |
+| **[Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab)** | Check what the biggest drop in published USD, EUR and GBP rates would have cost on your own amount, build and save hypothetical allocations, compare walk-forward strategies with transaction costs, export results and explore risk and performance examples. |
 | **[AI Research Analyst](https://farnaznk.github.io/finvision/research)** | Ask questions about sample portfolios, saved holdings and supported market datasets; inspect cited calculations and execution outcomes. |
 | **[System Health](https://farnaznk.github.io/finvision/system-health)** | Inspect aggregate API latency, errors, sampled availability, deployment evidence and dataset ingestion health. |
 
@@ -104,7 +104,7 @@ For native development, environment configuration, tests and optional inference,
 
 ## Scope and documentation
 
-FinVision is a research platform, not a brokerage or investment adviser. Quant Lab backtests use synthetic prices; the additional risk, review and cash-flow panels use separate fixed examples. Advanced research APIs accept caller-supplied inputs. Offline evaluations demonstrate bounded behavior, not general live-model accuracy; masking is not anonymization. Operational metrics are sampled and aggregate measurements.
+FinVision is a research platform, not a brokerage or investment adviser. Quant Lab's currency risk check uses Bank of Canada daily rates; its backtests use synthetic prices; the additional risk, review and cash-flow panels use separate fixed examples. Advanced research APIs accept caller-supplied inputs. Offline evaluations demonstrate bounded behavior, not general live-model accuracy; masking is not anonymization. Operational metrics are sampled and aggregate measurements.
 
 | Technical guide | Topics |
 | --- | --- |
