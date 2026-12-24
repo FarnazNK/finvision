@@ -453,6 +453,19 @@ def _drop_repeated_percent(draft: str, session: privacy.MaskingSession) -> str:
     return re.sub(r"(\{\{(F\d{1,4})\}\})\s?%", fix, draft)
 
 
+# The model sees tickers, not security types, so it cannot know whether a holding
+# is a company's stock or a fund ("VTI ... this single stock").
+_SECURITY_TYPE = re.compile(
+    r"\b(single|individual|one|this|that)\s+(?:stock|company|equity)\b"
+    r"(?:\s+(?:position|holding)\b)?(?!\s+(?:market|fund|etf|index|allocation|exposure)\b)",
+    re.IGNORECASE,
+)
+
+
+def _neutral_position_wording(draft: str) -> str:
+    return _SECURITY_TYPE.sub(r"\1 position", draft)
+
+
 def _cloudflare_insight(question: str, snapshot: PortfolioSnapshot) -> InsightsResponse:
     """One masked, read-only model call, with the same numeric and advice checks."""
     tool = route_question(question, snapshot)
@@ -473,14 +486,16 @@ def _cloudflare_insight(question: str, snapshot: PortfolioSnapshot) -> InsightsR
             free_only=os.getenv("CLOUDFLARE_FREE_ONLY", "").strip().lower() == "true",
             system=SYSTEM_PROMPT + MASKED_PROMPT + (
                 "\nThe analytics tool has already run. Answer from its masked result; "
-                "do not call tools. Copy the placeholders exactly."
+                "do not call tools. Copy the placeholders exactly. "
+                "Call each holding a position or holding, never a stock or company: "
+                "its security type is not given, and it may be a fund."
             ),
             user=json.dumps({"question": masked_question, "tool": tool, "result": view}),
         )
     except cloudflare_ai.WorkersAIUnavailable:
         return _fallback(question, snapshot, "api_error")
-    rendered = privacy.render_answer(
-        _drop_repeated_percent(result.text, session), session, snapshot, question)
+    draft = _neutral_position_wording(_drop_repeated_percent(result.text, session))
+    rendered = privacy.render_answer(draft, session, snapshot, question)
     if not rendered.ok or not rendered.citations:
         logger.warning("Workers AI output rejected: reason=unverified_numbers")
         return _fallback(question, snapshot, "unverified_numbers")
