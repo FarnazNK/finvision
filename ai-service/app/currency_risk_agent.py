@@ -272,7 +272,10 @@ def answer_currency_question(question: str, scenario: Scenario, check: dict) -> 
         return fallback("offline")
     session = privacy.MaskingSession(currency="CAD")
     view = privacy.mask_tool_output(TOOL, check, session)
-    masked = privacy.mask_question(privacy.redact_pii(question), _NO_HOLDINGS, session)
+    # Code has already applied a "what if", so the model only has to explain the new result.
+    what_if = scenario.changed and not _mentioned(question)
+    masked = "Explain this result." if what_if else privacy.mask_question(
+        privacy.redact_pii(question), _NO_HOLDINGS, session)
     try:
         result = cloudflare_ai.chat(
             account_id=os.getenv("CLOUDFLARE_ACCOUNT_ID", ""),

@@ -98,17 +98,18 @@ def test_accepted_answer_uses_real_values_and_one_call(cloudflare):
 
 
 def test_what_if_answer_states_its_inputs(cloudflare):
-    cloudflare("The euro would have cost you {{F4}}, above your limit. The British pound would have cost {{F6}}, "
+    sent = cloudflare("The euro would have cost you {{F4}}, above your limit. The British pound would have cost {{F6}}, "
                "above your limit. The US dollar would have cost {{F8}}, above your limit.")
     result = ask("What if I had $10,000?", Scenario(10000, 200, 365, True), fx_loss_check(REPORT, 10000, 200))
     assert result.guardrail is None
     assert result.answer.startswith("Using 10,000.00 CAD, a limit of 200.00 CAD and the last year: The euro")
     assert "584.19 CAD" in result.answer
+    assert json.loads(sent[0]["messages"][1]["content"])["question"] == "Explain this result."
 
 
 def test_no_figure_or_identifier_reaches_the_model(cloudflare):
     sent = cloudflare(GOOD)
-    ask("Email me at a@b.com: what is my loss on $98,765 with a limit of 4321?",
+    ask("Email me at a@b.com: what is my euro loss on $98,765 with a limit of 4321?",
         Scenario(98765, 4321, 365, True), fx_loss_check(REPORT, 98765, 4321))
     user = sent[0]["messages"][1]["content"]
     for text in ("98765", "98,765", "4321", "4,321", "5.84", "0.058", "5769", "a@b.com"):
