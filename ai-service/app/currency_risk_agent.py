@@ -69,7 +69,9 @@ _CAUSE = re.compile(
     r"\b(because\s+of|due\s+to|caused\s+by|driven\s+by|inflation|interest\s+rates?|econom\w*|"
     r"central\s+banks?|politic\w*|market\s+conditions|volatil\w*)\b", re.I)
 _LEAST = re.compile(r"\b(least|smallest|lowest)\b", re.I)
-_MOST = re.compile(r"\b(the\s+most|worst|highest|(?:largest|biggest)\s+loss|of\s+(?:all|the\s+three))\b", re.I)
+# "its largest loss" describes one currency; "the largest loss" ranks all three.
+_MOST = re.compile(r"\b(the\s+most|worst|highest|(?<!its\s)(?<=the\s)(?:largest|biggest)\s+loss|of\s+(?:all|the\s+three))\b", re.I)
+_RANKS_MOST = re.compile(r"\b(?:which|what)\b[^?]*\b(?:most|worst|highest|largest|biggest)\b", re.I)
 _COMPARES = re.compile(
     r"\b(?:more|less|higher|lower|greater|smaller|larger|bigger|better|worse)\s+than\s+(?:the\s+)?"
     + _NAMES.pattern[2:], re.I)
@@ -155,10 +157,6 @@ def _expected(question: str, check: dict) -> set[str]:
     if asked:
         return asked
     rows = check["currencies"]  # sorted by loss, largest first
-    if _LEAST.search(question):
-        return {rows[-1]["symbol"]}
-    if _MOST.search(question):
-        return {rows[0]["symbol"]}
     return {row["symbol"] for row in rows if row["aboveLimit"]}
 
 
@@ -213,7 +211,7 @@ def _by_code(body: str, check: dict, reason: str | None = None) -> InsightsRespo
     verified = guardrails.verify_numbers(body, [(TOOL, check)], _NO_HOLDINGS)
     assert verified.ok, "answers written by code must verify"
     return InsightsResponse(
-        answer=f"{body} ({FALLBACK_NOTE[reason]})" if reason else body,
+        answer=f"{body} ({_NOTES.get(reason) or FALLBACK_NOTE[reason]})" if reason else body,
         citations=[Citation(kind="metric", ref=TOOL), *verified.citations],
         model="offline-fallback" if reason == "offline" else "deterministic",
         guardrail=f"fallback:{reason}" if reason else None,
@@ -226,7 +224,7 @@ def _facts(question: str, check: dict) -> str:
     lead = ""
     if not asked and _LEAST.search(question):
         rows, lead = rows[-1:], f"The {rows[-1]['name']} had the smallest drop. "
-    elif not asked and _MOST.search(question):
+    elif not asked and _RANKS_MOST.search(question):
         rows, lead = rows[:1], f"The {rows[0]['name']} had the largest drop. "
     elif asked:
         rows = [row for row in rows if row["symbol"] in asked]
@@ -248,6 +246,9 @@ _MEANINGS = ("The biggest drop is the largest fall from a high point to a later 
              "If the loss is more than the limit you entered, it is above your limit.")
 
 
+_NOTES = {"draft_rejected": "Written by code, because the AI's wording did not pass FinVision's checks."}
+
+
 def refuse(reason: str) -> InsightsResponse:
     kind = reason if reason in ("advice", "injection") else "off_topic"
     return InsightsResponse(answer=REFUSALS[reason], model="guardrail", guardrail=f"refused:{kind}")
@@ -260,6 +261,9 @@ def answer_currency_question(question: str, scenario: Scenario, check: dict) -> 
         return _by_code(_MEANINGS, check)
     if _CHANGE.search(question):
         return _by_code(prefix + _changes(question, check), check)
+    if not _mentioned(question) and (_LEAST.search(question) or _RANKS_MOST.search(question)):
+        # Ranking has one right answer that code already knows.
+        return _by_code(prefix + _facts(question, check), check)
 
     def fallback(reason: str) -> InsightsResponse:
         return _by_code(prefix + _facts(question, check), check, reason)
@@ -290,7 +294,7 @@ def answer_currency_question(question: str, scenario: Scenario, check: dict) -> 
         problem = "unverified_numbers"
     if problem:
         logger.warning("currency answer rejected: reason=%s", problem)
-        return fallback("advice_in_output" if problem in ("beyond_the_data", "invented_cause") else "unverified_numbers")
+        return fallback("draft_rejected")
     return InsightsResponse(
         answer=text,
         citations=[Citation(kind="metric", ref=TOOL), *rendered.citations],

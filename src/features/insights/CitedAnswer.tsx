@@ -23,6 +23,7 @@ const GUARDRAIL_LABELS: Record<string, string> = {
   'fallback:unverified_numbers': 'Model figures failed verification: computed directly',
   'fallback:advice_in_output': 'Computed directly',
   'fallback:step_limit': 'Computed directly',
+  'fallback:draft_rejected': 'Answered by code',
   'unavailable:market_prices': 'Live prices unavailable: based on cost',
 };
 
