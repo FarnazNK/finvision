@@ -445,6 +445,14 @@ def _masked_model_loop(client, question: str, snapshot: PortfolioSnapshot) -> In
     raise _Fallback("step_limit")
 
 
+def _drop_repeated_percent(draft: str, session: privacy.MaskingSession) -> str:
+    """"{{F4}}%" would render as "16.40%%": the placeholder already includes the sign."""
+    def fix(match: re.Match) -> str:
+        value = session.values.get(match.group(2))
+        return match.group(1) if value and value.display.endswith("%") else match.group(0)
+    return re.sub(r"(\{\{(F\d{1,4})\}\})\s?%", fix, draft)
+
+
 def _cloudflare_insight(question: str, snapshot: PortfolioSnapshot) -> InsightsResponse:
     """One masked, read-only model call, with the same numeric and advice checks."""
     tool = route_question(question, snapshot)
@@ -471,7 +479,8 @@ def _cloudflare_insight(question: str, snapshot: PortfolioSnapshot) -> InsightsR
         )
     except cloudflare_ai.WorkersAIUnavailable:
         return _fallback(question, snapshot, "api_error")
-    rendered = privacy.render_answer(result.text, session, snapshot, question)
+    rendered = privacy.render_answer(
+        _drop_repeated_percent(result.text, session), session, snapshot, question)
     if not rendered.ok or not rendered.citations:
         logger.warning("Workers AI output rejected: reason=unverified_numbers")
         return _fallback(question, snapshot, "unverified_numbers")
