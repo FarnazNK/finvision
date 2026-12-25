@@ -71,6 +71,7 @@ This is a saved result from KDB-X 5.0, run on December 24, 2026. The website its
 - **Daily limit:** at most 500 AI calls a day. After that, code answers until midnight UTC.
 - **Usage tracking:** daily calls and tokens are shown on System Health. Questions and amounts are not saved.
 - **Rate limit:** about 30 requests a minute for each visitor, shared by all server copies through PostgreSQL.
+- **AI monitoring:** optional [LangSmith](docs/setup.md#optional-langsmith) records of speed, tokens and errors, without questions or answers. Off until a key is added.
 
 [Usage limits code](ai-service/app/usage_limits.py) · [Answer checks](ai-service/app/guardrails.py) · [Privacy code](ai-service/app/privacy.py)
 

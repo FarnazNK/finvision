@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from . import usage_limits
+from . import tracing, usage_limits
 
 MODEL = "@cf/ibm-granite/granite-4.0-h-micro"
 MAX_INPUT_CHARS = 12000
@@ -64,6 +64,7 @@ def chat(
         raise WorkersAIUnavailable("The daily AI limit is reached or could not be checked.")
     url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1/chat/completions"
     start = time.perf_counter()
+    prompt_tokens = completion_tokens = 0
     try:
         with httpx.Client(
             timeout=min(15.0, timeout), follow_redirects=False, trust_env=False
@@ -100,8 +101,16 @@ def chat(
         status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
         logger.warning("Workers AI unavailable: type=%s status=%s", type(exc).__name__, status)
         # Do not log provider response bodies, headers, prompts or account IDs.
+        tracing.record_ai_call(
+            model=MODEL, latency_ms=(time.perf_counter() - start) * 1000,
+            prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
+            error=type(exc).__name__ + (f" {status}" if status else ""),
+        )
         raise WorkersAIUnavailable("Workers AI request unavailable.") from exc
     logger.info("Workers AI success: model=%s status=200", MODEL)
-    return ChatResult(
-        text, prompt_tokens, completion_tokens, (time.perf_counter() - start) * 1000
+    latency_ms = (time.perf_counter() - start) * 1000
+    tracing.record_ai_call(
+        model=MODEL, latency_ms=latency_ms,
+        prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
     )
+    return ChatResult(text, prompt_tokens, completion_tokens, latency_ms)

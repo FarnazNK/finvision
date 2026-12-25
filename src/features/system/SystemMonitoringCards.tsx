@@ -57,7 +57,7 @@ export function AiUsageCard({usage}:{usage?:AiUsage}){
     <TableScroll tabIndex={0} role="region" aria-label="AI use by day"><table><thead><tr><th>Day (UTC)</th><th>AI calls</th><th>Tokens in</th><th>Tokens out</th></tr></thead><tbody>
       {usage.daily.map(day=><tr key={day.date}><td>{day.date}</td><td>{day.calls.toLocaleString()}</td><td>{day.promptTokens.toLocaleString()}</td><td>{day.completionTokens.toLocaleString()}</td></tr>)}
     </tbody></table></TableScroll>
-    <Muted>After {usage.dailyLimit.toLocaleString()} AI calls in a day, FinVision answers without AI until midnight UTC. Only these totals are saved, never questions or amounts.</Muted>
+    <Muted>After {usage.dailyLimit.toLocaleString()} AI calls in a day, FinVision answers without AI until midnight UTC. Questions and amounts are never saved.</Muted>
     </>:<Muted>{usage?'AI use is not available right now.':'Loading AI use…'}</Muted>}
   </Card>;
 }

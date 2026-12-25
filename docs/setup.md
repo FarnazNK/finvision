@@ -39,6 +39,19 @@ FINVISION_ENABLE_AGENTCORE=false
 
 To disable remote inference, set `FINVISION_LLM_PROVIDER=deterministic` and remove the token. Cloudflare inference uses a fixed model, one bounded masked request and deterministic fallback; see [financial AI](financial-ai.md). For an explicit local Ollama evaluation, use `python -m evals.run --local` from `ai-service` with the local model running.
 
+### Optional: LangSmith
+
+LangSmith can record each AI call: the model, time taken, token counts and any error type. FinVision never sends it the question, prompt or answer. It is off until a key is set on the server:
+
+```dotenv
+LANGSMITH_API_KEY=<key>
+LANGSMITH_PROJECT=finvision
+# Only for an account outside the default region:
+# LANGSMITH_ENDPOINT=https://eu.api.smith.langchain.com
+```
+
+Use the free Developer plan and do not add a payment card. Without a card, LangSmith stops accepting records at its monthly free limit, and FinVision keeps working. See the [current plans](https://www.langchain.com/pricing).
+
 ### Validation commands
 
 ```bash
