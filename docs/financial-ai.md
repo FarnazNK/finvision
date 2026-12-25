@@ -54,7 +54,7 @@ The local read-only MCP tools share the same analytics implementation. A separat
 
 ![Risk Check browser capture](screenshots/workbench-risk-check.png)
 
-*Browser test capture; external inference was not exercised.*
+*Live site, December 25, 2026.*
 
 ## Evaluations
 

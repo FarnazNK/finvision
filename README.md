@@ -1,96 +1,113 @@
 # FinVision
 
-**Quantitative Finance & Applied AI Research Workbench**
+**See what market risk could mean for your money.**
 
-FinVision is a full-stack financial research platform for portfolio risk modeling, constrained optimization, statistical backtesting and grounded financial AI. It combines published financial datasets with reproducible numerical methods, keeping calculations independent of language models and preserving data provenance.
+Enter an amount and the most you could accept losing. FinVision uses real Bank of Canada exchange rates to show what past drops would have cost you, and you can ask questions about the result. **Code does every calculation. The AI only explains the answer.**
 
-**[Live Demo](https://farnaznk.github.io/finvision/) · [Risk Check](https://farnaznk.github.io/finvision/) · [Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab) · [API Reference](https://finvision-api.vercel.app/docs) · [Architecture](#architecture)**
+**[Open the live site](https://farnaznk.github.io/finvision/)** · [Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab) · [API](https://finvision-api.vercel.app/docs) · [How it works](#how-it-works)
 
 [![CI](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml)
 [![Security](https://github.com/FarnazNK/finvision/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/security.yml)
 [![Deploy](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml)
 [![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-[![Quant Lab — portfolio research and allocation modeling](docs/screenshots/workbench-quant-lab.png)](https://farnaznk.github.io/finvision/portfolio-lab)
-
-*Browser-tested workbench; captures use isolated test fixtures and blocked external provider requests.*
-
-## Engineering highlights
-
-| Verified result | Evidence |
-| --- | --- |
-| **564 application tests passed** | [174 frontend + 390 backend tests](https://github.com/FarnazNK/finvision/actions/runs/51643680783), one backend test skipped |
-| **20/20 offline AI evaluation cases** | [10 grounded financial cases and 10 refusal cases](ai-service/evals/results-offline.md) |
-| **No-look-ahead regression tests** | [Backtesting tests](ai-service/tests/test_risk_backtesting.py) verify that future data cannot change earlier forecasts or allocations |
-| **38 → 0 matching customer figures** | [Privacy regression fixture](ai-service/tests/test_privacy.py) comparing unmasked and masked model requests |
-
-Test counts refer to the completed [December 24, 2026 CI baseline](https://github.com/FarnazNK/finvision/commit/d5f05d9ba41bacd6213321a8f57f324487160d72). The same source revision passed [browser journeys](https://github.com/FarnazNK/finvision/actions/runs/51643680777), [security checks](https://github.com/FarnazNK/finvision/actions/runs/51643680822) and [deployment](https://github.com/FarnazNK/finvision/actions/runs/51643680834).
+[![Risk Check: past currency drops applied to a sample amount](docs/screenshots/workbench-risk-check.png)](https://farnaznk.github.io/finvision/)
 
 ## What you can do
 
-| Workspace | Capabilities |
-| --- | --- |
-| **[Risk Check](https://farnaznk.github.io/finvision/)** | Enter an amount and a loss limit, see what the biggest drop in published USD, EUR and GBP rates would have cost, and ask questions about the result. Code calculates; the AI explains and its answers are checked. |
-| **[Market Explorer](https://farnaznk.github.io/finvision/markets)** | Research stocks and ETFs through opt-in market widgets; explore official FX, government yields, SEC filings and local CSV price series. |
-| **[Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab)** | Build and save hypothetical allocations, compare walk-forward strategies with transaction costs, export results and explore risk and performance examples. Also shows a saved [kdb+/q check](docs/kdb-fx-exercise.md) of the currency results next to Python's. |
-| **[System Health](https://farnaznk.github.io/finvision/system-health)** | Inspect daily AI calls and tokens, aggregate API latency, errors, sampled availability, deployment evidence and dataset ingestion health. |
+| Page | What it does | Data |
+| --- | --- | --- |
+| **[Risk Check](https://farnaznk.github.io/finvision/)** | Shows what the biggest past drop in USD, EUR and GBP would have cost you, then answers your questions | Real daily rates from the Bank of Canada |
+| **[Market Explorer](https://farnaznk.github.io/finvision/markets)** | Charts exchange rates and government bond yields, and shows stock prices if you turn them on | Real published data; stock prices come from a TradingView display |
+| **[Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab)** | Tests a portfolio mix with trading costs, and shows currency results checked in kdb+/q | Simulated stock prices; real rates for the kdb+/q check |
+| **[System Health](https://farnaznk.github.io/finvision/system-health)** | Shows speed, errors, daily AI use and when each dataset was last updated | Live measurements from this site |
 
-No sign-in is needed, and the site stores no personal accounts. The API contains an account and saved-holdings module with ownership checks, off by default (`FINVISION_ENABLE_ACCOUNTS`).
+No sign-in is needed. Personal accounts are turned off.
 
-## Architecture
+## How it works
 
 ```mermaid
 flowchart LR
-    UI["React / TypeScript"] --> API["FastAPI"]
-    API --> Q["Numerical engines"]
-    API --> A["Financial analyst"]
-    A --> Q
-    A --> V["Mask / verify / cite"]
-    V -. "Optional inference" .-> L["Workers AI"]
-    API --> D["PostgreSQL"]
-    API --> P["Official data sources"]
-    API --> O["Telemetry"]
-    MCP["Read-only MCP tools"] --> Q
+    U["Your question"] --> C["Python calculates"]
+    R["Bank of Canada rates"] --> C
+    C --> M["Numbers are hidden"]
+    M --> L["AI writes the explanation"]
+    L --> V["Code checks the answer"]
+    V --> A["Answer with real numbers and sources"]
+    V -. "Check fails or AI is unavailable" .-> F["Code writes the answer"]
 ```
 
-**Stack:** React, TypeScript, Vite, Python, FastAPI, NumPy, SciPy, PostgreSQL, SQLAlchemy and Cloudflare Workers AI. The frontend is hosted on GitHub Pages; the API is deployed on Vercel. GitHub Actions automates tests, security checks and delivery; Docker supports reproducible local environments.
+- **The AI never calculates.** Python works out every number, and each number in an answer links to its source.
+- **The AI never sees your amounts.** They are replaced with placeholders first, and the server puts the real values back afterwards. The words in your question do reach the AI.
+- **The site works without AI.** If the AI is busy, over its limit or gives a bad answer, code answers instead.
+- **It never tells you to buy or sell.** Those questions are declined.
 
-## Key engineering decisions
+## Checked in kdb+/q
 
-| Decision | Engineering rationale |
+The currency results are calculated twice, once in Python and once in q, from the same 249 daily rates. All six results match.
+
+[![Python and q results side by side](docs/screenshots/kdb-check.png)](https://farnaznk.github.io/finvision/portfolio-lab)
+
+```q
+maxDrop:{max 1-x%maxs x}
+rets:{1_ -1+x%prev x}
+annualVol:{sqrt[252]*sdev rets x}
+```
+
+This is a saved result from KDB-X 5.0, run on December 24, 2026. The website itself calculates in Python. See the [q exercise](docs/kdb-fx-exercise.md).
+
+## Quant methods
+
+| Method | Code |
 | --- | --- |
-| **Deterministic financial calculations** | Use covariance estimation, constrained Markowitz optimization, VaR/CVaR, risk contributions, TWR and XIRR in numerical code rather than relying on an LLM for arithmetic. [Risk engine](ai-service/app/risk_engine.py) · [Optimizer](ai-service/app/portfolio_optimizer.py) |
-| **Out-of-sample validation** | Estimate from trailing observations and model turnover and transaction costs to reduce look-ahead bias. [Backtesting](ai-service/app/risk_backtesting.py) |
-| **Bounded, privacy-aware AI** | Mask financial values before optional inference, restore and verify figures locally, enforce scope checks and fall back to deterministic answers on failure. [Assistant](ai-service/app/llm.py) · [Guardrails](ai-service/app/guardrails.py) |
-| **Provenance-first data pipelines** | Align dated observations, validate data, archive bounded snapshots and disclose stale or unavailable values instead of silently substituting simulated prices. [Data catalog](ai-service/app/market_catalog.py) · [Archive](ai-service/app/market_archive.py) |
-| **Observable, isolated services** | Keep accounts off by default, with typed API contracts, anonymous request telemetry and independent availability probes to make failures diagnosable. [Security](ai-service/app/security.py) · [Monitoring](docs/system-monitoring.md) |
+| Volatility, covariance, VaR, CVaR and risk contributions | [Risk engine](ai-service/app/risk_engine.py) |
+| Markowitz optimization with limits | [Optimizer](ai-service/app/portfolio_optimizer.py) |
+| Backtests that use only past data, with trading costs | [Backtesting](ai-service/app/risk_backtesting.py) · [Look-ahead tests](ai-service/tests/test_risk_backtesting.py) |
 
-The read-only [MCP server](ai-service/app/mcp_server.py) exposes five reusable portfolio tools using the same deterministic analytics as the application. Optional integrations include a local q market-data lab and a feature-gated AgentCore adapter.
+[Assumptions and formulas](docs/quantitative-finance.md)
 
-## Screenshots
+## Keeping AI use safe and free
 
-| Risk Check | Market Explorer |
+- **Daily limit:** at most 500 AI calls a day. After that, code answers until midnight UTC.
+- **Usage tracking:** daily calls and tokens are shown on System Health. Questions and amounts are not saved.
+- **Rate limit:** about 30 requests a minute for each visitor, shared by all server copies through PostgreSQL.
+
+[Usage limits code](ai-service/app/usage_limits.py) · [Answer checks](ai-service/app/guardrails.py) · [Privacy code](ai-service/app/privacy.py)
+
+## Test results
+
+| Check | Result |
 | --- | --- |
-| [![Risk Check](docs/screenshots/workbench-risk-check.png)](https://farnaznk.github.io/finvision/) | [![Market Explorer](docs/screenshots/workbench-market-explorer.png)](https://farnaznk.github.io/finvision/markets) |
+| Frontend tests | 161 passed |
+| Backend tests | 473 passed, 1 skipped |
+| AI test questions, run without a live model | 20 of 20 passed |
+| Customer figures reaching the AI in the [privacy test](ai-service/tests/test_privacy.py) | 38 without masking, 0 with masking |
+
+From the [December 25, 2026 test run](https://github.com/FarnazNK/finvision/actions/runs/51831450014). [Browser tests](https://github.com/FarnazNK/finvision/actions/runs/51831450002) and [security checks](https://github.com/FarnazNK/finvision/actions/runs/51831449957) passed on the same version.
+
+## Built with
+
+- **Website:** React, TypeScript and Vite, on GitHub Pages
+- **API:** Python, FastAPI, NumPy and SciPy, on Vercel
+- **Data:** PostgreSQL, Bank of Canada, Statistics Canada and the US Treasury
+- **AI:** Cloudflare Workers AI, free plan
+- **Tests and releases:** GitHub Actions and Docker
+
+A read-only [MCP server](ai-service/app/mcp_server.py) lets coding assistants use the same portfolio calculations.
+
+## More screenshots
+
+| Market Explorer | Quant Lab |
+| --- | --- |
+| [![Market Explorer](docs/screenshots/workbench-market-explorer.png)](https://farnaznk.github.io/finvision/markets) | [![Quant Lab](docs/screenshots/workbench-quant-lab.png)](https://farnaznk.github.io/finvision/portfolio-lab) |
 
 [![System Health](docs/screenshots/workbench-system-health.png)](https://farnaznk.github.io/finvision/system-health)
 
-<details>
-<summary>Mobile workbench and FX research</summary>
+*Taken from the live site on December 25, 2026.*
 
-| Mobile workbench | Mobile navigation |
-| --- | --- |
-| ![Mobile workbench](docs/screenshots/workbench-mobile.png) | ![Mobile navigation](docs/screenshots/workbench-mobile-navigation.png) |
+## Run it yourself
 
-![Published FX test fixture](docs/screenshots/workbench-fx.png)
-
-</details>
-
-*The Risk Check capture shows published rates with a sample answer. The other captures are from the [December 24 Chromium browser tests](https://github.com/FarnazNK/finvision/actions/runs/51643680777), with isolated or synthetic data where applicable.*
-
-## Quick start
-
-With Docker installed:
+You need Docker.
 
 ```bash
 git clone https://github.com/FarnazNK/finvision.git
@@ -98,19 +115,17 @@ cd finvision
 docker compose up --build
 ```
 
-Open [localhost:8080](http://localhost:8080) for the workbench or [localhost:8000/docs](http://localhost:8000/docs) for the API. No model credentials are required for deterministic research.
+Then open [localhost:8080](http://localhost:8080). No AI key is needed. For other ways to run it, see the [setup guide](docs/setup.md).
 
-For native development, environment configuration, tests and optional inference, see the [setup guide](docs/setup.md).
+## Limits
 
-## Scope and documentation
+FinVision is for learning and research. It is not investment advice, and past drops do not predict future ones. Exchange rates are daily, not live. Quant Lab stock prices are simulated. [All known limits](docs/limitations.md)
 
-FinVision is a research platform, not a brokerage or investment adviser. Risk Check uses Bank of Canada daily rates; Quant Lab backtests use synthetic prices; the additional risk, review and cash-flow panels use separate fixed examples. Advanced research APIs accept caller-supplied inputs. Offline evaluations demonstrate bounded behavior, not general live-model accuracy; masking is not anonymization. Operational metrics are sampled and aggregate measurements.
+## Learn more
 
-| Technical guide | Topics |
-| --- | --- |
-| [Quantitative finance](docs/quantitative-finance.md) · [Investment process](docs/investment-process.md) | Models, assumptions, validation, scenarios and performance |
-| [Market data](docs/public-market-data.md) · [Quant integration](docs/market-quant-integration.md) · [q lab](docs/market-data-lab.md) | Data ingestion, provenance, FX and tick aggregation |
-| [Financial AI](docs/financial-ai.md) · [Agent reliability](docs/financial-agent-reliability.md) | Inference, privacy, guardrails, MCP and evaluations |
-| [Engineering](docs/engineering.md) · [Observability](docs/system-monitoring.md) · [Limitations](docs/limitations.md) | Architecture, delivery, agent-assisted development and constraints |
+- **Finance:** [Quant methods](docs/quantitative-finance.md) · [Investment process](docs/investment-process.md)
+- **Data:** [Data sources](docs/public-market-data.md) · [Market data in the models](docs/market-quant-integration.md) · [q market data lab](docs/market-data-lab.md)
+- **AI:** [How the AI works](docs/financial-ai.md) · [Reliability](docs/financial-agent-reliability.md)
+- **Engineering:** [Engineering guide](docs/engineering.md) · [Monitoring](docs/system-monitoring.md)
 
-MIT licensed · Project by **Farnaz Nasehi** · [LinkedIn](https://www.linkedin.com/in/farnaz-nasehi/) · [GitHub](https://github.com/FarnazNK)
+MIT licensed · Built by **Farnaz Nasehi** · [LinkedIn](https://www.linkedin.com/in/farnaz-nasehi/) · [GitHub](https://github.com/FarnazNK)
