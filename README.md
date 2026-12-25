@@ -2,7 +2,7 @@
 
 **See what market risk could mean for your money.**
 
-Enter an amount and the most you could accept losing. FinVision uses real Bank of Canada exchange rates to show what past drops would have cost you, and you can ask questions about the result. **Code does every calculation. The AI only explains the answer.**
+Enter an amount and the most you could accept losing. FinVision uses real Bank of Canada exchange rates to show what past drops would have cost you, and you can ask questions about the result. **Code does every calculation and writes every sentence. The AI works out which facts answer your question.**
 
 **[Open the live site](https://farnaznk.github.io/finvision/)** · [Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab) · [API](https://finvision-api.vercel.app/docs) · [How it works](#how-it-works)
 
@@ -28,19 +28,19 @@ No sign-in is needed. Personal accounts are turned off.
 
 ```mermaid
 flowchart TD
-    U["Your question"] --> C["Python calculates"]
-    R["Bank of Canada rates"] --> C
-    C --> M["Numbers are hidden"]
-    M --> L["AI writes the explanation"]
-    L --> V["Code checks the answer"]
-    V --> A["Answer with real numbers and sources"]
-    V -. "If that fails" .-> F["Code writes the answer"]
+    U["Your question"] --> S["Code blocks advice and trick questions"]
+    S --> C["Python calculates from Bank of Canada rates"]
+    C --> L["AI picks which facts answer the question"]
+    L --> V["Code checks the choice"]
+    V --> A["Code writes the answer with real numbers"]
+    V -. "If that fails" .-> F["Code picks the facts"]
 ```
 
-- **The AI never calculates.** Python works out every number, and each number in an answer links to its source.
-- **The AI never sees your amounts.** They are replaced with placeholders first, and the server puts the real values back afterwards. The words in your question do reach the AI.
-- **The site works without AI.** If the AI is busy, over its limit or gives a bad answer, code answers instead.
-- **It never tells you to buy or sell.** Those questions are declined.
+- **The AI cannot make up a number or a claim.** It only picks from a list of facts that code can prove. It never writes the sentence you read.
+- **The AI never sees your amounts.** It gets the names of the facts and the words of your question, with figures replaced by placeholders.
+- **The AI can still pick the wrong facts.** That is why the live site is [tested with real questions](#test-results).
+- **The site works without AI.** If the AI is busy or over its limit, code answers instead.
+- **It never tells you to buy or sell.** Code blocks those questions first, and the AI can decline the ones code misses.
 
 ## Checked in kdb+/q
 

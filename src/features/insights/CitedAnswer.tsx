@@ -98,7 +98,7 @@ export function CitedAnswer({ result }: { result: InsightsResponse }) {
 
       {!result.guardrail?.startsWith('refused:') && (
         <Meta>
-          {result.model.startsWith('cloudflare:') ? 'Numbers calculated by FinVision. Explained by AI.' : 'Numbers calculated by FinVision.'}
+          {result.model.startsWith('cloudflare:') ? 'AI chose which facts answer your question. FinVision calculated the numbers and wrote the sentences.' : 'Numbers calculated by FinVision.'}
         </Meta>
       )}
     </Wrap>
