@@ -96,11 +96,18 @@ with sync_playwright() as playwright:
                         "status": "failed", "lastAttempt": "2025-12-31T12:00:00Z",
                         "asOf": "2025-12-30", "count": 12, "missing": 1}]
         }))
+        page.route("**/api/system/ai-usage", lambda route: route.fulfill(json={
+            "state": "available", "dailyLimit": 500,
+            "daily": [{"date": f"2026-01-0{7 - i}", "calls": 12 if i == 0 else 0,
+                       "promptTokens": 1000 if i == 0 else 0, "completionTokens": 234 if i == 0 else 0}
+                      for i in range(7)]}))
         page.route("**/health", lambda route: route.fulfill(json={"status": "ok"}))
         page.goto(base + "/system-health")
         page.get_by_role("button", name="Refresh", exact=True).click()
         expect(page.get_by_text("Synthetic USD/CAD health fixture")).to_be_visible()
         expect(page.get_by_text("Responded", exact=True)).to_be_visible()
+        expect(page.get_by_text("12 of 500", exact=True)).to_be_visible()
+        expect(page.get_by_text("1,234", exact=True)).to_be_visible()
         expect(page.get_by_text("failed", exact=True)).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Health overflow: {width}"
         page.evaluate("window.scrollTo(0, 0)")

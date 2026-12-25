@@ -2,7 +2,7 @@ import { Card } from '@/components/primitives';
 import { Eyebrow, Muted, TableScroll, Workspace } from '@/components/layout/ResearchWorkspace';
 import { formatDate, formatTime } from '@/utils/format';
 import type { DataHealth } from '@/services/marketDatasets';
-import { runUrl, workflowUrl, type Observability, type Infrastructure } from '@/services/systemObservability';
+import { runUrl, workflowUrl, type AiUsage, type Observability, type Infrastructure } from '@/services/systemObservability';
 import styled from 'styled-components';
 
 const Stats=styled.div`
@@ -22,55 +22,69 @@ export function ApiMonitoringCard({observability,infrastructure}:{observability?
   const data=observability?.state==='available'?observability:undefined;
   const probe=infrastructure?.probes;
   const checked=probe?probe.successful+probe.failed:0;
-  return <Card title="API monitoring" description="Recorded requests and independent scheduled probes · rolling 7 days">
+  return <Card title="Speed and errors" description="How the site's server did in the last 7 days">
     <Workspace>
       {data?<><Stats>
-        <Stat label="Recorded requests" value={data.requests.toLocaleString()}/>
+        <Stat label="Requests" value={data.requests.toLocaleString()}/>
         <Stat label="Average response" value={ms(data.averageMs)}/>
-        <Stat label="P95 response" value={ms(data.p95Ms)}/>
-        <Stat label="5xx error rate" value={data.errorRatePct===null?'—':data.errorRatePct.toFixed(2)+'%'}/>
+        <Stat label="95% answered within" value={ms(data.p95Ms)}/>
+        <Stat label="Server error rate" value={data.errorRatePct===null?'—':data.errorRatePct.toFixed(2)+'%'}/>
       </Stats>
-      <Muted>{data.serverErrors} server errors · {data.clientErrors} client errors. First retained observation: {dateTime(data.firstObservation)}. Handler latency excludes telemetry writes and network transfer.</Muted>
-      {data.requests>0?<TableScroll><table><thead><tr><th>24-hour period ending</th><th>Requests</th><th>Mean latency</th><th>5xx</th></tr></thead><tbody>
+      <Muted>{data.serverErrors} server errors and {data.clientErrors} rejected requests since {dateTime(data.firstObservation)}. Times do not include the trip over the internet.</Muted>
+      {data.requests>0?<TableScroll><table><thead><tr><th>24 hours ending</th><th>Requests</th><th>Average time</th><th>Server errors</th></tr></thead><tbody>
         {data.daily.map(day=><tr key={day.start}><td>{dateTime(day.end)}</td><td>{day.requests}</td><td>{ms(day.averageMs)}</td><td>{day.serverErrors}</td></tr>)}
-      </tbody></table></TableScroll>:<Muted>No requests recorded yet. Latency and error rate are not estimated.</Muted>}
-      <Muted>Counts describe retained observations; failed telemetry writes, platform outages and older high-volume records may be missing.</Muted>
-      </>:<Muted>{!observability?'Loading request measurements…':observability.state==='not_configured'?'Persistent API monitoring is not configured.':'Persistent request measurements unavailable.'}</Muted>}
-      <div><Eyebrow>Sampled API uptime</Eyebrow>
-        {probe&&checked>0?<><h2>{(100*probe.successful/checked).toFixed(2)}% successful scheduled probes</h2>
-          <Muted>{probe.successful} passed / {checked} completed probes · {probe.failed} failed · {probe.other} pending or inconclusive. First: {dateTime(probe.first)} · Latest: {dateTime(probe.latest)}.</Muted>
-        </>:<Muted>{!infrastructure?'Loading external probe evidence…':probe?'No completed probes recorded in this window.':'External probe evidence unavailable.'}</Muted>}
-        {infrastructure?.stale&&<Muted>Last known probe evidence from {dateTime(infrastructure.fetchedAt)}; refresh failed.</Muted>}
-        <Muted>Probes target the public API every two hours. Missing runs and inconclusive outcomes are not counted; runner failures may affect the result. This is sampled availability, not continuous uptime.</Muted>
-        <a href={workflowUrl('api-availability.yml')}>View probe workflow</a>
+      </tbody></table></TableScroll>:<Muted>No requests recorded yet.</Muted>}
+      <Muted>Some requests may be missing, for example during an outage.</Muted>
+      </>:<Muted>{!observability?'Loading…':observability.state==='not_configured'?'Request counts are not set up.':'Request counts are not available right now.'}</Muted>}
+      <div><Eyebrow>Automatic checks</Eyebrow>
+        {probe&&checked>0?<><h2>{(100*probe.successful/checked).toFixed(2)}% of checks passed</h2>
+          <Muted>{probe.successful} of {checked} checks passed, {probe.failed} failed and {probe.other} did not finish. Latest: {dateTime(probe.latest)}.</Muted>
+        </>:<Muted>{!infrastructure?'Loading checks…':probe?'No finished checks in the last 7 days.':'Checks are not available right now.'}</Muted>}
+        {infrastructure?.stale&&<Muted>Could not refresh. Showing checks from {dateTime(infrastructure.fetchedAt)}.</Muted>}
+        <Muted>GitHub checks the server about every two hours, so a short outage between checks can be missed.</Muted>
+        <a href={workflowUrl('api-availability.yml')}>See all checks</a>
       </div>
     </Workspace>
   </Card>;
 }
+export function AiUsageCard({usage}:{usage?:AiUsage}){
+  const today=usage?.state==='available'?usage.daily[0]:undefined;
+  return <Card title="AI use" description="How much the AI has been used in the last 7 days">
+    {usage?.state==='available'&&today?<><Stats>
+      <Stat label="AI calls today" value={today.calls.toLocaleString()+' of '+usage.dailyLimit.toLocaleString()}/>
+      <Stat label="Tokens today" value={(today.promptTokens+today.completionTokens).toLocaleString()}/>
+    </Stats>
+    <TableScroll tabIndex={0} role="region" aria-label="AI use by day"><table><thead><tr><th>Day (UTC)</th><th>AI calls</th><th>Tokens in</th><th>Tokens out</th></tr></thead><tbody>
+      {usage.daily.map(day=><tr key={day.date}><td>{day.date}</td><td>{day.calls.toLocaleString()}</td><td>{day.promptTokens.toLocaleString()}</td><td>{day.completionTokens.toLocaleString()}</td></tr>)}
+    </tbody></table></TableScroll>
+    <Muted>After {usage.dailyLimit.toLocaleString()} AI calls in a day, FinVision answers without AI until midnight UTC. Only these totals are saved, never questions or amounts.</Muted>
+    </>:<Muted>{usage?'AI use is not available right now.':'Loading AI use…'}</Muted>}
+  </Card>;
+}
 export function InfrastructureCard({infrastructure}:{infrastructure?:Infrastructure}){
-  return <Card title="Infrastructure" description="Latest main-branch workflow runs · public GitHub Actions evidence">
-    {!infrastructure?<Muted>Loading workflow results…</Muted>:<TableScroll><table>
-      <thead><tr><th>Workflow</th><th>Status / result</th><th>Updated</th><th>Commit</th></tr></thead>
+  return <Card title="Latest releases and jobs" description="The most recent automatic jobs on GitHub">
+    {!infrastructure?<Muted>Loading jobs…</Muted>:<TableScroll><table>
+      <thead><tr><th>Job</th><th>Result</th><th>Updated</th><th>Commit</th></tr></thead>
       <tbody>{infrastructure.runs.map(item=><tr key={item.file}><td><a href={item.run?runUrl(item.run.id):workflowUrl(item.file)}>{item.name}</a></td>
         <td>{item.unavailable?'Unavailable':item.run?(item.run.conclusion??item.run.status).replace(/_/g,' '):'No runs'}</td>
         <td>{dateTime(item.run?.updated_at??null)}</td><td>{item.run?.head_sha.slice(0,7)??'—'}</td></tr>)}
-      {infrastructure.backend&&<tr><td><a href={'https://github.com/FarnazNK/finvision/commit/'+infrastructure.backend.sha}>Backend · Vercel check</a></td><td>{infrastructure.backend.state}</td><td>{dateTime(infrastructure.backend.updatedAt)}</td><td>{infrastructure.backend.sha.slice(0,7)}</td></tr>}
+      {infrastructure.backend&&<tr><td><a href={'https://github.com/FarnazNK/finvision/commit/'+infrastructure.backend.sha}>Server deployment</a></td><td>{infrastructure.backend.state}</td><td>{dateTime(infrastructure.backend.updatedAt)}</td><td>{infrastructure.backend.sha.slice(0,7)}</td></tr>}
       </tbody>
     </table></TableScroll>}
-    {infrastructure&&infrastructure.runs.some(item=>!item.unavailable)&&<Muted>{infrastructure.stale?'Last known evidence (refresh failed)':'Evidence fetched'}: {dateTime(infrastructure.fetchedAt)}. Cached for up to 10 minutes.</Muted>}
-    <Muted>GitHub results are independent of API health; the Vercel check reflects the current main commit, not an independent production probe. <a href="https://github.com/FarnazNK/finvision/actions">All workflow runs</a>.</Muted>
+    {infrastructure&&infrastructure.runs.some(item=>!item.unavailable)&&<Muted>{infrastructure.stale?'Could not refresh. Last checked':'Checked'}: {dateTime(infrastructure.fetchedAt)}. Updated every 10 minutes.</Muted>}
+    <Muted><a href="https://github.com/FarnazNK/finvision/actions">See all jobs</a></Muted>
   </Card>;
 }
 export function DatabaseMonitoringCard({observability,archive}:{observability?:Observability;archive?:DataHealth}){
   const db=observability?.state==='available'?observability.database:undefined;
   const rows=archive?.series.filter(series=>series.status!=='not_recorded').length;
-  return <Card title="Database health" description="Aggregate operational storage only">
+  return <Card title="Database" description="Storage totals only">
     {db?<Stats>
-      <Stat label="Request log rows" value={db.telemetryRows.toLocaleString()}/>
+      <Stat label="Saved requests" value={db.telemetryRows.toLocaleString()}/>
       <Stat label="Database size" value={db.storageBytes===null?'—':(db.storageBytes/1048576).toFixed(2)+' MiB'}/>
-      <Stat label="Last telemetry write" value={dateTime(db.lastTelemetryWrite)}/>
-    </Stats>:<Muted>{observability?'Database measurements unavailable.':'Loading database measurements…'}</Muted>}
-    {archive?.archiveConfigured&&<Muted>Official series with a recorded ingestion attempt: {rows} of {archive.series.length}. See dataset details below.</Muted>}
-    <Muted>Size is PostgreSQL database size, not Neon project quota. Last write refers only to the request log; private account rows and records are not exposed.</Muted>
+      <Stat label="Last saved" value={dateTime(db.lastTelemetryWrite)}/>
+    </Stats>:<Muted>{observability?'Database totals are not available right now.':'Loading…'}</Muted>}
+    {archive?.archiveConfigured&&<Muted>{rows} of {archive.series.length} datasets have been updated at least once. Details are below.</Muted>}
+    <Muted>No private account information is shown.</Muted>
   </Card>;
 }

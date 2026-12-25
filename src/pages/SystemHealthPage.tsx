@@ -3,10 +3,10 @@ import { z } from 'zod';
 import { Card } from '@/components/primitives';
 import { formatDate, formatTime } from '@/utils/format';
 import { API_BASE_URL } from '@/services/apiConfig';
-import { fetchObservability, fetchInfrastructure, type Observability, type Infrastructure } from '@/services/systemObservability';
-import { ApiMonitoringCard, InfrastructureCard, DatabaseMonitoringCard } from '@/features/system/SystemMonitoringCards';
+import { fetchAiUsage, fetchObservability, fetchInfrastructure, type AiUsage, type Observability, type Infrastructure } from '@/services/systemObservability';
+import { AiUsageCard, ApiMonitoringCard, InfrastructureCard, DatabaseMonitoringCard } from '@/features/system/SystemMonitoringCards';
 import { fetchDataHealth, fetchPipelineStatus, pipelineProviderRows, type DataHealth, type PipelineStatus } from '@/services/marketDatasets';
-import { Workspace, WorkspaceHeader, Eyebrow, TwoColumns, Action, TableScroll, Muted, Warning } from '@/components/layout/ResearchWorkspace';
+import { Workspace, WorkspaceHeader, Eyebrow, TwoColumns, Action, TableScroll, Muted } from '@/components/layout/ResearchWorkspace';
 
 const health = z.object({status:z.literal('ok')});
 type Probe = {outcome: 'Responded' | 'Unavailable'; checkedAt: string; duration: number};
@@ -17,6 +17,7 @@ export function SystemHealthPage() {
   const [archiveError,setArchiveError] = useState(false);
   const [pipeline,setPipeline]=useState<PipelineStatus>();
   const [observability,setObservability] = useState<Observability>();
+  const [aiUsage,setAiUsage] = useState<AiUsage>();
   const [infrastructure,setInfrastructure] = useState<Infrastructure>();
   const busyRef = useRef(false);
   async function refresh() {
@@ -25,7 +26,8 @@ export function SystemHealthPage() {
     setBusy(true); setArchiveError(false); setArchive(undefined);
     const archiveRequest = fetchDataHealth(AbortSignal.timeout(10000)).then(data=>({data}),()=>({data:undefined}));
     setPipeline(undefined);
-    setObservability(undefined); setInfrastructure(undefined);
+    setObservability(undefined); setInfrastructure(undefined); setAiUsage(undefined);
+    const aiUsageRequest = fetchAiUsage(AbortSignal.timeout(10000)).catch(()=>({state:'unavailable'} as const));
     const monitoringRequest = fetchObservability(AbortSignal.timeout(10000)).catch(()=>({state:'unavailable'} as const));
     const infrastructureRequest = fetchInfrastructure(AbortSignal.timeout(12000));
     const pipelineRequest=fetchPipelineStatus(AbortSignal.timeout(10000)).catch(()=>undefined);
@@ -39,6 +41,7 @@ export function SystemHealthPage() {
     const {data} = await archiveRequest;
     setPipeline(await pipelineRequest);
     setArchive(data); setArchiveError(!data);
+    setAiUsage(await aiUsageRequest);
     setObservability(await monitoringRequest);
     setInfrastructure(await infrastructureRequest);
     setBusy(false);
@@ -47,26 +50,26 @@ export function SystemHealthPage() {
   useEffect(() => { void refresh(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <Workspace>
     <WorkspaceHeader><div><Eyebrow>Status</Eyebrow><h1>System Health</h1><p>Whether the site, its data and its services are working.</p></div><Action disabled={busy} onClick={()=>void refresh()}>{busy?'Checking…':'Refresh'}</Action></WorkspaceHeader>
-    <Warning>Archive status is the last recorded ingestion attempt, not a live provider probe. Provider configuration is not connectivity. Aggregate verification rates are not collected.</Warning>
     <ApiMonitoringCard observability={observability} infrastructure={infrastructure}/>
+    <AiUsageCard usage={aiUsage}/>
     <InfrastructureCard infrastructure={infrastructure}/>
     <TwoColumns>
-      <Card title="Data pipelines" description="Which services answered">
-        <TableScroll><table><thead><tr><th>Component</th><th>Status</th><th>Observed at</th><th>Duration</th></tr></thead><tbody>
-          <tr><td>API health probe</td><td>{probe?.outcome ?? 'Not checked'}</td><td><Timestamp value={probe?.checkedAt}/></td><td>{probe ? probe.duration+' ms' : '—'}</td></tr>
-          {pipeline && pipelineProviderRows(pipeline).map(([name,status])=><tr key={name}><td>{name}</td><td>{status.replace(/_/g,' ')} (configuration only)</td><td>—</td><td>—</td></tr>)}
-          {!pipeline&&<tr><td>Provider configuration</td><td>Unavailable</td><td>—</td><td>—</td></tr>}
+      <Card title="Services" description="Which services answered">
+        <TableScroll><table><thead><tr><th>Service</th><th>Status</th><th>Checked at</th><th>Time taken</th></tr></thead><tbody>
+          <tr><td>FinVision API</td><td>{probe?.outcome ?? 'Not checked'}</td><td><Timestamp value={probe?.checkedAt}/></td><td>{probe ? probe.duration+' ms' : '—'}</td></tr>
+          {pipeline && pipelineProviderRows(pipeline).map(([name,status])=><tr key={name}><td>{name}</td><td>{status.replace(/_/g,' ')} (setup only, not a live check)</td><td>—</td><td>—</td></tr>)}
+          {!pipeline&&<tr><td>Data provider setup</td><td>Unavailable</td><td>—</td><td>—</td></tr>}
         </tbody></table></TableScroll>
         <Muted>Time is measured from your browser. A response does not mean every service behind it is healthy.</Muted>
       </Card>
       <DatabaseMonitoringCard observability={observability} archive={archive}/>
     </TwoColumns>
-    <Card title="Public market data ingestion" description="When each dataset was last updated">
+    <Card title="Market data updates" description="When each dataset was last updated">
       {archiveError && <p role="alert">Dataset status is not available right now.</p>}
       {!archive && !archiveError && <Muted>Loading dataset status…</Muted>}
       {archive && <>
-        <Muted>Archive: {archive.archiveConfigured ? 'Configured' : 'Not configured'}. The data may have changed since the last update.</Muted>
-        <TableScroll><table><thead><tr><th>Dataset</th><th>Last status</th><th>Last attempt</th><th>Observation</th><th>Rows</th><th>Missing</th></tr></thead><tbody>
+        <Muted>{archive.archiveConfigured ? 'These are the last saved updates.' : 'Saved updates are not set up.'}</Muted>
+        <TableScroll><table><thead><tr><th>Dataset</th><th>Last result</th><th>Last try</th><th>Latest data</th><th>Rows</th><th>Missing</th></tr></thead><tbody>
           {archive.series.map(row=><tr key={row.series}><td>{row.label}</td><td>{row.status.replace(/_/g,' ')}</td><td><Timestamp value={row.lastAttempt}/></td><td>{row.asOf ? formatDate(row.asOf + 'T00:00:00') : '—'}</td><td>{row.count}</td><td>{row.missing ?? '—'}</td></tr>)}
         </tbody></table></TableScroll>
       </>}
