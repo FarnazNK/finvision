@@ -27,14 +27,14 @@ No sign-in is needed. Personal accounts are turned off.
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     U["Your question"] --> C["Python calculates"]
     R["Bank of Canada rates"] --> C
     C --> M["Numbers are hidden"]
     M --> L["AI writes the explanation"]
     L --> V["Code checks the answer"]
     V --> A["Answer with real numbers and sources"]
-    V -. "Check fails or AI is unavailable" .-> F["Code writes the answer"]
+    V -. "If that fails" .-> F["Code writes the answer"]
 ```
 
 - **The AI never calculates.** Python works out every number, and each number in an answer links to its source.
