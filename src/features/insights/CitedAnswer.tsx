@@ -14,16 +14,16 @@ import type { Citation, InsightsResponse } from '@/services/schemas';
 type Figure = Citation & { text: string };
 
 const GUARDRAIL_LABELS: Record<string, string> = {
-  'refused:advice': 'Investment advice declined',
-  'refused:off_topic': 'Outside what this assistant covers',
-  'refused:injection': 'Instruction override blocked',
-  'fallback:offline': 'Offline mode: computed directly',
-  'fallback:api_error': 'Model unavailable: computed directly',
-  'fallback:timeout': 'Model timed out: computed directly',
-  'fallback:unverified_numbers': 'Model figures failed verification: computed directly',
-  'fallback:advice_in_output': 'Computed directly',
-  'fallback:step_limit': 'Computed directly',
-  'fallback:draft_rejected': 'Answered by code',
+  'refused:advice': 'Not something FinVision can advise on',
+  'refused:off_topic': 'Outside what FinVision covers',
+  'refused:injection': 'Question not accepted',
+  'fallback:offline': 'Answered without AI',
+  'fallback:api_error': 'Answered without AI',
+  'fallback:timeout': 'Answered without AI',
+  'fallback:unverified_numbers': 'Answered without AI',
+  'fallback:advice_in_output': 'Answered without AI',
+  'fallback:step_limit': 'Answered without AI',
+  'fallback:draft_rejected': 'Answered without AI',
   'unavailable:market_prices': 'Live prices unavailable: based on cost',
 };
 
@@ -39,12 +39,6 @@ const SOURCE_NAMES: Record<string, string> = {
 };
 export function sourceName(ref: string) { return SOURCE_NAMES[ref] ?? 'Calculation source'; }
 
-function formatSource(c: Figure) {
-  const tool = c.ref === 'portfolio_snapshot' ? 'portfolio input' : c.ref;
-  const value = c.value === null || c.value === undefined ? '' : ` = ${c.value}`;
-  return `${tool}${c.path ? ` → ${c.path}` : ''}${value}`;
-}
-
 export function guardrailLabel(guardrail?: string | null) {
   if (!guardrail) return null;
   return GUARDRAIL_LABELS[guardrail] ?? guardrail;
@@ -55,7 +49,6 @@ export function CitedAnswer({ result }: { result: InsightsResponse }) {
   const figures = result.citations.filter(
     (c): c is Figure => c.kind === 'figure' && !!c.text,
   );
-  const tools = result.citations.filter((c) => c.kind === 'metric').map((c) => c.ref);
   const label = guardrailLabel(result.guardrail);
 
   const index = new Map(figures.map((f, i) => [f.text, i]));
@@ -78,7 +71,7 @@ export function CitedAnswer({ result }: { result: InsightsResponse }) {
           const n = index.get(part);
           if (n === undefined) return <Fragment key={i}>{part}</Fragment>;
           return (
-            <Fig key={i} title={formatSource(figures[n])}>
+            <Fig key={i} title={sourceName(figures[n].ref)}>
               {part}
               <sup>
                 <a href={`#${id}-insight-src-${n + 1}`} aria-label={`source ${n + 1}`}>
@@ -91,20 +84,23 @@ export function CitedAnswer({ result }: { result: InsightsResponse }) {
       </p>
 
       {figures.length > 0 && (
-        <Sources aria-label="Sources for each figure">
-          {figures.map((f, i) => (
-            <li key={f.text} id={`${id}-insight-src-${i + 1}`}>
-              <strong>{f.text}</strong> · {sourceName(f.ref)}
-              <details><summary>Technical source</summary><code>{formatSource(f)}</code></details>
-            </li>
-          ))}
-        </Sources>
+        <Details>
+          <summary>Where these numbers come from</summary>
+          <Sources aria-label="Sources for each figure">
+            {figures.map((f, i) => (
+              <li key={f.text} id={`${id}-insight-src-${i + 1}`}>
+                <strong>{f.text}</strong> · {sourceName(f.ref)}
+              </li>
+            ))}
+          </Sources>
+        </Details>
       )}
 
-      <Meta>
-        model: {result.model}
-        {tools.length > 0 && ` · grounded in ${tools.map(sourceName).join(', ')}`}
-      </Meta>
+      {!result.guardrail?.startsWith('refused:') && (
+        <Meta>
+          {result.model.startsWith('cloudflare:') ? 'Numbers calculated by FinVision. Explained by AI.' : 'Numbers calculated by FinVision.'}
+        </Meta>
+      )}
     </Wrap>
   );
 }
@@ -135,6 +131,12 @@ const Flag = styled.div`
   font-size: 11px;
   border: 1px solid ${({ theme }) => theme.color.border};
   color: ${({ theme }) => theme.color.textMuted};
+`;
+
+const Details = styled.details`
+  margin-top: 12px;
+  font-size: 12px;
+  summary { cursor: pointer; }
 `;
 
 const Sources = styled.ol`

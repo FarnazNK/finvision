@@ -35,7 +35,7 @@ export function InvestmentReviewPanel() {
       if (!response.ok) throw new Error('Review failed');
       const result: unknown = await response.json();
       setReport(schema.parse(result)); setRaw(result); setReportDate(dates[dates.length - 1]);
-    } catch { setError('Review unavailable. No substitute results have been generated.'); }
+    } catch { setError('The review is not available right now.'); }
     finally { setBusy(false); }
   }
   function download() {

@@ -44,13 +44,19 @@ def answer(dates, prices):
             "annualVol": stdev(returns) * math.sqrt(252), "loss": AMOUNT * worst}
 
 
-def main():
+def download():
+    """Fetch the shared daily rates and save them for q."""
     dates, columns = align({name: fetch(series) for name, series in SERIES.items()})
     OUT.parent.mkdir(exist_ok=True)
     with OUT.open("w", newline="") as handle:
         writer = csv.writer(handle, lineterminator="\n")
         writer.writerow(["date", *columns])
         writer.writerows(zip(dates, *columns.values()))
+    return dates, columns
+
+
+def main():
+    dates, columns = download()
     print(f"Saved {len(dates)} rows to {OUT}\n\nAnswer key ({dates[0]} to {dates[-1]}):")
     for name, prices in columns.items():
         a = answer(dates, prices)

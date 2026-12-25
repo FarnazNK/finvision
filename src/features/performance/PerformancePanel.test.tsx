@@ -47,6 +47,6 @@ describe('PerformancePanel', () => {
     fetchMock.mockResolvedValue({ ok: false, json: async () => ({}) });
     renderWithProviders(<PerformancePanel />);
     await userEvent.click(screen.getByRole('button', { name: 'Calculate TWR and XIRR' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('No substitute results');
+    expect(await screen.findByRole('alert')).toHaveTextContent('not available right now');
   });
 });

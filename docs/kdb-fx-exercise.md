@@ -1,6 +1,6 @@
 # First q exercise: the biggest drop in real exchange rates
 
-Calculate in q what the [Risk Check](https://farnaznk.github.io/finvision/) shows, using the same Bank of Canada rates. The site and a separate Python answer key let you check your work. This is a learning exercise; the live app does not use kdb+.
+Calculate in q what the [Risk Check](https://farnaznk.github.io/finvision/) shows, using the same Bank of Canada rates. The site and a separate Python answer key let you check your work. The live app calculates in Python; Quant Lab shows a saved, dated q result next to it.
 
 ## 1. Install KDB-X (free Community Edition)
 
@@ -40,7 +40,11 @@ Start `q` in the repository root and work through these. In q, `%` divides and e
 
 Compare with the answer key, then with [the solution](../market_lab/q/fx_solution.q).
 
-## 4. Explain it out loud
+## 4. Show it on the site
+
+`python3 -m market_lab.kdb_report` downloads fresh rates, runs `market_lab/q/fx_check.q`, and saves the result for Quant Lab only if q and Python agree. Commit `src/data/kdbCheck.json` on a branch to publish it.
+
+## 5. Explain it out loud
 
 Interviewers ask why, not just how:
 

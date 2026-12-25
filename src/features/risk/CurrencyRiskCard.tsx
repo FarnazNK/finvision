@@ -137,11 +137,11 @@ export function CurrencyRiskCard() {
         <div>
           {failed ? (
             <>
-              <p role="alert">Published rates are unavailable. No substitute results were generated.</p>
+              <p role="alert">The rates are not available right now.</p>
               <Action variant="secondary" onClick={() => setAttempt((n) => n + 1)}>Try again</Action>
             </>
           ) : !report ? (
-            <p role="status">Loading published rates…</p>
+            <p role="status">Loading rates…</p>
           ) : !valid ? (
             <p role="status">Enter an amount of at least $1 and a limit of $0 or more.</p>
           ) : (
@@ -176,9 +176,9 @@ export function CurrencyRiskCard() {
           )}
           <Muted>
             Source: <a href="https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/" target="_blank" rel="noopener noreferrer">Bank of Canada</a>.
-            Your amount and limit stay in this browser unless you ask a question. Then FinVision&apos;s server uses
-            them for that answer. The AI model sees your words, with placeholders instead of figures. Information only,
-            not investment advice.
+            Your amount and limit stay in this browser unless you ask a question. Then
+            FinVision&apos;s server uses them to answer. The AI sees your question, but not your numbers.
+            Information only, not investment advice.
           </Muted>
           {report && valid && (
             <Ask onSubmit={(e: FormEvent) => { e.preventDefault(); void ask(question); }}>
