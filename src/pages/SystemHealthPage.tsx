@@ -46,32 +46,32 @@ export function SystemHealthPage() {
   }
   useEffect(() => { void refresh(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <Workspace>
-    <WorkspaceHeader><div><Eyebrow>Status</Eyebrow><h1>System Health</h1><p>Measured API activity, deployment evidence and public data health.</p></div><Action disabled={busy} onClick={()=>void refresh()}>{busy?'Checking…':'Refresh'}</Action></WorkspaceHeader>
+    <WorkspaceHeader><div><Eyebrow>Status</Eyebrow><h1>System Health</h1><p>Whether the site, its data and its services are working.</p></div><Action disabled={busy} onClick={()=>void refresh()}>{busy?'Checking…':'Refresh'}</Action></WorkspaceHeader>
     <Warning>Archive status is the last recorded ingestion attempt, not a live provider probe. Provider configuration is not connectivity. Aggregate verification rates are not collected.</Warning>
     <ApiMonitoringCard observability={observability} infrastructure={infrastructure}/>
     <InfrastructureCard infrastructure={infrastructure}/>
     <TwoColumns>
-      <Card title="Data pipelines" description="Available observations and integration gaps">
+      <Card title="Data pipelines" description="Which services answered">
         <TableScroll><table><thead><tr><th>Component</th><th>Status</th><th>Observed at</th><th>Duration</th></tr></thead><tbody>
           <tr><td>API health probe</td><td>{probe?.outcome ?? 'Not checked'}</td><td><Timestamp value={probe?.checkedAt}/></td><td>{probe ? probe.duration+' ms' : '—'}</td></tr>
           {pipeline && pipelineProviderRows(pipeline).map(([name,status])=><tr key={name}><td>{name}</td><td>{status.replace(/_/g,' ')} (configuration only)</td><td>—</td><td>—</td></tr>)}
           {!pipeline&&<tr><td>Provider configuration</td><td>Unavailable</td><td>—</td><td>—</td></tr>}
         </tbody></table></TableScroll>
-        <Muted>API response does not establish database, provider or pipeline health. Duration is browser round-trip time.</Muted>
+        <Muted>Time is measured from your browser. A response does not mean every service behind it is healthy.</Muted>
       </Card>
       <DatabaseMonitoringCard observability={observability} archive={archive}/>
     </TwoColumns>
-    <Card title="Public market data ingestion" description="Recorded archive status from the existing market data service">
-      {archiveError && <p role="alert">Public data health unavailable. No substitute status is shown.</p>}
-      {!archive && !archiveError && <Muted>Loading recorded ingestion status…</Muted>}
+    <Card title="Public market data ingestion" description="When each dataset was last updated">
+      {archiveError && <p role="alert">Dataset status is not available right now.</p>}
+      {!archive && !archiveError && <Muted>Loading dataset status…</Muted>}
       {archive && <>
-        <Muted>Archive: {archive.archiveConfigured ? 'Configured' : 'Not configured'}. Last recorded status is not a guarantee of current data freshness.</Muted>
+        <Muted>Archive: {archive.archiveConfigured ? 'Configured' : 'Not configured'}. The data may have changed since the last update.</Muted>
         <TableScroll><table><thead><tr><th>Dataset</th><th>Last status</th><th>Last attempt</th><th>Observation</th><th>Rows</th><th>Missing</th></tr></thead><tbody>
           {archive.series.map(row=><tr key={row.series}><td>{row.label}</td><td>{row.status.replace(/_/g,' ')}</td><td><Timestamp value={row.lastAttempt}/></td><td>{row.asOf ? formatDate(row.asOf + 'T00:00:00') : '—'}</td><td>{row.count}</td><td>{row.missing ?? '—'}</td></tr>)}
         </tbody></table></TableScroll>
       </>}
     </Card>
-    <Muted>Historical offline evidence: <a href="https://github.com/FarnazNK/finvision/blob/main/ai-service/evals/results-offline.md">evaluation results</a>. No live model or local MCP monitoring is collected.</Muted>
+    <Muted>AI test results: <a href="https://github.com/FarnazNK/finvision/blob/main/ai-service/evals/results-offline.md">see the latest saved run</a>.</Muted>
   </Workspace>;
 }
 

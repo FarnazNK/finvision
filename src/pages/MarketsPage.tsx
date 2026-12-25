@@ -22,9 +22,9 @@ export function MarketsPage() {
     <Page>
       <PageHeader>
         <div>
-          <Eyebrow>Applied AI &amp; Quantitative Research Workbench</Eyebrow>
+          <Eyebrow>Market data</Eyebrow>
           <Title>Market Explorer</Title>
-          <Subtitle>Published exchange rates, government bond yields, SEC filings, and opt-in live stock quotes.</Subtitle>
+          <Subtitle>Stock prices, exchange rates, government bond yields and company filings.</Subtitle>
         </div>
       </PageHeader>
 
@@ -34,7 +34,7 @@ export function MarketsPage() {
         {tab === 'fx' && <PublishedFxExplorer />}
         {tab === 'datasets' && <>
           <MarketDatasetPanel initialSeries="V39055" />
-          <Subtitle>Ingestion status for every dataset is on <Link to="/system-health">System status</Link>.</Subtitle>
+          <Subtitle>See when each dataset was last updated on <Link to="/system-health">System Health</Link>.</Subtitle>
         </>}
       </TabPanel>
     </Page>

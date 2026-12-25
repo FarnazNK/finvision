@@ -58,7 +58,7 @@ describe('CurrencyRiskCard', () => {
     }) });
     await userEvent.click(screen.getByRole('button', { name: 'Explain my result' }));
     expect(await screen.findByText(/The euro would have cost you/)).toBeInTheDocument();
-    expect(screen.getByText(/grounded in Currency risk check/)).toBeInTheDocument();
+    expect(screen.getByText(/Numbers calculated by FinVision/)).toBeInTheDocument();
     const [url, init] = fetchMock.mock.calls[1];
     expect(url).toBe('http://api.test/api/insights/currency-risk');
     expect(JSON.parse(init.body)).toEqual({ question: 'Explain my result', amount: 5000, limit: 200, days: 365 });
@@ -73,7 +73,7 @@ describe('CurrencyRiskCard', () => {
     expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled();
     fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ answer: 'I can only answer questions about this check.', model: 'guardrail', guardrail: 'refused:off_topic', citations: [] }) });
     await userEvent.type(screen.getByLabelText('Ask about your result'), 'How risky is the yen?{Enter}');
-    expect(await screen.findByText('Outside what this assistant covers')).toBeInTheDocument();
+    expect(await screen.findByText('Outside what FinVision covers')).toBeInTheDocument();
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).question).toBe('How risky is the yen?');
   });
 
@@ -100,7 +100,7 @@ describe('CurrencyRiskCard', () => {
   ])('shows no numbers when %s, and can retry', async (_, response) => {
     fetchMock.mockResolvedValueOnce(response);
     renderWithProviders(<CurrencyRiskCard />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('No substitute results');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The rates are not available right now.');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('row', { name: /Euro/ })).toBeInTheDocument();

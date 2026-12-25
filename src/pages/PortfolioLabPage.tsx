@@ -7,6 +7,7 @@ import { seedHoldings } from '@/services/seed';
 import { simulateHistory } from '@/services/priceModel';
 import { API_BASE_URL } from '@/services/apiConfig';
 import { ASSET_CLASS_LABEL, formatMoney, formatPercent } from '@/utils/format';
+import { KdbCheckCard } from '@/features/risk/KdbCheckCard';
 import { RiskDecisionPanel } from '@/features/risk/RiskDecisionPanel';
 import { InvestmentReviewPanel } from '@/features/risk/InvestmentReviewPanel';
 import { PerformancePanel } from '@/features/performance/PerformancePanel';
@@ -77,11 +78,11 @@ export function PortfolioLabPage() {
     const record = saved.find(item => item.id === id);
     if (!record) return;
     setSelected(id); setName(record.name); setSymbols(record.symbols); setWeights(record.weights.map(String));
-    setCapital(String(record.capital)); setPeriod(String(record.period)); setRebalance(String(record.rebalance)); setCost(String(record.cost)); setResult(undefined); setError(''); setSaveMessage('Loaded saved hypothetical portfolio.');
+    setCapital(String(record.capital)); setPeriod(String(record.period)); setRebalance(String(record.rebalance)); setCost(String(record.cost)); setResult(undefined); setError(''); setSaveMessage('Saved portfolio opened.');
   }
   function removeSaved() {
-    if (selected && writeSaved(saved.filter(item => item.id !== selected), 'Deleted saved hypothetical portfolio.')) {
-      setSelected(''); setSaveMessage('Deleted saved copy. Current unsaved model retained.');
+    if (selected && writeSaved(saved.filter(item => item.id !== selected), 'Saved portfolio deleted.')) {
+      setSelected(''); setSaveMessage('Saved portfolio deleted. Your current changes are still here.');
     }
   }
   function addAsset() {
@@ -108,15 +109,15 @@ export function PortfolioLabPage() {
       if (!response.ok) throw new Error('Backtest unavailable');
       const data = schema.parse(await response.json());
       setResult({data, capital:Number(capital), label: Number(period) + ' trading days · rebalanced every ' + rebalance + ' days · ' + cost + ' bps costs · ' + priceLabel});
-    } catch { setError('Backtest unavailable. No substitute results were generated.'); }
+    } catch { setError('The backtest is not available right now. Please try again.'); }
     finally { setBusy(false); }
   }
   const fixed = result?.data.walkForward.strategies.fixed;
   const reference = result?.data.walkForward.strategies.equal_weight;
   return <Workspace>
-    <WorkspaceHeader><div><Eyebrow>Quantitative Research</Eyebrow><h1>Quant Lab</h1><p>Build a hypothetical allocation, backtest it and save it in this browser · practice with simulated prices · USD</p></div><Controls><Action variant="secondary" disabled={busy} onClick={reset}>Reset sample</Action><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>save(true)}>Duplicate</Action><Button disabled={busy || !valid || !name.trim()} onClick={()=>save()}>Save changes</Button><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>downloadModel({mode:'synthetic',currency:'USD',portfolio:model(selected || 'export',name),backtest:result ?? null})}>Export</Action><Link to="/">Risk Check</Link></Controls></WorkspaceHeader>
-    <Warning>All changes are hypothetical. Saved models stay in this browser, not in an account. No trades or account changes.</Warning>
-    <Card title="Sample portfolio" description="Choose a saved hypothetical model, or edit the current model.">
+    <WorkspaceHeader><div><Eyebrow>Practice portfolio</Eyebrow><h1>Quant Lab</h1><p>Choose a mix of investments and see how it would have performed. Stock prices here are simulated, in US dollars.</p></div><Controls><Action variant="secondary" disabled={busy} onClick={reset}>Reset sample</Action><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>save(true)}>Duplicate</Action><Button disabled={busy || !valid || !name.trim()} onClick={()=>save()}>Save changes</Button><Action variant="secondary" disabled={busy || !valid || !name.trim()} onClick={()=>downloadModel({mode:'synthetic',currency:'USD',portfolio:model(selected || 'export',name),backtest:result ?? null})}>Export</Action><Link to="/">Risk Check</Link></Controls></WorkspaceHeader>
+    <Warning>Practice only. No real trades are made, and saved portfolios stay in this browser.</Warning>
+    <Card title="Sample portfolio" description="Open a saved portfolio or change this one.">
       <Form>
         <div><label htmlFor="saved-model">Saved portfolios</label><Select id="saved-model" disabled={busy} value={selected} onChange={e=>load(e.target.value)}><option value="">Sample / unsaved</option>{saved.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</Select></div>
         <div><label htmlFor="model-name">Portfolio name</label><Field id="model-name" maxLength={80} value={name} disabled={busy} onChange={e=>setName(e.target.value)}/></div>
@@ -125,29 +126,29 @@ export function PortfolioLabPage() {
       </Form>
     </Card>
     <TwoColumns>
-      <Card title="Holdings & weights" description="Set target weights for this simulation.">
+      <Card title="Holdings & weights" description="Choose how much of your money goes into each investment.">
         <Controls><Select aria-label="Asset to add" value={addSymbol} disabled={busy} onChange={e=>setAddSymbol(e.target.value)}><option value="">Choose an asset</option>{catalog.filter(h=>!symbols.includes(h.symbol)).map(h=><option key={h.symbol} value={h.symbol}>{h.symbol} · {h.name}</option>)}</Select><Action variant="secondary" disabled={busy || !addSymbol || symbols.includes(addSymbol)} onClick={addAsset}>Add asset</Action></Controls>
-        <Muted>Scroll the holdings table horizontally on narrow screens.</Muted>
         <TableScroll $minWidth={600} tabIndex={0} role="region" aria-label="Editable allocation table"><table><thead><tr><th>Asset</th><th>Asset class</th><th>Target weight (%)</th><th>Model value</th><th>Remove</th></tr></thead>
           <tbody>{assets.map((asset,i) => <tr key={asset.symbol}><td><strong>{asset.symbol}</strong><Muted>{asset.name}</Muted></td><td>{ASSET_CLASS_LABEL[asset.assetClass]}</td><td><Field style={{minWidth:72}} aria-label={asset.symbol + ' weight (%)'} type="number" min="0" max="100" step="0.1" disabled={busy} value={weights[i]} onChange={e => {setWeights(old => old.map((v,j) => i === j ? e.target.value : v)); setResult(undefined);}} /></td><td>{valid ? formatMoney(Number(capital)*Number(weights[i])/100,{currency:'USD'}) : '—'}</td><td><Action variant="secondary" size="sm" aria-label={'Remove '+asset.symbol} disabled={busy || symbols.length<=2} onClick={()=>removeAsset(i)}>×</Action></td></tr>)}</tbody>
           <tfoot><tr><th>Total weight</th><td></td><td>{Number.isFinite(sum) ? sum.toFixed(1) + '%' : 'Invalid'}</td><td>{valid ? formatMoney(Number(capital),{currency:'USD'}) : '—'}</td><td></td></tr></tfoot></table></TableScroll>
-        <Muted>{valid ? 'Weights add to 100%.' : 'Enter valid nonnegative weights totaling 100%, capital and transaction costs.'}</Muted>
+        <Muted>{valid ? 'Weights add to 100%.' : 'Weights must add to 100%. Check the investment amount and trading cost too.'}</Muted>
       </Card>
-      <Card title="Analysis settings" description="Configure before running the backtest.">
+      <Card title="Analysis settings" description="Choose your settings, then run the test.">
         <Form>
           <label htmlFor="lab-capital">Initial investment (USD)<Field id="lab-capital" type="number" min="1" max="1000000000" value={capital} disabled={busy} onChange={e=>{setCapital(e.target.value);setResult(undefined);}} /></label>
           <label htmlFor="lab-period">Backtest period<Select id="lab-period" value={period} disabled={busy} onChange={e=>{setPeriod(e.target.value);setResult(undefined);}}><option value="126">6 months (126 trading days)</option><option value="252">1 year (252 trading days)</option></Select></label>
           <label htmlFor="lab-rebalance">Rebalancing<Select id="lab-rebalance" value={rebalance} disabled={busy} onChange={e=>{setRebalance(e.target.value);setResult(undefined);}}><option value="21">Monthly (every 21 trading days)</option><option value="63">Quarterly (every 63 trading days)</option></Select></label>
           <label htmlFor="lab-cost">Transaction cost (basis points)<Field id="lab-cost" type="number" min="0" max="500" value={cost} disabled={busy} onChange={e=>{setCost(e.target.value);setResult(undefined);}} /></label>
-          <Muted>Compared with an equal-weight portfolio using the same prices and costs. Uses simulated prices, not historical market returns.</Muted>
+          <Muted>Your mix is compared with splitting the money equally. Prices are simulated, not real market history.</Muted>
           <Action disabled={!valid || busy} onClick={()=>void run()}>{busy?'Running backtest…':'Run backtest'}</Action>
           {error && <p role="alert">{error}</p>}
         </Form>
       </Card>
     </TwoColumns>
-    <Card title="Backtest results" description={result?.label ?? 'Run a backtest to see calculated results. No sample result is prefilled.'}>
-      {fixed && reference && result ? <TableScroll><table><thead><tr><th>Strategy</th><th>Total return</th><th>Annual volatility</th><th>Max drawdown</th><th>Sharpe ratio</th></tr></thead><tbody>{[['Target weights',fixed.metrics],['Equal weight',reference.metrics]].map(([name,m])=>{const v=m as z.infer<typeof metrics>;return <tr key={String(name)}><td>{String(name)}</td><td>{formatPercent(v.totalReturn)}</td><td>{formatPercent(v.annualizedVolatility)}</td><td>{formatPercent(v.maxDrawdown)}</td><td>{v.sharpeRatio?.toFixed(2) ?? 'Unavailable'}</td></tr>;})}</tbody></table><Muted>Modeled ending value: {formatMoney(result.capital*(1+fixed.metrics.totalReturn),{currency:'USD'})}. Past results do not predict future performance.</Muted></TableScroll> : <Muted>Results not calculated.</Muted>}
+    <Card title="Backtest results" description={result?.label ?? 'Run the backtest to see your results.'}>
+      {fixed && reference && result ? <TableScroll><table><thead><tr><th>Strategy</th><th>Total return</th><th>Annual volatility</th><th>Max drawdown</th><th>Sharpe ratio</th></tr></thead><tbody>{[['Target weights',fixed.metrics],['Equal weight',reference.metrics]].map(([name,m])=>{const v=m as z.infer<typeof metrics>;return <tr key={String(name)}><td>{String(name)}</td><td>{formatPercent(v.totalReturn)}</td><td>{formatPercent(v.annualizedVolatility)}</td><td>{formatPercent(v.maxDrawdown)}</td><td>{v.sharpeRatio?.toFixed(2) ?? 'Unavailable'}</td></tr>;})}</tbody></table><Muted>Ending value: {formatMoney(result.capital*(1+fixed.metrics.totalReturn),{currency:'USD'})}. Past results do not predict future performance.</Muted></TableScroll> : <Muted>No results yet.</Muted>}
     </Card>
-    <details><summary>More analyses: risk, investment review and cash-flow performance (fixed synthetic examples)</summary><Workspace><Muted>These existing analyses use their own fixed synthetic portfolios, not the edited weights above.</Muted><RiskDecisionPanel/><InvestmentReviewPanel/><PerformancePanel/></Workspace></details>
+    <KdbCheckCard/>
+    <details><summary>More examples</summary><Workspace><Muted>These examples use their own sample portfolios with simulated prices, not the weights you set above.</Muted><RiskDecisionPanel/><InvestmentReviewPanel/><PerformancePanel/></Workspace></details>
   </Workspace>;
 }

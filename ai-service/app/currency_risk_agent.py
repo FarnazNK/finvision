@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass
 
 from . import cloudflare_ai, guardrails, privacy
-from .llm import FALLBACK_NOTE, MASKED_PROMPT, _drop_repeated_percent
+from .llm import MASKED_PROMPT, _drop_repeated_percent
 from .schemas import Citation, InsightsResponse, PortfolioSnapshot
 
 logger = logging.getLogger("finvision.currency_risk")
@@ -203,15 +203,15 @@ def _assumption(scenario: Scenario, check: dict) -> str:
     """State the inputs whenever they differ from the ones on the page."""
     if not scenario.changed:
         return ""
-    return (f"Using {check['amount']:,.2f} CAD, a limit of {check['limit']:,.2f} CAD and the "
-            f"{_PERIODS[scenario.days]}: ")
+    return (f"This uses {check['amount']:,.2f} CAD, a limit of {check['limit']:,.2f} CAD and rates from the "
+            f"{_PERIODS[scenario.days]}. ")
 
 
 def _by_code(body: str, check: dict, reason: str | None = None) -> InsightsResponse:
     verified = guardrails.verify_numbers(body, [(TOOL, check)], _NO_HOLDINGS)
     assert verified.ok, "answers written by code must verify"
     return InsightsResponse(
-        answer=f"{body} ({_NOTES.get(reason) or FALLBACK_NOTE[reason]})" if reason else body,
+        answer=body,
         citations=[Citation(kind="metric", ref=TOOL), *verified.citations],
         model="offline-fallback" if reason == "offline" else "deterministic",
         guardrail=f"fallback:{reason}" if reason else None,
@@ -244,9 +244,6 @@ def _changes(question: str, check: dict) -> str:
 _MEANINGS = ("The biggest drop is the largest fall from a high point to a later low point in the period. "
              "Your loss is that percentage of your amount, as if you had exchanged your money at the high point. "
              "If the loss is more than the limit you entered, it is above your limit.")
-
-
-_NOTES = {"draft_rejected": "Written by code, because the AI's wording did not pass FinVision's checks."}
 
 
 def refuse(reason: str) -> InsightsResponse:

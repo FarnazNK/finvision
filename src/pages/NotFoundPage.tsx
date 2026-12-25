@@ -10,7 +10,7 @@ export function NotFoundPage() {
       <Title>Page not found</Title>
       <Hint>The page you were looking for has moved or doesn't exist.</Hint>
       <Button variant="primary" onClick={() => navigate('/')}>
-        Back to workbench
+        Back to Risk Check
       </Button>
     </Wrap>
   );

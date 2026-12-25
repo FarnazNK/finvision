@@ -55,7 +55,7 @@ export function RiskDecisionPanel() {
       setError('Some analytics are unavailable. Try again; no results are estimated in their place.');
     } finally { setBusy(false); }
   }
-  return <Card title="Investment risk and decision support" description="Fixed synthetic USD portfolio · simulated prices · not investment advice">
+  return <Card title="Investment risk and decision support" description="Sample portfolio with simulated prices in US dollars. Not investment advice.">
     <Panel>
     <RunButton type="button" disabled={busy} onClick={() => { void calculate(); }}>{busy ? 'Calculating…' : 'Calculate risk and efficient frontier'}</RunButton>
     {error && <p role="alert">{error}</p>}
@@ -69,7 +69,7 @@ export function RiskDecisionPanel() {
       <ChartArea aria-label="Efficient frontier chart"><ResponsiveContainer width="100%" height={260}><ScatterChart margin={{ top: 12, right: 20, bottom: 20, left: 0 }}><CartesianGrid strokeDasharray="3 3" /><XAxis type="number" dataKey="volatility" name="Volatility" tickFormatter={percent} label={{ value: 'Risk (volatility)', position: 'insideBottom', offset: -12 }} /><YAxis type="number" dataKey="expectedReturn" name="Expected return" tickFormatter={percent} /><Tooltip formatter={(value: number) => percent(value)} /><Scatter name="Efficient frontier" data={optimization.frontier} fill="#169b76" line /><Scatter name="Minimum variance" data={[optimization.minVariance]} fill="#3479f6" /><Scatter name="Maximum Sharpe" data={[optimization.maxSharpe]} fill="#e5a43d" /></ScatterChart></ResponsiveContainer></ChartArea>
       <details><summary>Efficient frontier points</summary><table><thead><tr><th>Modeled return</th><th>Volatility</th></tr></thead><tbody>{optimization.frontier.map((p, i) => <tr key={i}><td>{percent(p.expectedReturn)}</td><td>{percent(p.volatility)}</td></tr>)}</tbody></table></details>
     </>}
-    {explanation && <><h3>Portfolio risk insights</h3><p>Deterministic explanation, with cited quantitative results.</p><CitedAnswer result={explanation} /></>}
+    {explanation && <><h3>Portfolio risk insights</h3><CitedAnswer result={explanation} /></>}
     <h3>Equity market stress scenario</h3>
     <label>Equity price shock (%) <input type="range" min="-50" max="0" value={shock} onChange={e => setShock(Number(e.target.value))} /> {shock}%</label>
     <p>Estimated immediate change: {money(equity * shock / 100)} ({percent(equity * shock / 100 / total)}). Other prices and FX held constant.</p>

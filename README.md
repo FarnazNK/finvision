@@ -32,7 +32,7 @@ Test counts refer to the completed [December 24, 2026 CI baseline](https://githu
 | --- | --- |
 | **[Risk Check](https://farnaznk.github.io/finvision/)** | Enter an amount and a loss limit, see what the biggest drop in published USD, EUR and GBP rates would have cost, and ask questions about the result. Code calculates; the AI explains and its answers are checked. |
 | **[Market Explorer](https://farnaznk.github.io/finvision/markets)** | Research stocks and ETFs through opt-in market widgets; explore official FX, government yields, SEC filings and local CSV price series. |
-| **[Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab)** | Build and save hypothetical allocations, compare walk-forward strategies with transaction costs, export results and explore risk and performance examples. |
+| **[Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab)** | Build and save hypothetical allocations, compare walk-forward strategies with transaction costs, export results and explore risk and performance examples. Also shows a saved [kdb+/q check](docs/kdb-fx-exercise.md) of the currency results next to Python's. |
 | **[System Health](https://farnaznk.github.io/finvision/system-health)** | Inspect aggregate API latency, errors, sampled availability, deployment evidence and dataset ingestion health. |
 
 No sign-in is needed, and the site stores no personal accounts. The API contains an account and saved-holdings module with ownership checks, off by default (`FINVISION_ENABLE_ACCOUNTS`).

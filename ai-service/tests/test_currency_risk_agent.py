@@ -102,7 +102,7 @@ def test_what_if_answer_states_its_inputs(cloudflare):
                "above your limit. The US dollar would have cost {{F8}}, above your limit.")
     result = ask("What if I had $10,000?", Scenario(10000, 200, 365, True), fx_loss_check(REPORT, 10000, 200))
     assert result.guardrail is None
-    assert result.answer.startswith("Using 10,000.00 CAD, a limit of 200.00 CAD and the last year: The euro")
+    assert result.answer.startswith("This uses 10,000.00 CAD, a limit of 200.00 CAD and rates from the last year. The euro")
     assert "584.19 CAD" in result.answer
     assert json.loads(sent[0]["messages"][1]["content"])["question"] == "Explain this result."
 

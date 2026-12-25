@@ -16,7 +16,7 @@ interface NavItem {
 
 const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
-    label: 'Workbench',
+    label: 'Menu',
     items: [
       { to: '/', label: 'Risk Check', icon: iconShield() },
       { to: '/markets', label: 'Market Explorer', icon: iconChart() },
@@ -239,7 +239,7 @@ function iconPulse() {
 
 const GroupLabel = styled.li`list-style: none; color: ${({ theme }) => theme.color.textMuted}; text-transform: uppercase; font-size: 11px; font-weight: 600; padding: 0 8px 8px;`;
 function SidebarNote() {
-  return <p>Applied AI &amp; Quantitative Research Workbench. Published FX, yields, filings, deterministic quant models, and masked AI insights.</p>;
+  return <p>See what market drops could mean for your money, using real published rates.</p>;
 }
 
 const Footer = styled.div`border-top: 1px solid ${({ theme }) => theme.color.border}; padding: 12px 4px; font-size: 12px; color: ${({ theme }) => theme.color.textMuted}; p { margin-bottom: 0; }`;

@@ -32,7 +32,7 @@ export function PerformancePanel() {
       setReport(performanceSchema.parse(await response.json()));
       setInput(body);
     } catch {
-      setError('Performance results are unavailable. No substitute results have been generated.');
+      setError('The performance results are not available right now.');
     } finally { setBusy(false); }
   }
   const flows = input ? input.flows.map((f, i) => ({ date: input.dates[i], flow: f, value: input.values[i] })).filter((r) => r.flow !== 0) : [];
