@@ -40,6 +40,7 @@ from .market_catalog import today as market_today
 from sqlalchemy.exc import SQLAlchemyError
 from .observability import RequestMetricsMiddleware, request_metrics
 from .request_telemetry import telemetry_store
+from . import usage_limits
 from .infrastructure import infrastructure_cache
 from .persistence import HoldingRecord, SessionLocal, UserRecord
 from .rag import Document, InMemoryRetriever
@@ -175,15 +176,29 @@ def require_insights_access(authorization: str | None = Header(default=None)) ->
         raise HTTPException(status_code=402, detail="FinVision Pro is required for AI insights")
 
 
+def client_address(request: Request) -> str:
+    # Vercel overwrites this header with the visitor's address. Anywhere else the
+    # caller could forge it, so only the connection itself is trusted.
+    if os.getenv("VERCEL"):
+        forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        if forwarded:
+            return forwarded
+    return request.client.host if request.client else "unknown"
+
+
 def enforce_rate_limit(request: Request) -> None:
+    """Checked in this server copy first, then in the count that all copies share."""
     now = time.monotonic()
-    window = _requests[request.client.host if request.client else "unknown"]
+    address = client_address(request)
+    window = _requests[address]
     while window and now - window[0] >= 60:
         window.popleft()
     limit = int(os.getenv("FINVISION_RATE_LIMIT", "30"))
     if len(window) >= limit:
         raise HTTPException(status_code=429, detail="Rate limit exceeded")
     window.append(now)
+    if not usage_limits.allow_request(address, limit):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded")
 
 
 @app.get("/", include_in_schema=False)
@@ -218,6 +233,17 @@ def system_observability(_: None = Depends(enforce_rate_limit)) -> dict:
         return {"state": "not_configured"}
     try:
         return telemetry_store.summary()
+    except SQLAlchemyError:
+        return {"state": "unavailable"}
+
+
+@app.get("/api/system/ai-usage")
+def system_ai_usage(_: None = Depends(enforce_rate_limit)) -> dict:
+    """Daily totals only: AI calls and tokens, never questions or amounts."""
+    if usage_limits.usage_store is None:
+        return {"state": "not_configured"}
+    try:
+        return usage_limits.usage_store.summary(usage_limits.ai_daily_limit())
     except SQLAlchemyError:
         return {"state": "unavailable"}
 

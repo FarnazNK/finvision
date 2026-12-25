@@ -25,6 +25,20 @@ export async function fetchObservability(signal:AbortSignal):Promise<Observabili
   return parseResponse(observabilitySchema,await response.json(),path);
 }
 
+export const aiUsageSchema=z.discriminatedUnion('state',[
+  z.object({state:z.literal('available'),dailyLimit:count,
+    daily:z.array(z.object({date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),calls:count,promptTokens:count,completionTokens:count})).length(7)}),
+  z.object({state:z.literal('not_configured')}),z.object({state:z.literal('unavailable')}),
+]);
+export type AiUsage=z.infer<typeof aiUsageSchema>;
+
+export async function fetchAiUsage(signal:AbortSignal):Promise<AiUsage> {
+  const path='/api/system/ai-usage';
+  const response=await fetch(API_BASE_URL+path,{signal,cache:'no-store'});
+  if(!response.ok)throw new Error('AI usage unavailable');
+  return parseResponse(aiUsageSchema,await response.json(),path);
+}
+
 const repo='FarnazNK/finvision';
 const runSchema=z.object({
   id:z.number().int().positive(),status:z.string(),conclusion:z.string().nullable(),
