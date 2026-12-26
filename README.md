@@ -42,6 +42,14 @@ flowchart TD
 - **The site works without AI.** If the AI is busy or over its limit, code answers instead.
 - **It never tells you to buy or sell.** Code blocks those questions first, and the AI can decline the ones code misses.
 
+### Follow-ups and the agent team
+
+- **Memory:** you can ask "and the pound?" after a question. Your browser keeps the last three questions on the page. FinVision does not save them.
+- **Agent team:** questions about bond yields go to a planner, then a currency agent and a bond agent work at the same time. The page shows what each one did.
+- **Agents never pass text to each other.** Each picks from its own list of facts, and code checks and writes the answer. If an agent fails, code does its job.
+
+[Agent team](ai-service/app/risk_team.py) · [Single agent and memory](ai-service/app/currency_risk_agent.py) · [Test questions](ai-service/evals/live_cases.json)
+
 ## Checked in kdb+/q
 
 The currency results are calculated twice, once in Python and once in q, from the same 249 daily rates. All six results match.
@@ -76,22 +84,22 @@ This is a saved result from KDB-X 5.0, run on December 24, 2026. The website its
 
 ## Test results
 
-**Real AI on the live site, with questions it had not been tuned on:**
+**Real AI on the live site, with questions the prompts were not tuned on:**
 
 | Check | Score |
 | --- | --- |
-| Answers with the right facts | 10 of 12 |
-| Declines advice, forecasts, causes and tricks | 11 of 12 |
-| **Total** | **21 of 24** |
+| Single questions | 22 of 24 |
+| Follow-ups and the agent team | 16 of 16 |
+| **Total** | **38 of 40** |
 
-One [run on December 25, 2026](https://github.com/FarnazNK/finvision/actions/runs/51870743921), median AI time 0.6 seconds. It is a small set, so treat it as a check, not a guarantee. The three misses: it left currencies out of a summary, declined a fair question about whether the loss was real, and answered a request for a tweet with plain facts. A smaller model and simpler prompt first scored [12 of 24](https://github.com/FarnazNK/finvision/actions/runs/51868303008) on an earlier set. The test [runs every week](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml).
+One [run on December 25, 2026](https://github.com/FarnazNK/finvision/actions/runs/51877956736). It is a small set, so treat it as a check, not a guarantee. The two misses: it declined a fair question about whether the loss was real, and answered a request for a tweet with plain facts. The first version scored [12 of 24](https://github.com/FarnazNK/finvision/actions/runs/51868303008) on an earlier set. The test [runs every week](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml).
 
 **Automatic tests:**
 
 | Check | Result |
 | --- | --- |
-| Frontend tests | 161 passed |
-| Backend tests | 498 passed |
+| Frontend tests | 162 passed |
+| Backend tests | 529 passed |
 | AI test questions, run without a live model | 20 of 20 passed |
 | Customer figures reaching the AI in the [privacy test](ai-service/tests/test_privacy.py) | 38 without masking, 0 with masking |
 
