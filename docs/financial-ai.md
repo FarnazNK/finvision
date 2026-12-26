@@ -14,7 +14,7 @@ The older bounded Anthropic-compatible tool loop remains for explicit local eval
 
 ### Risk Check answers
 
-On the live Risk Check, the model does not write text. It receives the names of the facts code can state and the masked question, and returns the names that answer it, or declines. Code checks the choice and writes the sentences. Unusable choices are replaced by code's own. See the [agent](../ai-service/app/currency_risk_agent.py).
+On the live Risk Check, `@cf/openai/gpt-oss-20b` chooses facts and does not write text. It receives the names of the facts code can state and the masked question, and returns the names that answer it, or declines. Code checks the choice and writes the sentences. Unusable choices are replaced by code's own. See the [agent](../ai-service/app/currency_risk_agent.py).
 
 `python -m evals.live unseen` asks the live site 24 questions that were not used to write the prompt and scores the choices. It runs weekly in [Live AI scores](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml).
 

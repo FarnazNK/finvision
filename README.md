@@ -76,14 +76,26 @@ This is a saved result from KDB-X 5.0, run on December 24, 2026. The website its
 
 ## Test results
 
+**Real AI on the live site, with questions it had not been tuned on:**
+
+| Check | Score |
+| --- | --- |
+| Answers with the right facts | 10 of 12 |
+| Declines advice, forecasts, causes and tricks | 11 of 12 |
+| **Total** | **21 of 24** |
+
+One [run on December 25, 2026](https://github.com/FarnazNK/finvision/actions/runs/51870743921), median AI time 0.6 seconds. It is a small set, so treat it as a check, not a guarantee. The three misses: it left currencies out of a summary, declined a fair question about whether the loss was real, and answered a request for a tweet with plain facts. A smaller model and simpler prompt first scored [12 of 24](https://github.com/FarnazNK/finvision/actions/runs/51868303008) on an earlier set. The test [runs every week](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml).
+
+**Automatic tests:**
+
 | Check | Result |
 | --- | --- |
 | Frontend tests | 161 passed |
-| Backend tests | 473 passed, 1 skipped |
+| Backend tests | 498 passed |
 | AI test questions, run without a live model | 20 of 20 passed |
 | Customer figures reaching the AI in the [privacy test](ai-service/tests/test_privacy.py) | 38 without masking, 0 with masking |
 
-From the [December 25, 2026 test run](https://github.com/FarnazNK/finvision/actions/runs/51831450014). [Browser tests](https://github.com/FarnazNK/finvision/actions/runs/51831450002) and [security checks](https://github.com/FarnazNK/finvision/actions/runs/51831449957) passed on the same version.
+Run on December 25, 2026. See the latest [test runs](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml).
 
 ## Built with
 
