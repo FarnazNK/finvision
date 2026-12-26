@@ -20,7 +20,7 @@ services:
       - DATABASE_URL=${DATABASE_URL:-postgresql+psycopg://finvision:finvision@postgres:5432/finvision}
       - FINNHUB_API_KEY=${FINNHUB_API_KEY:-}
       - FINVISION_RATE_LIMIT=${FINVISION_RATE_LIMIT:-30}
-      - FINVISION_AI_DAILY_LIMIT=${FINVISION_AI_DAILY_LIMIT:-500}
+      - FINVISION_AI_DAILY_LIMIT=${FINVISION_AI_DAILY_LIMIT:-280}
       - FINVISION_REQUEST_TIMEOUT=${FINVISION_REQUEST_TIMEOUT:-20}
     volumes:
       - finvision-data:/app/data
