@@ -129,12 +129,16 @@ def _bond_agent(question: str, history: list[str], check: dict) -> tuple[list[st
     return [name for name in menu if name in chosen], "Bond agent"
 
 
+def _currencies_by_code(question: str, history: list[str], check: dict) -> list[str]:
+    asked = currency._subject(question, history)
+    return [f"loss_{row['symbol']}" for row in check["currencies"] if not asked or row["symbol"] in asked]
+
+
 def _currency_agent(question: str, scenario, history: list[str], check: dict) -> tuple[list[str], str]:
     chosen, _ = currency.choose_currency_facts(
         question, scenario, check, history, " (Another agent covers bond yields. Pick only for the currency part.)", TIMEOUT)
     if chosen is None:
-        asked = currency._subject(question, history)
-        return [f"loss_{row['symbol']}" for row in check["currencies"] if not asked or row["symbol"] in asked], "Code"
+        return _currencies_by_code(question, history, check), "Code"
     return chosen, "Currency agent"
 
 
@@ -153,8 +157,7 @@ def answer_as_team(question: str, scenario, history: list[str], load_currencies:
         check = load_currencies()
         if ai:
             return check, *_currency_agent(question, scenario, history, check)
-        asked = currency._subject(question, history)
-        return check, [f"loss_{r['symbol']}" for r in check["currencies"] if not asked or r["symbol"] in asked], "Code"
+        return check, _currencies_by_code(question, history, check), "Code"
 
     def bonds():
         check = load_yields()
@@ -163,6 +166,14 @@ def answer_as_team(question: str, scenario, history: list[str], load_currencies:
     with ThreadPoolExecutor(2) as pool:
         running = {name: pool.submit(work) for name, work in (("currency", currencies), ("bonds", bonds)) if name in jobs}
         done = {name: future.result() for name, future in running.items()}
+
+    # One agent of two saying "not my topic" would silently drop half the answer, so code does its job.
+    off_topic = [name for name, (_, chosen, _) in done.items() if chosen == ["decline_other"]]
+    if len(done) == 2 and len(off_topic) == 1:
+        name = off_topic[0]
+        check = done[name][0]
+        done[name] = check, (_currencies_by_code(question, history, check) if name == "currency"
+                             else _bonds_by_code(question)), "Code"
 
     steps = [InsightStep(agent=planner, did="Chose who should answer: " + " and ".join(
         {"currency": "currency drops", "bonds": "bond yields"}[name] for name in done))]
