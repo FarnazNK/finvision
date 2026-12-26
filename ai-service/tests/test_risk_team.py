@@ -144,6 +144,13 @@ def test_any_agent_can_decline(agents, picks, guardrail):
     assert team("Tell me about euros and bond yields").guardrail == guardrail
 
 
+@pytest.mark.parametrize("wrong", ["currency", "bonds"])
+def test_half_an_answer_is_never_dropped(agents, wrong):
+    agents(**{"planner": ["currency", "bonds"], "currency": ["loss_EUR"], "bonds": ["level_10Y"], wrong: ["decline_other"]})
+    result = team("Compare my euro loss with bond yields")
+    assert "292.10 CAD" in result.answer and "3.73%" in result.answer and result.answer.endswith(SEPARATE)
+
+
 def test_a_named_bond_length_is_the_one_answered(agents):
     agents(planner=["bonds"], bonds=["level_2Y"])
     assert "10-year government bond yield was 3.73%" in team("What is the 10-year yield?").answer
