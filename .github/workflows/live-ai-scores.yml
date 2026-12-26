@@ -8,6 +8,14 @@ on:
         type: choice
         options: [unseen team_unseen, unseen, practice, team_unseen, team_practice]
         default: unseen team_unseen
+  # After an AI change is released, not only once a week.
+  push:
+    branches: [main]
+    paths:
+      - ai-service/app/currency_risk_agent.py
+      - ai-service/app/risk_team.py
+      - ai-service/app/cloudflare_ai.py
+      - ai-service/app/guardrails.py
   schedule:
     - cron: "17 14 * * 1"
 
@@ -26,6 +34,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r ai-service/requirements.txt
+      - name: Wait for the release to go live
+        if: github.event_name == 'push'
+        run: sleep 240
       - name: Ask the live site
         working-directory: ai-service
         env:

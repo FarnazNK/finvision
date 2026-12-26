@@ -1,0 +1,22 @@
+name: Release review
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  release-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest ops.test_release_review
+      - run: python3 -m ops.release_review
+        env:
+          GH_TOKEN: ${{ github.token }}
