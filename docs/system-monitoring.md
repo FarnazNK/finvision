@@ -1,5 +1,7 @@
 # Production System Health
 
+Goals, alerts and the on-call guide are in [on-call.md](on-call.md).
+
 No new service or paid subscription. The public System Health page shows anonymous API measurements and public GitHub Actions evidence.
 
 - The existing PostgreSQL `DATABASE_URL` is used for a separate best-effort telemetry pool. The `api_request_observations` table initializes lazily. No credentials are added. SQLite is not implicitly used in production.

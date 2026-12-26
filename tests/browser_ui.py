@@ -96,6 +96,9 @@ with sync_playwright() as playwright:
                         "status": "failed", "lastAttempt": "2025-12-31T12:00:00Z",
                         "asOf": "2025-12-30", "count": 12, "missing": 1}]
         }))
+        page.route("**/api/system/slo", lambda route: route.fulfill(json={"windowDays": 7, "goals": [
+            {"key": "success", "name": "Requests answered without a server error", "target": "99% or more",
+             "now": "98.65%", "status": "missed"}]}))
         page.route("**/api/system/ai-usage", lambda route: route.fulfill(json={
             "state": "available", "dailyLimit": 500,
             "daily": [{"date": f"2026-01-0{7 - i}", "calls": 12 if i == 0 else 0,
@@ -107,6 +110,7 @@ with sync_playwright() as playwright:
         expect(page.get_by_text("Synthetic USD/CAD health fixture")).to_be_visible()
         expect(page.get_by_text("Responded", exact=True)).to_be_visible()
         expect(page.get_by_text("12 of 500", exact=True)).to_be_visible()
+        expect(page.get_by_role("row", name="Requests answered without a server error 99% or more 98.65% Missed")).to_be_visible()
         expect(page.get_by_text("1,234", exact=True)).to_be_visible()
         expect(page.get_by_text("failed", exact=True)).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Health overflow: {width}"

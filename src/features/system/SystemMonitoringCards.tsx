@@ -2,7 +2,7 @@ import { Card } from '@/components/primitives';
 import { Eyebrow, Muted, TableScroll, Workspace } from '@/components/layout/ResearchWorkspace';
 import { formatDate, formatTime } from '@/utils/format';
 import type { DataHealth } from '@/services/marketDatasets';
-import { runUrl, workflowUrl, type AiUsage, type Observability, type Infrastructure } from '@/services/systemObservability';
+import { runUrl, workflowUrl, type AiUsage, type Goals, type Observability, type Infrastructure } from '@/services/systemObservability';
 import styled from 'styled-components';
 
 const Stats=styled.div`
@@ -45,6 +45,15 @@ export function ApiMonitoringCard({observability,infrastructure}:{observability?
         <a href={workflowUrl('api-availability.yml')}>See all checks</a>
       </div>
     </Workspace>
+  </Card>;
+}
+const GOAL_STATUS={met:'Met',missed:'Missed',no_data:'Not enough data'} as const;
+export function GoalsCard({goals}:{goals?:Goals|null}){
+  return <Card title="Goals" description="What working well means, over the last 7 days">
+    {goals?<TableScroll tabIndex={0} role="region" aria-label="Service goals"><table><thead><tr><th>Goal</th><th>Target</th><th>Now</th><th>Result</th></tr></thead><tbody>
+      {goals.goals.map(goal=><tr key={goal.key}><td>{goal.name}</td><td>{goal.target}</td><td>{goal.now??'—'}</td><td><strong>{GOAL_STATUS[goal.status]}</strong></td></tr>)}
+    </tbody></table></TableScroll>:<Muted>{goals===null?'Goals are not available right now.':'Loading goals…'}</Muted>}
+    <Muted>Checked every hour. A missed goal alerts the site owner. <a href="https://github.com/FarnazNK/finvision/blob/main/docs/on-call.md" target="_blank" rel="noopener noreferrer">How alerts work</a></Muted>
   </Card>;
 }
 export function AiUsageCard({usage}:{usage?:AiUsage}){

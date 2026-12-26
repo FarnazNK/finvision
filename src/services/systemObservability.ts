@@ -39,6 +39,17 @@ export async function fetchAiUsage(signal:AbortSignal):Promise<AiUsage> {
   return parseResponse(aiUsageSchema,await response.json(),path);
 }
 
+export const goalsSchema=z.object({goals:z.array(z.object({key:z.string(),name:z.string(),target:z.string(),
+  now:z.string().nullable(),status:z.enum(['met','missed','no_data'])})).min(1)});
+export type Goals=z.infer<typeof goalsSchema>;
+
+export async function fetchGoals(signal:AbortSignal):Promise<Goals> {
+  const path='/api/system/slo';
+  const response=await fetch(API_BASE_URL+path,{signal,cache:'no-store'});
+  if(!response.ok)throw new Error('Goals unavailable');
+  return parseResponse(goalsSchema,await response.json(),path);
+}
+
 const repo='FarnazNK/finvision';
 const runSchema=z.object({
   id:z.number().int().positive(),status:z.string(),conclusion:z.string().nullable(),

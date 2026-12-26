@@ -21,6 +21,7 @@ Enter an amount and the most you could accept losing. FinVision uses real Bank o
 | **Tracing / Audit** | Request timing and errors, daily AI calls and tokens, and the steps each agent took; no question text is saved | [Request metrics](ai-service/app/request_telemetry.py) · [AI usage](ai-service/app/usage_limits.py) · [Agent steps](ai-service/app/risk_team.py) |
 | **Cost & Rate Limits** | 280 AI calls a day and 30 requests a minute per visitor, shared by all servers through PostgreSQL | [Limits](ai-service/app/usage_limits.py) · [Tests](ai-service/tests/test_usage_limits.py) |
 | **Guardrails & Security** | Blocks advice and prompt injection, hides amounts from the AI, and checks every number | [Guardrails](ai-service/app/guardrails.py) · [Privacy](ai-service/app/privacy.py) · [Security scans](.github/workflows/security.yml) |
+| **SLOs, Alerts & On-call** | Public goals for errors, speed and data age; an hourly check opens an issue and emails the owner, with a guide for each problem | [Goals](ai-service/app/slo.py) · [Alert job](ops/check_alerts.py) · [On-call guide](docs/on-call.md) |
 | **Fallback / Kill Switch** | Code answers if the AI fails or hits its limit; a circuit breaker pauses a failing model for a minute; `FINVISION_LLM_PROVIDER=deterministic` turns AI off | [Circuit breaker](ai-service/app/circuit_breaker.py) · [Fallback](ai-service/app/currency_risk_agent.py) · [Model client](ai-service/app/cloudflare_ai.py) |
 
 ## What you can do
@@ -109,7 +110,7 @@ One [run on December 25, 2026](https://github.com/FarnazNK/finvision/actions/run
 | Check | Result |
 | --- | --- |
 | Frontend tests | 162 passed |
-| Backend tests | 543 passed |
+| Backend tests | 550 passed |
 | AI test questions, run without a live model | 20 of 20 passed |
 | Customer figures reaching the AI in the [privacy test](ai-service/tests/test_privacy.py) | 38 without masking, 0 with masking |
 
