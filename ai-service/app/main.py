@@ -42,7 +42,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from .observability import RequestMetricsMiddleware, request_metrics
 from .request_telemetry import telemetry_store
 from .risk_team import answer_as_team, needs_team
-from . import usage_limits
+from . import circuit_breaker, cloudflare_ai, usage_limits
 from .infrastructure import infrastructure_cache
 from .persistence import HoldingRecord, SessionLocal, UserRecord
 from .rag import Document, InMemoryRetriever
@@ -245,7 +245,8 @@ def system_ai_usage(_: None = Depends(enforce_rate_limit)) -> dict:
     if usage_limits.usage_store is None:
         return {"state": "not_configured"}
     try:
-        return usage_limits.usage_store.summary(usage_limits.ai_daily_limit())
+        return {**usage_limits.usage_store.summary(usage_limits.ai_daily_limit()),
+                "paused": circuit_breaker.is_open(cloudflare_ai.CHOOSER_MODEL)}
     except SQLAlchemyError:
         return {"state": "unavailable"}
 

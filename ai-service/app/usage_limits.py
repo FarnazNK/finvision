@@ -10,6 +10,7 @@ import hmac
 import logging
 import os
 import time
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from threading import Lock
 
@@ -69,14 +70,23 @@ class UsageStore:
         if self.engine.dialect.name == "postgresql":
             conn.execute(text("SET LOCAL statement_timeout = '1500ms'"))
 
+    @contextmanager
+    def transaction(self):
+        with self._begin() as conn:
+            self._bound(conn)
+            yield conn
+
+    def insert(self, table: Table):
+        """An insert that supports on_conflict_do_update for this database."""
+        return (pg_insert if self.engine.dialect.name == "postgresql" else sqlite_insert)(table)
+
     def _add_one(self, conn, table: Table, keys: dict, column: str, limit: int, zeros: dict) -> int | None:
         """Add one in a single statement, or return None when the limit is reached."""
         if limit < 1:
             return None
-        insert = pg_insert if self.engine.dialect.name == "postgresql" else sqlite_insert
         count = table.c[column]
         return conn.scalar(
-            insert(table).values(**keys, **zeros, **{column: 1})
+            self.insert(table).values(**keys, **zeros, **{column: 1})
             .on_conflict_do_update(index_elements=list(keys), set_={column: count + 1}, where=count < limit)
             .returning(count)
         )

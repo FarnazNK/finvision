@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from . import usage_limits
+from . import circuit_breaker, usage_limits
 
 MAX_OUTPUT_TOKENS = 384
 MODEL = "@cf/ibm-granite/granite-4.0-h-micro"
@@ -64,6 +64,9 @@ def chat(
     if reason is not None:
         logger.warning("Workers AI skipped: reason=%s", reason)
         raise WorkersAIUnavailable("Workers AI is disabled or input exceeds the budget.")
+    if not circuit_breaker.allow(model):
+        logger.warning("Workers AI skipped: reason=circuit_open")
+        raise WorkersAIUnavailable("The AI model is paused after repeated errors.")
     if not usage_limits.reserve_ai_call():
         logger.warning("Workers AI skipped: reason=daily_limit_or_count_unavailable")
         raise WorkersAIUnavailable("The daily AI limit is reached or could not be checked.")
@@ -104,8 +107,11 @@ def chat(
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
         status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
         logger.warning("Workers AI unavailable: type=%s status=%s", type(exc).__name__, status)
+        # An unusable reply still means the service is up, so only failed requests count.
+        (circuit_breaker.failed if isinstance(exc, httpx.HTTPError) else circuit_breaker.succeeded)(model)
         # Do not log provider response bodies, headers, prompts or account IDs.
         raise WorkersAIUnavailable("Workers AI request unavailable.") from exc
+    circuit_breaker.succeeded(model)
     logger.info("Workers AI success: model=%s status=200", model)
     return ChatResult(
         text, prompt_tokens, completion_tokens, (time.perf_counter() - start) * 1000
