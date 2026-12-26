@@ -10,7 +10,7 @@ import json
 import math
 from datetime import date
 from statistics import stdev
-from typing import Callable, Literal
+from typing import Annotated, Callable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
 
@@ -39,6 +39,8 @@ class CurrencyRiskInsightRequest(BaseModel):
     """A visitor's question, amount and limit, in CAD. Used for one answer and never stored."""
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     question: str = Field(min_length=1, max_length=300)
+    # Earlier questions, oldest first, sent by the browser so follow-ups make sense. Never stored.
+    history: list[Annotated[str, Field(min_length=1, max_length=300)]] = Field(default_factory=list, max_length=3)
     amount: FiniteFloat = Field(ge=1, le=1e9)
     limit: FiniteFloat = Field(ge=0, le=1e9)
     days: Literal[90, 365] = 365
@@ -137,6 +139,14 @@ def fx_loss_check(report: dict, amount: float, limit: float) -> dict:
                      "loss": amount * drop, "aboveLimit": amount * drop > limit})
     rows.sort(key=lambda row: row["loss"], reverse=True)
     return {"amount": amount, "limit": limit, "currencies": rows}
+
+
+def yield_check(report: dict) -> dict:
+    """Latest Canadian government bond yields and how far each moved, in percent and percentage points."""
+    latest = report["latest"]
+    rows = [{"symbol": f"{n}Y", "name": f"{n}-year", "level": latest[f"yield{n}yPct"],
+             "change": report["changes"][series]["netChangeBps"] / 100} for n, series in zip((2, 5, 10), YIELD_IDS)]
+    return {"asOf": report["asOf"], "yields": rows, "gap": latest["spread10y2yBps"] / 100}
 
 
 def yield_curve_report(days: int, loader: DatasetLoader) -> dict:

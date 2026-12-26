@@ -42,6 +42,7 @@ const SUGGESTIONS = [
   'Which one dropped the least?',
   'What if I had $10,000?',
   'What does biggest drop mean?',
+  'Compare my loss with bond yields',
 ];
 
 const cad = (value: number) => formatMoney(value, { currency: 'CAD' });
@@ -83,18 +84,22 @@ export function CurrencyRiskCard() {
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState<InsightsResponse>();
   const [asking, setAsking] = useState(false);
+  // Answered questions, kept only on this page so a follow-up makes sense.
+  const [history, setHistory] = useState<string[]>([]);
   const [askFailed, setAskFailed] = useState(false);
   const askRef = useRef<AbortController | null>(null);
 
   // An answer belongs to the exact inputs it was asked for.
   useEffect(() => {
     setAnswer(undefined);
+    setHistory([]);
+    setQuestion('');
     setAsking(false);
     setAskFailed(false);
     return () => askRef.current?.abort();
   }, [amount, limit, days]);
 
-  async function ask(raw: string) {
+  async function ask(raw: string, earlier: string[] = history) {
     const text = raw.trim();
     if (!text) return;
     askRef.current?.abort();
@@ -102,18 +107,24 @@ export function CurrencyRiskCard() {
     askRef.current = controller;
     setQuestion(text);
     setAnswer(undefined);
+    setHistory(earlier);
     setAsking(true);
     setAskFailed(false);
     try {
       const response = await fetch(`${API_BASE_URL}/api/insights/currency-risk`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: text, amount: Number(amount), limit: Number(limit), days: Number(days) }),
+        body: JSON.stringify({ question: text, amount: Number(amount), limit: Number(limit), days: Number(days), ...(earlier.length && { history: earlier }) }),
         signal: controller.signal,
       });
       if (!response.ok) throw new Error('Answer unavailable');
       const parsed = insightsResponseSchema.parse(await response.json());
-      if (!controller.signal.aborted) setAnswer(parsed);
+      if (controller.signal.aborted) return;
+      setAnswer(parsed);
+      if (!parsed.guardrail?.startsWith('refused:')) {
+        setHistory([...earlier, text].slice(-3));
+        setQuestion('');
+      }
     } catch {
       if (!controller.signal.aborted) setAskFailed(true);
     } finally {
@@ -177,22 +188,29 @@ export function CurrencyRiskCard() {
           <Muted>
             Source: <a href="https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/" target="_blank" rel="noopener noreferrer">Bank of Canada</a>.
             Your amount and limit stay in this browser unless you ask a question. Then
-            FinVision&apos;s server uses them to answer. The AI sees your question, but not your numbers.
+            FinVision&apos;s server uses them to answer. The AI sees your last few questions,
+            but not your numbers, and FinVision does not save them.
             Information only, not investment advice.
           </Muted>
           {report && valid && (
             <Ask onSubmit={(e: FormEvent) => { e.preventDefault(); void ask(question); }}>
               <label htmlFor="risk-question">Ask about your result</label>
               <AskRow>
-                <Field id="risk-question" maxLength={300} value={question} placeholder="e.g. What if my limit was $500?"
+                <Field id="risk-question" maxLength={300} value={question} placeholder={history.length ? 'e.g. and the pound?' : 'e.g. What if my limit was $500?'}
                   onChange={(e: ChangeEvent<HTMLInputElement>) => setQuestion(e.target.value)} />
                 <Action type="submit" disabled={asking || !question.trim()}>{asking ? 'Checking…' : 'Ask'}</Action>
               </AskRow>
               <Suggestions>
                 {SUGGESTIONS.map((text) => (
-                  <Action key={text} type="button" variant="secondary" size="sm" disabled={asking} onClick={() => void ask(text)}>{text}</Action>
+                  <Action key={text} type="button" variant="secondary" size="sm" disabled={asking} onClick={() => void ask(text, [])}>{text}</Action>
                 ))}
               </Suggestions>
+              {history.length > 0 && !asking && (
+                <Muted as="div">
+                  {!question && <>You asked: {history[history.length - 1]} </>}
+                  <Action type="button" variant="secondary" size="sm" onClick={() => { setHistory([]); setAnswer(undefined); setQuestion(''); }}>Start over</Action>
+                </Muted>
+              )}
               {askFailed && <p role="alert">An answer is unavailable right now. The table above is not affected.</p>}
               {answer && <CitedAnswer result={answer} />}
             </Ask>

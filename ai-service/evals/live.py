@@ -1,6 +1,8 @@
 """Ask the live site real questions and score the answers.
 
-    python -m evals.live unseen     # or: practice. Run from ai-service; about 20 AI calls
+    python -m evals.live unseen team_unseen     # from ai-service; about 60 AI calls
+
+team_ sets cover follow-up questions and the agent team.
 
 It calls the public API like a visitor would, so it needs no key. Failures are
 printed, not hidden. Exits with an error below PASS_RATE so a weekly run is noticed.
@@ -51,15 +53,17 @@ def report(rows: list[tuple[dict, dict, bool]]) -> str:
            f"Answered by AI: {len(took)}. Median time for those: "
            + (f"{statistics.median(took) / 1000:.1f} s." if took else "none."), "",
            "| Question | Result | Answered by |", "| --- | --- | --- |"]
-    out += [f"| {case['q']} | {'pass' if ok else '**fail**'} | {how(result)} |" for case, result, ok in rows]
+    out += [f"| {' → '.join([*case.get('history', []), case['q']])} | {'pass' if ok else '**fail**'} | {how(result)} |" for case, result, ok in rows]
     return "\n".join(out)
 
 
-def main(name: str = "unseen") -> int:
+def main(*names: str) -> int:
     rows = []
     with httpx.Client(timeout=60) as client:
-        for case in json.loads(CASES.read_text())[name]:
-            response = client.post(URL, json={"question": case["q"], "amount": 5000, "limit": 200})
+        cases = json.loads(CASES.read_text())
+        for case in [case for name in names or ("unseen",) for case in cases[name]]:
+            response = client.post(URL, json={
+                "question": case["q"], "history": case.get("history", []), "amount": 5000, "limit": 200})
             response.raise_for_status()
             result = response.json()
             rows.append((case, result, score(case, result)))
@@ -69,4 +73,4 @@ def main(name: str = "unseen") -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(*sys.argv[1:2]))
+    sys.exit(main(*sys.argv[1:]))

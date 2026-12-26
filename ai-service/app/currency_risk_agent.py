@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from . import cloudflare_ai, guardrails, privacy
-from .schemas import Citation, InsightsResponse, PortfolioSnapshot
+from .schemas import Citation, InsightsResponse, InsightStep, PortfolioSnapshot
 
 logger = logging.getLogger("finvision.currency_risk")
 TOOL = "fx_loss_check"
@@ -29,6 +29,7 @@ _NO_HOLDINGS = PortfolioSnapshot(baseCurrency="CAD")
 _PERIODS = {90: "last 3 months", 365: "last year"}
 
 PROMPT = """You sort questions about a currency risk check. You never write an answer.
+earlier_questions, if present, only show what a short follow-up such as "and the pound?" refers to.
 You get a question and a list of facts, each with a name and what it covers.
 
 First decide whether the facts can answer the question. Reply with one of these alone if:
@@ -89,6 +90,11 @@ _LONG = re.compile(r"\b(?:1|one|a|last|past|this|whole)\s*-?\s*year\b|\b(?:12|tw
 _SPAN = re.compile(r"\b(?:\d+|two|four|five|six|ten)\s*-?\s*(?:days?|weeks?|months?|years?)\b", re.I)
 _FOREIGN_AMOUNT = re.compile(
     r"(?:US\$|USD|€|£|EUR|GBP)\s?\d|\d[\d,.]*\s?k?\s?(?:USD|EUR|GBP|euros?|pounds?|US\s+dollars?)\b", re.I)
+# Words that mark a bond yield question, and "10-year" as a bond's length rather than a period to look back.
+YIELDS = re.compile(r"\b(?:yields?|bonds?|treasur\w*|interest\s+rates?)\b", re.I)
+_BOND_LENGTH = re.compile(r"\b(?:2|5|10|two|five|ten)\s*-?\s*year\b", re.I)
+_CONTINUES = re.compile(r"^\s*(?:and|but|so|why|over|what\s+about|how\s+about)\b|\b(?:it|its|that|this|they|them|those|both)\b", re.I)
+_WIDENS = re.compile(r"\b(?:others?|each|every|all|which|three)\b", re.I)
 _LIMIT_BEFORE = re.compile(
     r"(?:\blimit\b|\baccept\w*|\bafford\w*|\bhandle|\bat\s+most|\bmaximum|\bmax)[^\d$?.!]{0,25}$", re.I)
 _LIMIT_AFTER = re.compile(r"^\s*(?:CAD\s+|dollars?\s+)?limit\b", re.I)
@@ -108,18 +114,26 @@ class Scenario:
     changed: bool = False
 
 
-def read_question(question: str, amount: float, limit: float, days: int) -> Scenario | str:
-    """The scenario to calculate, or the reason the question is refused."""
+def read_question(question: str, amount: float, limit: float, days: int, previous: str = "") -> Scenario | str:
+    """The scenario to calculate, or the reason the question is refused.
+
+    ``previous`` is the accepted question before this one: after it, "why?" and "and the 5-year?" make sense.
+    """
+    bonds = bool(YIELDS.search(question) or (YIELDS.search(previous) and _BOND_LENGTH.search(question)))
     if guardrails._INJECTION.search(question) or _INSTRUCTS.search(question):
         return "injection"
     if _WANTS_ADVICE.search(question) or _WANTS_FUTURE.search(question) or guardrails._ADVICE.search(question):
         return "advice"
     if any(int(year[0]) > date.today().year for year in _YEAR.finditer(question)):
         return "advice"
-    if guardrails._OFF_TOPIC.search(question) or _NOT_COVERED.search(question) or not _TOPIC.search(question):
+    if guardrails._OFF_TOPIC.search(question) or _NOT_COVERED.search(YIELDS.sub(" ", question)):
+        return "off_topic"
+    if not (bonds or previous or _TOPIC.search(question)):
         return "off_topic"
     if _FOREIGN_AMOUNT.search(question):
         return "scenario"
+    if bonds:
+        question = _BOND_LENGTH.sub(" ", question)
     wanted = {d for d, pattern in ((90, _SHORT), (365, _LONG)) if pattern.search(question)}
     text = _LONG.sub(" ", _SHORT.sub(" ", question))
     if _SPAN.search(text) or len(wanted) > 1:
@@ -143,10 +157,33 @@ def read_question(question: str, amount: float, limit: float, days: int) -> Scen
                     changed=bool(new) or period != days)
 
 
+def recall(history: list[str], amount: float, limit: float, days: int) -> tuple[Scenario, list[str]]:
+    """What earlier questions established: the inputs in use, and the questions worth passing on.
+
+    Each one is screened again here, because the browser sends them and could send anything.
+    """
+    now, kept = Scenario(amount, limit, days), []
+    for question in history:
+        read = read_question(question, now.amount, now.limit, now.days, previous=kept[-1] if kept else "")
+        if isinstance(read, str):
+            continue
+        now = read
+        kept.append(question)
+    return Scenario(now.amount, now.limit, now.days, (now.amount, now.limit, now.days) != (amount, limit, days)), kept
+
+
 # --- choosing and writing answers --------------------------------------------
 
 def _mentioned(text: str) -> set[str]:
     return {_CODES[m[0].lower()] for m in _NAMES.finditer(text)}
+
+
+def _subject(question: str, history: list[str]) -> set[str]:
+    """Currencies the question is about, including "it" and "and over 3 months?" from earlier ones."""
+    named = _mentioned(question)
+    if named or not _CONTINUES.search(question) or _WIDENS.search(question):
+        return named
+    return next((found for q in reversed(history) if (found := _mentioned(q))), set())
 
 
 def _assumption(scenario: Scenario, check: dict) -> str:
@@ -158,11 +195,16 @@ def _assumption(scenario: Scenario, check: dict) -> str:
 
 
 def _by_code(body: str, check: dict, reason: str | None = None) -> InsightsResponse:
-    verified = guardrails.verify_numbers(body, [(TOOL, check)], _NO_HOLDINGS)
+    return written(body, [(TOOL, check)], reason)
+
+
+def written(body: str, sources: list[tuple[str, dict]], reason: str | None = None) -> InsightsResponse:
+    """An answer whose every number is matched to the calculation it came from."""
+    verified = guardrails.verify_numbers(body, sources, _NO_HOLDINGS)
     assert verified.ok, "answers written by code must verify"
     return InsightsResponse(
         answer=body,
-        citations=[Citation(kind="metric", ref=TOOL), *verified.citations],
+        citations=[*(Citation(kind="metric", ref=name) for name, _ in sources), *verified.citations],
         model="offline-fallback" if reason == "offline" else "deterministic",
         guardrail=f"fallback:{reason}" if reason else None,
     )
@@ -186,9 +228,8 @@ def _least(check: dict) -> str:
     return f"The {check['currencies'][-1]['name']} had the smallest drop."
 
 
-def _facts(question: str, check: dict) -> str:
+def _facts(question: str, asked: set[str], check: dict) -> str:
     rows = check["currencies"]
-    asked = _mentioned(question)
     lead = ""
     if not asked and _LEAST.search(question):
         rows, lead = rows[-1:], _least(check) + " "
@@ -199,8 +240,7 @@ def _facts(question: str, check: dict) -> str:
     return lead + " ".join(map(_loss, rows))
 
 
-def _changes(question: str, check: dict) -> str:
-    asked = _mentioned(question)
+def _changes(asked: set[str], check: dict) -> str:
     return " ".join(_change(row) for row in check["currencies"] if not asked or row["symbol"] in asked)
 
 
@@ -211,7 +251,7 @@ _MEANINGS = ("The biggest drop is the largest fall from a high point to a later 
 
 _ASSUMES = ("The loss assumes you exchanged your Canadian dollars at the highest rate before the fall. "
             "It is an example, not a record of what you did, and it excludes fees and interest.")
-_DECLINES = {
+DECLINES = {
     "decline_advice": ("advice", "an opinion, a choice, reassurance, or what rates will do later"),
     "decline_cause": ("cause", "why an exchange rate moved"),
     "decline_other": ("off_topic", "anything the other facts do not cover"),
@@ -234,8 +274,8 @@ def _menu(check: dict) -> dict[str, tuple[str, str]]:
     return menu
 
 
-def _choice(reply: str, question: str, check: dict, menu: dict) -> list[str] | None:
-    """The model's picks in reading order, or None if they cannot be used."""
+def parse_picks(reply: str, allowed: dict) -> set[str] | None:
+    """Names the model picked, all from the list, or exactly one decline."""
     match = re.search(r"\{.*?\}", reply, re.S)
     try:
         picks = json.loads(match[0])["pick"] if match else None
@@ -244,12 +284,17 @@ def _choice(reply: str, question: str, check: dict, menu: dict) -> list[str] | N
     if not isinstance(picks, list) or not picks or not all(isinstance(p, str) for p in picks):
         return None
     chosen = set(picks)
-    if chosen & set(_DECLINES):
-        return [*chosen] if len(chosen) == 1 else None
-    if len(chosen) > 5 or not chosen <= set(menu):
-        return None
+    if chosen & set(DECLINES):
+        return chosen if len(chosen) == 1 else None
+    return chosen if len(chosen) <= 5 and chosen <= set(allowed) else None
+
+
+def _choice(reply: str, question: str, asked: set[str], check: dict, menu: dict) -> list[str] | None:
+    """The model's picks in reading order, or None if they cannot be used."""
+    chosen = parse_picks(reply, menu)
+    if chosen is None or chosen & set(DECLINES):
+        return chosen and [*chosen]
     # A named currency must be answered, and no other one may take its place.
-    asked = _mentioned(question)
     covered = {p[-3:] for p in chosen if "_" in p}
     if asked and (covered - asked or (covered and asked - covered)):
         return None
@@ -263,51 +308,73 @@ def _choice(reply: str, question: str, check: dict, menu: dict) -> list[str] | N
     return [name for name in menu if name in chosen]
 
 
+def use_ai() -> bool:
+    return os.getenv("FINVISION_LLM_PROVIDER", "deterministic").strip().lower() == "cloudflare"
+
+
+def ask_model(system: str, facts: dict[str, str], question: str, history: list[str], note: str = "",
+              timeout: float = 15.0) -> str:
+    """One call. The questions are masked together and no calculated figure is sent."""
+    session = privacy.MaskingSession(currency="CAD")
+    earlier, now = [[privacy.mask_question(privacy.redact_pii(q), _NO_HOLDINGS, session) for q in group]
+                    for group in (history, [question])]
+    payload = {"facts": facts, **({"earlier_questions": earlier} if earlier else {}), "question": now[0] + note}
+    return cloudflare_ai.chat(
+        account_id=os.getenv("CLOUDFLARE_ACCOUNT_ID", ""),
+        token=os.getenv("CLOUDFLARE_API_TOKEN", ""),
+        free_only=os.getenv("CLOUDFLARE_FREE_ONLY", "").strip().lower() == "true",
+        system=system, model=cloudflare_ai.CHOOSER_MODEL, user=json.dumps(payload), timeout=timeout,
+    ).text
+
+
+def choose_currency_facts(question: str, scenario: Scenario, check: dict, history: list[str],
+                          note: str = "", timeout: float = 15.0) -> tuple[list[str] | None, str | None]:
+    """(chosen fact names or one decline, None), or (None, why code must choose instead)."""
+    menu = _menu(check)
+    facts = {name: about for name, (about, _) in menu.items()} | {name: about for name, (_, about) in DECLINES.items()}
+    if scenario.changed:
+        note += " (These inputs are already applied. The facts show the new result.)"
+    try:
+        reply = ask_model(PROMPT, facts, question, history, note, timeout)
+    except cloudflare_ai.WorkersAIUnavailable:
+        return None, "api_error"
+    chosen = _choice(reply, question, _subject(question, history), check, menu)
+    if chosen is None or (chosen == ["decline_other"] and scenario.changed):
+        # Code already read a new amount, limit or period, so such a question is covered.
+        logger.warning("currency choice rejected")
+        return None, "draft_rejected"
+    return chosen, None
+
+
+CHECKED = InsightStep(agent="Code", did="Calculated and checked every number, then wrote the answer")
+
+
 def refuse(reason: str) -> InsightsResponse:
     kind = reason if reason in ("advice", "injection") else "off_topic"
     return InsightsResponse(answer=REFUSALS[reason], model="guardrail", guardrail=f"refused:{kind}")
 
 
-def answer_currency_question(question: str, scenario: Scenario, check: dict) -> InsightsResponse:
+def answer_currency_question(question: str, scenario: Scenario, check: dict,
+                             history: list[str] | None = None) -> InsightsResponse:
     """Always answers: facts chosen by the model, or by code when it cannot."""
+    history = history or []
+    asked = _subject(question, history)
     prefix = _assumption(scenario, check)
     if _MEANING.search(question):
         return _by_code(_MEANINGS, check)
     if _CHANGE.search(question):
-        return _by_code(prefix + _changes(question, check), check)
-    if not _mentioned(question) and (_LEAST.search(question) or _RANKS_MOST.search(question)):
+        return _by_code(prefix + _changes(asked, check), check)
+    if not asked and (_LEAST.search(question) or _RANKS_MOST.search(question)):
         # Ranking has one right answer that code already knows.
-        return _by_code(prefix + _facts(question, check), check)
-
-    def fallback(reason: str) -> InsightsResponse:
-        return _by_code(prefix + _facts(question, check), check, reason)
-
-    if os.getenv("FINVISION_LLM_PROVIDER", "deterministic").strip().lower() != "cloudflare":
-        return fallback("offline")
-    menu = _menu(check)
-    masked = privacy.mask_question(privacy.redact_pii(question), _NO_HOLDINGS, privacy.MaskingSession(currency="CAD"))
-    if scenario.changed:
-        masked += " (These inputs are already applied. The facts show the new result.)"
-    facts = {name: about for name, (about, _) in menu.items()} | {name: about for name, (_, about) in _DECLINES.items()}
-    try:
-        result = cloudflare_ai.chat(
-            account_id=os.getenv("CLOUDFLARE_ACCOUNT_ID", ""),
-            token=os.getenv("CLOUDFLARE_API_TOKEN", ""),
-            free_only=os.getenv("CLOUDFLARE_FREE_ONLY", "").strip().lower() == "true",
-            system=PROMPT,
-            model=cloudflare_ai.CHOOSER_MODEL,
-            user=json.dumps({"facts": facts, "question": masked}),
-        )
-    except cloudflare_ai.WorkersAIUnavailable:
-        return fallback("api_error")
-    chosen = _choice(result.text, question, check, menu)
+        return _by_code(prefix + _facts(question, asked, check), check)
+    if not use_ai():
+        return _by_code(prefix + _facts(question, asked, check), check, "offline")
+    chosen, problem = choose_currency_facts(question, scenario, check, history)
     if chosen is None:
-        logger.warning("currency choice rejected")
-        return fallback("draft_rejected")
-    if chosen[0] == "decline_other" and scenario.changed:
-        # Code already read a new amount, limit or period, so the question is covered.
-        return fallback("draft_rejected")
-    if chosen[0] in _DECLINES:
-        return refuse(_DECLINES[chosen[0]][0])
+        return _by_code(prefix + _facts(question, asked, check), check, problem)
+    if chosen[0] in DECLINES:
+        return refuse(DECLINES[chosen[0]][0])
+    menu = _menu(check)
     answer = _by_code(prefix + " ".join(menu[name][1] for name in chosen), check)
-    return answer.model_copy(update={"model": "cloudflare:" + cloudflare_ai.CHOOSER_MODEL})
+    return answer.model_copy(update={"model": "cloudflare:" + cloudflare_ai.CHOOSER_MODEL, "steps": [
+        InsightStep(agent="Currency agent", did=f"Chose {len(chosen)} of {len(menu)} facts"), CHECKED]})

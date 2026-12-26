@@ -32,4 +32,6 @@ def test_cases_cover_answers_and_refusals():
     sets = json.loads(CASES.read_text())
     for name in ("practice", "unseen"):
         assert 2 * sum(c["want"] == "refused" for c in sets[name]) == len(sets[name])
+    for name in ("team_practice", "team_unseen"):
+        assert any(c.get("history") for c in sets[name]) and any(c["want"] == "refused" for c in sets[name])
     assert not {c["q"] for c in sets["practice"]} & {c["q"] for c in sets["unseen"]}

@@ -5,6 +5,7 @@ import hmac
 import logging
 import math
 import os
+from dataclasses import replace
 import time
 from collections import defaultdict, deque
 from datetime import datetime, timezone
@@ -26,7 +27,7 @@ from sqlalchemy import select
 
 from .demo_portfolio import is_demo_portfolio
 from .cost_basis import cost_basis_answer
-from .currency_risk_agent import answer_currency_question, read_question, refuse
+from .currency_risk_agent import answer_currency_question, read_question, recall, refuse
 from .llm import generate_insight
 from .market_agent import market_intent, market_answer
 from .guardrails import screen_question
@@ -35,11 +36,12 @@ from .public_market_data import FxDays, FxSeries, PublicFxClient
 from .market_catalog import CATALOG, CatalogProvider, presentation, series_source
 from .market_archive import configured_archive, utc_now
 from .equity_history import SYMBOLS as EQUITY_SYMBOLS, series_key as equity_series_key, present_equity, TERMS as IEX_TERMS, ATTRIBUTION as IEX_ATTRIBUTION
-from .market_quant import CurrencyRiskInsightRequest, PublishedFxRiskRequest, PublishedPortfolioResearchRequest, cad_portfolio_risk, cad_portfolio_research, fx_basket_risk, fx_loss_check, yield_curve_report
+from .market_quant import CurrencyRiskInsightRequest, PublishedFxRiskRequest, PublishedPortfolioResearchRequest, cad_portfolio_risk, cad_portfolio_research, fx_basket_risk, fx_loss_check, yield_check, yield_curve_report
 from .market_catalog import today as market_today
 from sqlalchemy.exc import SQLAlchemyError
 from .observability import RequestMetricsMiddleware, request_metrics
 from .request_telemetry import telemetry_store
+from .risk_team import answer_as_team, needs_team
 from . import usage_limits
 from .infrastructure import infrastructure_cache
 from .persistence import HoldingRecord, SessionLocal, UserRecord
@@ -758,12 +760,22 @@ def currency_risk_insight(req: CurrencyRiskInsightRequest,
                           _: None = Depends(enforce_rate_limit)) -> InsightsResponse:
     """Answer a question about the published-rate drop check. Code calculates; the model only words it."""
     started = time.perf_counter()
-    scenario = read_question(req.question, req.amount, req.limit, req.days)
+    remembered, history = recall(req.history, req.amount, req.limit, req.days)
+    scenario = read_question(req.question, remembered.amount, remembered.limit, remembered.days,
+                             history[-1] if history else "")
     if isinstance(scenario, str):
         result = refuse(scenario)
     else:
-        check = fx_loss_check(published_fx_risk(scenario.days, None), scenario.amount, scenario.limit)
-        result = answer_currency_question(req.question, scenario, check)
+        scenario = replace(scenario, changed=scenario.changed or remembered.changed)
+
+        def currencies() -> dict:
+            return fx_loss_check(published_fx_risk(scenario.days, None), scenario.amount, scenario.limit)
+
+        if needs_team(req.question, history):
+            result = answer_as_team(req.question, scenario, history, currencies,
+                                    lambda: yield_check(published_yield_curve(scenario.days, None)))
+        else:
+            result = answer_currency_question(req.question, scenario, currencies(), history)
     result.execution = InsightExecution(
         route="published_market", durationMs=round((time.perf_counter() - started) * 1000, 2),
         outcome=result.guardrail or "completed")

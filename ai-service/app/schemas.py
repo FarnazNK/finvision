@@ -75,6 +75,12 @@ class InsightExecution(BaseModel):
     # This is a completed request summary, not a detailed span or model reasoning trace.
 
 
+class InsightStep(BaseModel):
+    """One thing an agent or code did. Written by code, never by the model."""
+    agent: str
+    did: str
+
+
 class InsightsResponse(BaseModel):
     answer: str
     citations: list[Citation] = Field(default_factory=list)
@@ -84,6 +90,7 @@ class InsightsResponse(BaseModel):
     # fully verified model answer.
     guardrail: Optional[str] = None
     execution: Optional[InsightExecution] = None
+    steps: list[InsightStep] = Field(default_factory=list)
 
 
 class ResearchDocument(BaseModel):

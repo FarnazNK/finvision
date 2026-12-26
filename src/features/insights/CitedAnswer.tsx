@@ -35,7 +35,7 @@ const SOURCE_NAMES: Record<string, string> = {
   portfolio_snapshot: 'Portfolio input', get_portfolio_summary: 'Portfolio summary',
   get_allocation: 'Asset allocation', get_concentration: 'Position concentration',
   get_top_movers: 'Market movements', get_recent_activity: 'Recent activity',
-  get_cost_basis: 'Purchase cost', fx_loss_check: 'Currency risk check',
+  get_cost_basis: 'Purchase cost', fx_loss_check: 'Currency risk check', yield_check: 'Government bond yields',
 };
 export function sourceName(ref: string) { return SOURCE_NAMES[ref] ?? 'Calculation source'; }
 
@@ -96,7 +96,13 @@ export function CitedAnswer({ result }: { result: InsightsResponse }) {
         </Details>
       )}
 
-      {!result.guardrail?.startsWith('refused:') && (
+      {!!result.steps?.length && (
+        <Steps aria-label="How this was answered">
+          {result.steps.map((step, i) => <li key={i}><strong>{step.agent}:</strong> {step.did}</li>)}
+        </Steps>
+      )}
+
+      {!result.steps?.length && !result.guardrail?.startsWith('refused:') && (
         <Meta>
           {result.model.startsWith('cloudflare:') ? 'AI chose which facts answer your question. FinVision calculated the numbers and wrote the sentences.' : 'Numbers calculated by FinVision.'}
         </Meta>
@@ -130,6 +136,14 @@ const Flag = styled.div`
   border-radius: 999px;
   font-size: 11px;
   border: 1px solid ${({ theme }) => theme.color.border};
+  color: ${({ theme }) => theme.color.textMuted};
+`;
+
+const Steps = styled.ol`
+  margin: 12px 0 0;
+  padding-left: 20px;
+  font-size: 12px;
+  line-height: 1.7;
   color: ${({ theme }) => theme.color.textMuted};
 `;
 
