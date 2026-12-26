@@ -163,6 +163,12 @@ def test_the_model_can_decline_what_the_patterns_missed(cloudflare, pick, guardr
     assert result.guardrail == guardrail and text in result.answer
 
 
+def test_a_new_amount_is_never_declined_as_off_topic(cloudflare):
+    cloudflare('{"pick": ["decline_other"]}')
+    result = ask("What if I had $10,000?", Scenario(10000, 200, 365, True), fx_loss_check(REPORT, 10000, 200))
+    assert "584.19 CAD" in result.answer and result.guardrail == "fallback:draft_rejected"
+
+
 def test_every_fact_verifies_and_the_model_sees_no_figures():
     for amount, limit in ((5000, 200), (1, 0), (1e9, 1e9), (333.33, 12.5)):
         check = fx_loss_check(REPORT, amount, limit)
