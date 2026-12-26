@@ -25,6 +25,14 @@ class AlertTests(unittest.TestCase):
         self.assertEqual([c.plan(one, None), c.plan({"slow": "new number"}, issue), c.plan(two, issue), c.plan({}, issue), c.plan({}, None)],
                          ["open", "nothing", "update", "close", "nothing"])
 
+    def test_finds_its_own_alert_only(self):
+        def issue(number, login, title=c.TITLE):
+            return {"number": number, "title": title, "user": {"login": login}, "body": ""}
+        bot = "github-actions[bot]"
+        listed = [issue(4, bot), issue(3, bot), issue(2, "stranger"), issue(1, bot, "Other")]
+        self.assertEqual(c.current(listed)["number"], 3)
+        self.assertIsNone(c.current(listed[2:]))
+
     def test_one_failed_try_is_not_an_outage(self):
         with mock.patch.object(c, "get", side_effect=[OSError(), b"ok"]):
             self.assertTrue(c.up("https://x", wait=0))

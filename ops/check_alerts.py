@@ -60,6 +60,12 @@ def body(found: dict[str, str]) -> str:
                       "This issue closes by itself when the check passes again.", "", f"<!-- {','.join(sorted(found))} -->"])
 
 
+def current(issues: list[dict]) -> dict | None:
+    """The open alert this job created. Anyone can open an issue with the same title, so the author counts."""
+    ours = [i for i in issues if i["title"] == TITLE and i["user"]["login"] == "github-actions[bot]"]
+    return min(ours, key=lambda i: i["number"]) if ours else None
+
+
 def plan(found: dict[str, str], issue: dict | None) -> str:
     """open, update, close or nothing. An unchanged problem stays quiet."""
     if not issue:
@@ -84,9 +90,8 @@ def main() -> int:
             pass
     runs = json.loads(gh("api", f"repos/{repo}/actions/workflows/live-ai-scores.yml/runs?status=completed&per_page=1"))
     found = problems(up(SITE), api_up, goals, next((r["conclusion"] for r in runs["workflow_runs"]), None))
-    issues = json.loads(gh("issue", "list", "--repo", repo, "--state", "open", "--app", "github-actions",
-                           "--json", "number,title,body"))
-    issue = next((i for i in issues if i["title"] == TITLE), None)
+    # Listed directly: GitHub's search can miss an issue opened minutes ago, which would open it twice.
+    issue = current(json.loads(gh("api", f"repos/{repo}/issues?state=open&per_page=100&sort=created&direction=desc")))
     step = plan(found, issue)
     print(step, json.dumps(found, indent=2))
     if step == "open":
