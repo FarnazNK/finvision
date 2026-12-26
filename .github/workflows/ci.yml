@@ -67,6 +67,9 @@ jobs:
       - name: AI assistant eval set (offline)
         run: python -m evals.run
 
+      - name: Release gate
+        run: python -m evals.release_gate
+
       - name: AgentCore security regression tests
         run: pytest ../aws_agentcore/test_agentcore_readonly.py -q
 

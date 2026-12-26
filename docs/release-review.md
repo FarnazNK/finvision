@@ -12,13 +12,28 @@ Every change is reviewed for responsible AI, privacy, security, architecture and
 
 **Who approves:** Farnaz Nasehi. This is a one-person project, so there is no independent reviewer. Automatic tests, code scanning and a written review stand in for one.
 
+## Go or no-go
+
+**Go** only when all of these are true:
+
+- Every required check passes, including the [release gate](../ai-service/evals/release_gate.py). It runs five checks: attacks are blocked, every offline AI test passes, private figures stay private, the AI off switch works, and goals are exact with HTTPS links.
+- The review is filled in for the risk level.
+- For high risk, the way to undo it is written down.
+
+**No-go** if any check fails or crashes, a known security problem of high severity is open in a package visitors use, or the change would delete data without a copy.
+
+**After release, undo it** if the site is down, the live AI test scores below 80%, or an alert starts because of the change:
+
+1. **AI problem:** set `FINVISION_LLM_PROVIDER=deterministic` in Vercel and redeploy. Code answers without AI.
+2. **Anything else:** use Instant Rollback in Vercel, then revert the pull request. The [runbook](on-call.md) has the steps.
+
 ## What each part covers
 
 | Review | Question | Automatic check |
 | --- | --- | --- |
 | **Responsible AI** | Could the AI mislead, give advice or be tricked? | [Offline evals](../ai-service/evals/run.py) before merging; the [live AI test](../.github/workflows/live-ai-scores.yml) after an AI change is released, and weekly |
 | **Privacy** | Does it collect, send or keep anything new? | [Privacy test](../ai-service/tests/test_privacy.py): no customer figure reaches the AI |
-| **Security** | Does it open a new way in? | CodeQL and package audits in [security.yml](../.github/workflows/security.yml) |
+| **Security** | Does it open a new way in? | CodeQL, Bandit and package audits in [security.yml](../.github/workflows/security.yml) |
 | **Architecture** | Does it fit the decisions below, or change one? | Tests and type checks in [ci.yml](../.github/workflows/ci.yml) |
 | **Risk** | What could go wrong, and how is it undone? | [Goals and alerts](on-call.md) after release |
 
@@ -48,6 +63,7 @@ The live AI test cannot run before release, because only the live server has the
 | Private figures leak to the AI | Figures are replaced first, and a test checks it | Words typed into a question do reach the AI |
 | The free AI allowance is used up | Daily limit, visitor limit, circuit breaker | One busy day can switch everyone to answers without AI |
 | Wrong or old market data | Checks on every import, a data age goal, no invented data | A provider can publish a mistake |
+| Table changes are not recorded step by step (no migrations) | The app only adds missing tables, never edits old ones | Changing a table needs manual work |
 | A bad release | Tests, this review, rollback steps | Only one person to notice and fix it |
 | An unsafe package | Audits and Dependabot | A new problem is unknown until it is published |
 

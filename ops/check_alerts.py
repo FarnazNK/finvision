@@ -20,7 +20,9 @@ TITLE = "Alert: FinVision needs attention"
 
 
 def get(url: str) -> bytes:
-    with urllib.request.urlopen(url, timeout=20) as response:  # noqa: S310 (fixed https addresses)
+    if not url.startswith("https://"):
+        raise ValueError("Only HTTPS addresses are allowed")
+    with urllib.request.urlopen(url, timeout=20) as response:  # noqa: S310  # nosec B310
         return response.read()
 
 

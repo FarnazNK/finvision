@@ -21,7 +21,9 @@ def _goal(key: str, name: str, target: str, now: str | None, met: bool | None) -
 def evaluate(requests: dict | None, rates_as_of: list[str | None], today: date) -> dict:
     """Each goal as met, missed or no_data. Missing data is never reported as met."""
     enough = bool(requests) and requests["requests"] >= MIN_REQUESTS
-    success = 100 - requests["errorRatePct"] if enough else None
+    # Exact counts, not the rounded rate, and shown rounded down: 98.996% must not pass as 99%.
+    good = requests["requests"] - requests["serverErrors"] if enough else None
+    success = None if good is None else 10_000 * good // requests["requests"] / 100
     speed = requests["p95Ms"] if enough else None
     # The oldest of the three exchange rates decides; one that was never saved means no data.
     age = (today - date.fromisoformat(min(rates_as_of))).days if rates_as_of and all(rates_as_of) else None

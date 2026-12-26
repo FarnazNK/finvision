@@ -46,6 +46,7 @@ Run each command from the repository root unless it changes directory.
 | Frontend tests, types, lint, build | `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` |
 | Backend tests | `cd ai-service && python -m pytest -q` |
 | Assistant evals (offline) | `cd ai-service && python -m evals.run` |
+| Release gate | `cd ai-service && python -m evals.release_gate` |
 | MCP contracts | `cd ai-service && python -m pytest -q tests/test_mcp_server.py` |
 | Claude harness | `cd ai-service && python -m pytest -q tests/test_claude_setup.py` |
 | AgentCore regression tests | `pytest aws_agentcore/test_agentcore_readonly.py -q` |
