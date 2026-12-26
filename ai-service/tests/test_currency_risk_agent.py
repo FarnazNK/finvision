@@ -118,7 +118,6 @@ def test_no_figure_or_identifier_reaches_the_model(cloudflare):
     "The euro would have cost you 350 CAD, and holding dollars is the smarter choice.",  # prose, not a choice
     '{"pick": ["loss_EUR", "It may recover soon."]}',     # a sentence is not on the list
     '{"pick": ["loss_JPY"]}', '{"pick": []}', '{"pick": "loss_EUR"}', '{"pick": [1]}', '{"answer": "x"}', "{", "[]", "",
-    '{"pick": ["loss_USD"]}',                             # leaves out the loss above the limit
     '{"pick": ["loss_EUR", "decline_advice"]}',           # answers and declines
 ])
 def test_unusable_choices_are_replaced_by_code(cloudflare, reply):
@@ -130,6 +129,11 @@ def test_unusable_choices_are_replaced_by_code(cloudflare, reply):
         assert word not in result.answer
 
 
+def test_a_loss_above_the_limit_is_never_left_out(cloudflare):
+    cloudflare('{"pick": ["loss_USD"]}')
+    assert ask("Is any currency over my limit?").guardrail == "fallback:draft_rejected"
+
+
 @pytest.mark.parametrize("pick", [["loss_EUR"], ["loss_USD", "loss_EUR"], ["change_EUR"]])
 def test_a_named_currency_is_the_one_answered(cloudflare, pick):
     cloudflare(json.dumps({"pick": pick}))
@@ -139,6 +143,7 @@ def test_a_named_currency_is_the_one_answered(cloudflare, pick):
 @pytest.mark.parametrize("question,reply,start", [
     ("How bad was the US dollar?", '{"pick": ["loss_USD"]}', "The US dollar's biggest drop (3.33%)"),
     ("Explain my result", 'Here: ```json\n{"pick": ["loss_USD", "loss_EUR", "most"]}\n```', "The euro had the largest drop. The euro's"),
+    ("Summarize the table", '{"pick": ["loss_EUR"]}', "The euro's biggest drop (5.84%) would have cost 292.10 CAD, above your limit. The British pound's"),
     ("Did I really lose this on the euro?", '{"pick": ["loss_EUR", "assumes"]}', "The euro's biggest drop"),
 ])
 def test_chosen_facts_are_written_by_code_in_order(cloudflare, question, reply, start):
