@@ -67,6 +67,37 @@ describe('CurrencyRiskCard', () => {
     expect(screen.queryByText(/The euro would have cost you/)).not.toBeInTheDocument();
   });
 
+  it('sends earlier questions with a follow-up, and forgets them on Start over', async () => {
+    renderWithProviders(<CurrencyRiskCard />);
+    await screen.findByRole('row', { name: /Euro/ });
+    const reply = (extra = {}) => fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({
+      answer: 'Facts.', model: 'cloudflare:test', citations: [], ...extra }) });
+    const box = screen.getByLabelText('Ask about your result');
+    const body = () => JSON.parse(fetchMock.mock.calls[fetchMock.mock.calls.length - 1][1].body);
+
+    reply({ steps: [{ agent: 'Planner', did: 'Chose who should answer' }] });
+    await userEvent.click(screen.getByRole('button', { name: 'Explain my result' }));
+    expect(await screen.findByText('Planner:')).toBeInTheDocument();
+    expect(body().history).toBeUndefined();
+
+    reply({ guardrail: 'refused:advice', model: 'guardrail' });
+    await userEvent.type(box, 'and should I sell?{Enter}');
+    await screen.findByText('Not something FinVision can advise on');
+    expect(body().history).toEqual(['Explain my result']);
+
+    reply();
+    await userEvent.clear(box);
+    await userEvent.type(box, 'and the pound?{Enter}');
+    await screen.findByText(/You asked: and the pound\?/);
+    expect(body().history).toEqual(['Explain my result']); // the refused one is not remembered
+
+    await userEvent.click(screen.getByRole('button', { name: 'Start over' }));
+    reply();
+    await userEvent.type(box, 'explain it{Enter}');
+    await screen.findByText(/You asked: explain it/);
+    expect(body().history).toBeUndefined();
+  });
+
   it('sends a typed question with Enter', async () => {
     renderWithProviders(<CurrencyRiskCard />);
     await screen.findByRole('row', { name: /Euro/ });

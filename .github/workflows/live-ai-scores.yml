@@ -1,13 +1,13 @@
 name: Live AI scores
 
-# Asks the public site 24 questions, using about 20 of its daily AI calls.
+# Asks the public site 40 questions, using about 60 of its daily AI calls.
 on:
   workflow_dispatch:
     inputs:
       questions:
         type: choice
-        options: [unseen, practice]
-        default: unseen
+        options: [unseen team_unseen, unseen, practice, team_unseen, team_practice]
+        default: unseen team_unseen
   schedule:
     - cron: "17 14 * * 1"
 
@@ -29,7 +29,7 @@ jobs:
       - name: Ask the live site
         working-directory: ai-service
         env:
-          QUESTIONS: ${{ inputs.questions || 'unseen' }}
+          QUESTIONS: ${{ inputs.questions || 'unseen team_unseen' }}
         run: |
           set -o pipefail
-          python -m evals.live "$QUESTIONS" | tee -a "$GITHUB_STEP_SUMMARY"
+          python -m evals.live $QUESTIONS | tee -a "$GITHUB_STEP_SUMMARY"
