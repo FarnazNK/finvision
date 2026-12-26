@@ -1,0 +1,64 @@
+# Release review
+
+Every change is reviewed for responsible AI, privacy, security, architecture and risk before it is released. The amount of review depends on the risk.
+
+| Risk | Examples | Needed before merging |
+| --- | --- | --- |
+| **Low** | Text, tests, images | A risk line, and all tests pass |
+| **Medium** | Features and pages | Also: short answers on AI, privacy, security, architecture and how to undo it |
+| **High** | AI, privacy, security, database, packages, releases | Also: what was tested |
+
+[A check](../ops/release_review.py) reads the files changed, so the risk cannot be understated by mistake. It confirms the answers were written, not that they are right.
+
+**Who approves:** Farnaz Nasehi. This is a one-person project, so there is no independent reviewer. Automatic tests, code scanning and a written review stand in for one.
+
+## What each part covers
+
+| Review | Question | Automatic check |
+| --- | --- | --- |
+| **Responsible AI** | Could the AI mislead, give advice or be tricked? | [Offline evals](../ai-service/evals/run.py) before merging; the [live AI test](../.github/workflows/live-ai-scores.yml) after an AI change is released, and weekly |
+| **Privacy** | Does it collect, send or keep anything new? | [Privacy test](../ai-service/tests/test_privacy.py): no customer figure reaches the AI |
+| **Security** | Does it open a new way in? | CodeQL and package audits in [security.yml](../.github/workflows/security.yml) |
+| **Architecture** | Does it fit the decisions below, or change one? | Tests and type checks in [ci.yml](../.github/workflows/ci.yml) |
+| **Risk** | What could go wrong, and how is it undone? | [Goals and alerts](on-call.md) after release |
+
+The live AI test cannot run before release, because only the live server has the AI key. If it scores below 80% after a release, undo the change.
+
+## Data FinVision keeps
+
+| Data | Why | Kept for |
+| --- | --- | --- |
+| Request route, status and time | Speed and error goals | 7 days |
+| Daily totals of AI calls and tokens | Daily limit | No end date; totals only |
+| Visitor address as a keyed hash | Rate limit | About 2 minutes, deleted at the next request |
+| AI model failure count | Circuit breaker | Until the model works again |
+| Published market data | Works when a provider is down | Replaced by newer data |
+| Accounts and saved holdings | Accounts are turned off, so no new ones are created | Records from before they were turned off may remain until the owner deletes them |
+
+**Not saved by FinVision:** questions, amounts, limits and answers. Saved portfolios and settings stay in the visitor's browser.
+
+**Sent to others:** Cloudflare gets the last few questions with the figures replaced. Vercel and GitHub host the site, so they see visitors' connections. TradingView does too, but only if a visitor turns on live prices.
+
+## Main risks
+
+| Risk | What limits it | What remains |
+| --- | --- | --- |
+| The AI invents a number or a claim | It picks from proven facts; code writes the answer | It can pick the wrong facts |
+| Someone tricks the AI | Question screening, fixed replies, no tools that change anything | New wording can pass, but only proven facts come out |
+| Private figures leak to the AI | Figures are replaced first, and a test checks it | Words typed into a question do reach the AI |
+| The free AI allowance is used up | Daily limit, visitor limit, circuit breaker | One busy day can switch everyone to answers without AI |
+| Wrong or old market data | Checks on every import, a data age goal, no invented data | A provider can publish a mistake |
+| A bad release | Tests, this review, rollback steps | Only one person to notice and fix it |
+| An unsafe package | Audits and Dependabot | A new problem is unknown until it is published |
+
+## Design decisions
+
+| Decision | Why | Cost |
+| --- | --- | --- |
+| Code calculates; the AI never does | Wrong numbers are the worst failure for a finance tool | Less flexible answers |
+| The AI picks facts instead of writing sentences | A test got 6 of 16 misleading sentences past word checks | Answers sound more fixed |
+| Agents return names, never text to each other | One agent cannot mislead another | No free discussion between agents |
+| Limits and counts live in PostgreSQL | Every server copy shares them without a new service | One more database visit per request |
+| Free services only | The owner pays nothing | Limits, slower first requests and short logs |
+
+Limits of the models and data are in [limitations.md](limitations.md).

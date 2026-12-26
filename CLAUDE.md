@@ -82,4 +82,4 @@ A change is done when the tests, typecheck, lint and evals that touch it pass.
 
 ## Pull requests
 
-Branch from `main`. Keep PRs focused, say what was measured, and update the README when behaviour changes.
+Branch from `main`. Fill in the release review in the PR template ([guide](docs/release-review.md)). Keep PRs focused, say what was measured, and update the README when behaviour changes.
