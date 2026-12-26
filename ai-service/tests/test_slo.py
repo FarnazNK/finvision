@@ -16,18 +16,23 @@ def statuses(requests, rates=RATES):
 
 
 def observed(count=500, errors=0.0, p95=1000.0):
-    return {"requests": count, "errorRatePct": errors, "p95Ms": p95}
+    return {"requests": count, "serverErrors": round(count * errors / 100), "p95Ms": p95}
 
 
 @pytest.mark.parametrize("requests,rates,expected", [
     (observed(), RATES, ["met", "met", "met"]),
     (observed(errors=1.0, p95=3000), ["2026-12-21"] * 3, ["met", "met", "met"]),      # exactly on target
-    (observed(errors=1.35, p95=3001), ["2026-12-24", "2026-12-20", "2026-12-24"], ["missed"] * 3),
+    (observed(errors=1.4, p95=3001), ["2026-12-24", "2026-12-20", "2026-12-24"], ["missed"] * 3),
     (observed(count=99, errors=50), RATES, ["no_data", "no_data", "met"]),
     (None, ["2026-12-24", None, "2026-12-24"], ["no_data"] * 3),
 ])
 def test_goals(requests, rates, expected):
     assert statuses(requests, rates) == expected
+
+
+def test_a_near_miss_is_not_rounded_up():
+    goal = evaluate({"requests": 100_000, "serverErrors": 1_004, "p95Ms": 1.0}, RATES, TODAY)["goals"][0]
+    assert (goal["status"], goal["now"]) == ("missed", "98.99%")
 
 
 def test_endpoint_without_a_database_claims_nothing(monkeypatch):

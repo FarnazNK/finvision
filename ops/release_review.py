@@ -16,7 +16,7 @@ MIN_ANSWER = 8  # characters; stops "ok" and "n/a"
 HIGH = re.compile(
     r"^ai-service/app/(currency_risk_agent|risk_team|cloudflare_ai|llm|guardrails|privacy|rag|usage_limits|circuit_breaker"
     r"|billing|auth\w*|persistence|market_archive|request_telemetry|mcp_server)\.py$"
-    r"|^\.github/workflows/|^ops/release_review\.py$|^aws_agentcore/|^k8s/|^vercel\.json$|^ai-service/vercel\.json$"
+    r"|^\.github/workflows/|^ops/release_review\.py$|^ai-service/evals/release_gate\.py$|^aws_agentcore/|^k8s/|^vercel\.json$|^ai-service/vercel\.json$"
     r"|(^|/)(Dockerfile[^/]*|docker-compose\.yml|requirements[^/]*\.txt|package(-lock)?\.json)$")
 LOW = re.compile(r"\.(md|png|svg)$|(^|/)tests?/|\.test\.tsx?$|(^|/)test_\w+\.py$|^ai-service/evals/")
 
