@@ -58,7 +58,7 @@ describe('CurrencyRiskCard', () => {
     }) });
     await userEvent.click(screen.getByRole('button', { name: 'Explain my result' }));
     expect(await screen.findByText(/The euro would have cost you/)).toBeInTheDocument();
-    expect(screen.getByText(/Numbers calculated by FinVision/)).toBeInTheDocument();
+    expect(screen.getByText(/FinVision calculated the numbers/)).toBeInTheDocument();
     const [url, init] = fetchMock.mock.calls[1];
     expect(url).toBe('http://api.test/api/insights/currency-risk');
     expect(JSON.parse(init.body)).toEqual({ question: 'Explain my result', amount: 5000, limit: 200, days: 365 });
