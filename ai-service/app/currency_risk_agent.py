@@ -92,6 +92,7 @@ _FOREIGN_AMOUNT = re.compile(
 _LIMIT_BEFORE = re.compile(
     r"(?:\blimit\b|\baccept\w*|\bafford\w*|\bhandle|\bat\s+most|\bmaximum|\bmax)[^\d$?.!]{0,25}$", re.I)
 _LIMIT_AFTER = re.compile(r"^\s*(?:CAD\s+|dollars?\s+)?limit\b", re.I)
+_WHOLE = re.compile(r"\b(?:explain|summar\w*|overview)\b", re.I)
 _CHANGE = re.compile(
     r"\bchang(?:e|ed)\b|\b(?:go|goes|went|gone)\s+(?:up|down)\b|\brose\b|\brisen\b|\bgain(?:ed|s)?\b|"
     r"\bincreased?\b|\bstronger\b|\bweaker\b", re.I)
@@ -252,6 +253,8 @@ def _choice(reply: str, question: str, check: dict, menu: dict) -> list[str] | N
     covered = {p[-3:] for p in chosen if "_" in p}
     if asked and (covered - asked or (covered and asked - covered)):
         return None
+    if not asked and _WHOLE.search(question):
+        chosen |= {f"loss_{row['symbol']}" for row in check["currencies"]}  # the whole result means every currency
     # Never show losses that leave out one above the limit.
     losses = {p[-3:] for p in chosen if p.startswith("loss_")}
     above = {row["symbol"] for row in check["currencies"] if row["aboveLimit"]}
