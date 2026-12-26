@@ -42,7 +42,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from .observability import RequestMetricsMiddleware, request_metrics
 from .request_telemetry import telemetry_store
 from .risk_team import answer_as_team, needs_team
-from . import circuit_breaker, cloudflare_ai, usage_limits
+from . import circuit_breaker, cloudflare_ai, slo, usage_limits
 from .infrastructure import infrastructure_cache
 from .persistence import HoldingRecord, SessionLocal, UserRecord
 from .rag import Document, InMemoryRetriever
@@ -237,6 +237,20 @@ def system_observability(_: None = Depends(enforce_rate_limit)) -> dict:
         return telemetry_store.summary()
     except SQLAlchemyError:
         return {"state": "unavailable"}
+
+
+@app.get("/api/system/slo")
+def system_goals(_: None = Depends(enforce_rate_limit)) -> dict:
+    """Service goals for the last seven days, read by System Health and the hourly alert job."""
+    requests = None
+    if telemetry_store is not None:
+        try:
+            requests = telemetry_store.summary()
+        except SQLAlchemyError:
+            logging.getLogger(__name__).warning("goals_requests_unavailable")
+    rates = [entry["payload"]["observations"][-1]["date"] if entry and entry["payload"] else None
+             for entry in map(_archive_entry, ("FXUSDCAD", "FXEURCAD", "FXGBPCAD"))]
+    return slo.evaluate(requests, rates, datetime.now(timezone.utc).date())
 
 
 @app.get("/api/system/ai-usage")

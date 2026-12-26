@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { Card } from '@/components/primitives';
 import { formatDate, formatTime } from '@/utils/format';
 import { API_BASE_URL } from '@/services/apiConfig';
-import { fetchAiUsage, fetchObservability, fetchInfrastructure, type AiUsage, type Observability, type Infrastructure } from '@/services/systemObservability';
-import { AiUsageCard, ApiMonitoringCard, InfrastructureCard, DatabaseMonitoringCard } from '@/features/system/SystemMonitoringCards';
+import { fetchAiUsage, fetchGoals, fetchObservability, fetchInfrastructure, type AiUsage, type Goals, type Observability, type Infrastructure } from '@/services/systemObservability';
+import { AiUsageCard, ApiMonitoringCard, GoalsCard, InfrastructureCard, DatabaseMonitoringCard } from '@/features/system/SystemMonitoringCards';
 import { fetchDataHealth, fetchPipelineStatus, pipelineProviderRows, type DataHealth, type PipelineStatus } from '@/services/marketDatasets';
 import { Workspace, WorkspaceHeader, Eyebrow, TwoColumns, Action, TableScroll, Muted } from '@/components/layout/ResearchWorkspace';
 
@@ -17,6 +17,7 @@ export function SystemHealthPage() {
   const [archiveError,setArchiveError] = useState(false);
   const [pipeline,setPipeline]=useState<PipelineStatus>();
   const [observability,setObservability] = useState<Observability>();
+  const [goals,setGoals] = useState<Goals|null>();
   const [aiUsage,setAiUsage] = useState<AiUsage>();
   const [infrastructure,setInfrastructure] = useState<Infrastructure>();
   const busyRef = useRef(false);
@@ -26,7 +27,8 @@ export function SystemHealthPage() {
     setBusy(true); setArchiveError(false); setArchive(undefined);
     const archiveRequest = fetchDataHealth(AbortSignal.timeout(10000)).then(data=>({data}),()=>({data:undefined}));
     setPipeline(undefined);
-    setObservability(undefined); setInfrastructure(undefined); setAiUsage(undefined);
+    setObservability(undefined); setInfrastructure(undefined); setAiUsage(undefined); setGoals(undefined);
+    const goalsRequest = fetchGoals(AbortSignal.timeout(10000)).catch(()=>null);
     const aiUsageRequest = fetchAiUsage(AbortSignal.timeout(10000)).catch(()=>({state:'unavailable'} as const));
     const monitoringRequest = fetchObservability(AbortSignal.timeout(10000)).catch(()=>({state:'unavailable'} as const));
     const infrastructureRequest = fetchInfrastructure(AbortSignal.timeout(12000));
@@ -41,6 +43,7 @@ export function SystemHealthPage() {
     const {data} = await archiveRequest;
     setPipeline(await pipelineRequest);
     setArchive(data); setArchiveError(!data);
+    setGoals(await goalsRequest);
     setAiUsage(await aiUsageRequest);
     setObservability(await monitoringRequest);
     setInfrastructure(await infrastructureRequest);
@@ -50,6 +53,7 @@ export function SystemHealthPage() {
   useEffect(() => { void refresh(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <Workspace>
     <WorkspaceHeader><div><Eyebrow>Status</Eyebrow><h1>System Health</h1><p>Whether the site, its data and its services are working.</p></div><Action disabled={busy} onClick={()=>void refresh()}>{busy?'Checking…':'Refresh'}</Action></WorkspaceHeader>
+    <GoalsCard goals={goals}/>
     <ApiMonitoringCard observability={observability} infrastructure={infrastructure}/>
     <AiUsageCard usage={aiUsage}/>
     <InfrastructureCard infrastructure={infrastructure}/>
