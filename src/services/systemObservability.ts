@@ -26,7 +26,7 @@ export async function fetchObservability(signal:AbortSignal):Promise<Observabili
 }
 
 export const aiUsageSchema=z.discriminatedUnion('state',[
-  z.object({state:z.literal('available'),dailyLimit:count,
+  z.object({state:z.literal('available'),dailyLimit:count,paused:z.boolean().optional(),
     daily:z.array(z.object({date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),calls:count,promptTokens:count,completionTokens:count})).length(7)}),
   z.object({state:z.literal('not_configured')}),z.object({state:z.literal('unavailable')}),
 ]);
