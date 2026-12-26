@@ -13,6 +13,16 @@ Enter an amount and the most you could accept losing. FinVision uses real Bank o
 
 [![Risk Check: past currency drops applied to a sample amount](docs/screenshots/workbench-risk-check.png)](https://farnaznk.github.io/finvision/)
 
+## LLMOps & Reliability
+
+| Area | What is in place | Code |
+| --- | --- | --- |
+| **Evals / CI** | 40 questions against the live AI every week; offline evals and tests on every change | [Live evals](ai-service/evals/live.py) · [Weekly run](.github/workflows/live-ai-scores.yml) · [CI](.github/workflows/ci.yml) |
+| **Tracing / Audit** | Request timing and errors, daily AI calls and tokens, and the steps each agent took; no question text is saved | [Request metrics](ai-service/app/request_telemetry.py) · [AI usage](ai-service/app/usage_limits.py) · [Agent steps](ai-service/app/risk_team.py) |
+| **Cost & Rate Limits** | 280 AI calls a day and 30 requests a minute per visitor, shared by all servers through PostgreSQL | [Limits](ai-service/app/usage_limits.py) · [Tests](ai-service/tests/test_usage_limits.py) |
+| **Guardrails & Security** | Blocks advice and prompt injection, hides amounts from the AI, and checks every number | [Guardrails](ai-service/app/guardrails.py) · [Privacy](ai-service/app/privacy.py) · [Security scans](.github/workflows/security.yml) |
+| **Fallback / Kill Switch** | Code answers if the AI fails or hits its limit; `FINVISION_LLM_PROVIDER=deterministic` turns AI off | [Fallback](ai-service/app/currency_risk_agent.py) · [Model client](ai-service/app/cloudflare_ai.py) |
+
 ## What you can do
 
 | Page | What it does | Data |
