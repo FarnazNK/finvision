@@ -20,9 +20,9 @@ from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.exc import SQLAlchemyError
 
 logger = logging.getLogger(__name__)
-# Workers AI gives 10,000 free Neurons a day. A call of the largest size allowed by
-# cloudflare_ai.py uses about 9, so 500 calls stay under half of that.
-DEFAULT_AI_LIMIT = 500
+# Workers AI gives 10,000 free Neurons a day. A Risk Check question uses about 20 and
+# at most about 35, so 280 calls stay inside that.
+DEFAULT_AI_LIMIT = 280
 metadata = MetaData()
 ai_usage = Table(
     "ai_usage_daily", metadata,

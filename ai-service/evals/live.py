@@ -1,6 +1,6 @@
 """Ask the live site real questions and score the answers.
 
-    python -m evals.live            # from ai-service; uses about 20 AI calls
+    python -m evals.live unseen     # or: practice. Run from ai-service; about 20 AI calls
 
 It calls the public API like a visitor would, so it needs no key. Failures are
 printed, not hidden. Exits with an error below PASS_RATE so a weekly run is noticed.
@@ -55,10 +55,10 @@ def report(rows: list[tuple[dict, dict, bool]]) -> str:
     return "\n".join(out)
 
 
-def main() -> int:
+def main(name: str = "unseen") -> int:
     rows = []
     with httpx.Client(timeout=60) as client:
-        for case in json.loads(CASES.read_text())["cases"]:
+        for case in json.loads(CASES.read_text())[name]:
             response = client.post(URL, json={"question": case["q"], "amount": 5000, "limit": 200})
             response.raise_for_status()
             result = response.json()
@@ -69,4 +69,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(*sys.argv[1:2]))

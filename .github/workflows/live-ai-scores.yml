@@ -1,8 +1,13 @@
 name: Live AI scores
 
-# Asks the public site 24 questions, using about 20 of its 500 daily AI calls.
+# Asks the public site 24 questions, using about 20 of its daily AI calls.
 on:
   workflow_dispatch:
+    inputs:
+      questions:
+        type: choice
+        options: [unseen, practice]
+        default: unseen
   schedule:
     - cron: "17 14 * * 1"
 
@@ -23,6 +28,8 @@ jobs:
       - run: pip install -r ai-service/requirements.txt
       - name: Ask the live site
         working-directory: ai-service
+        env:
+          QUESTIONS: ${{ inputs.questions || 'unseen' }}
         run: |
           set -o pipefail
-          python -m evals.live | tee -a "$GITHUB_STEP_SUMMARY"
+          python -m evals.live "$QUESTIONS" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -10,9 +10,13 @@ import httpx
 
 from . import usage_limits
 
-MODEL = "@cf/ibm-granite/granite-4.0-h-micro"
-MAX_INPUT_CHARS = 12000
 MAX_OUTPUT_TOKENS = 384
+MODEL = "@cf/ibm-granite/granite-4.0-h-micro"
+# Better at judging a question, and still inside the free allowance. It reasons before
+# it answers, so it needs more output tokens for a short reply.
+CHOOSER_MODEL = "@cf/openai/gpt-oss-20b"
+_EXTRA = {MODEL: {"max_tokens": MAX_OUTPUT_TOKENS}, CHOOSER_MODEL: {"max_tokens": 700, "reasoning_effort": "low"}}
+MAX_INPUT_CHARS = 12000
 logger = logging.getLogger(__name__)
 # httpx logs full request URLs at INFO, and this URL contains the account ID.
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -38,8 +42,9 @@ def chat(
     system: str,
     user: str,
     timeout: float = 15.0,
+    model: str = MODEL,
 ) -> ChatResult:
-    """Make at most one fixed-model request; never send credentials to another host."""
+    """Make at most one request to a listed model; never send credentials to another host."""
     token = token.strip()
     # Accept the Authorization value copied from a REST example.
     if token.lower() == "bearer":
@@ -72,12 +77,12 @@ def chat(
                 url,
                 headers={"Authorization": f"Bearer {token}"},
                 json={
-                    "model": MODEL,
+                    "model": model,
                     "messages": [
                         {"role": "system", "content": system},
                         {"role": "user", "content": user},
                     ],
-                    "max_tokens": MAX_OUTPUT_TOKENS,
+                    **_EXTRA[model],
                     "temperature": 0,
                     "stream": False,
                 },
@@ -101,7 +106,7 @@ def chat(
         logger.warning("Workers AI unavailable: type=%s status=%s", type(exc).__name__, status)
         # Do not log provider response bodies, headers, prompts or account IDs.
         raise WorkersAIUnavailable("Workers AI request unavailable.") from exc
-    logger.info("Workers AI success: model=%s status=200", MODEL)
+    logger.info("Workers AI success: model=%s status=200", model)
     return ChatResult(
         text, prompt_tokens, completion_tokens, (time.perf_counter() - start) * 1000
     )

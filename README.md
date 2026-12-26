@@ -68,7 +68,7 @@ This is a saved result from KDB-X 5.0, run on December 24, 2026. The website its
 
 ## Keeping AI use safe and free
 
-- **Daily limit:** at most 500 AI calls a day. After that, code answers until midnight UTC.
+- **Daily limit:** at most 280 AI calls a day. After that, code answers until midnight UTC.
 - **Usage tracking:** daily calls and tokens are shown on System Health. Questions and amounts are not saved.
 - **Rate limit:** about 30 requests a minute for each visitor, shared by all server copies through PostgreSQL.
 
