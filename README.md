@@ -149,6 +149,18 @@ docker compose up --build
 
 Then open [localhost:8080](http://localhost:8080). No AI key is needed. For other ways to run it, see the [setup guide](docs/setup.md).
 
+### Check assistant prompts locally
+
+With [Pants](https://www.pantsbuild.org/2.30/docs/getting-started/installing-pants) and Python 3.12 installed, run from the repository root on Linux or macOS.
+
+```bash
+python3.12 -m venv ai-service/.venv
+ai-service/.venv/bin/python -m pip install -r ai-service/requirements-dev.txt
+pants --loop ai-evals
+```
+
+Pants runs the offline cases and scripted model tests when you start it and whenever you edit backend Python sources or evaluation cases. Use `pants ai-evals` for one run. Reports stay in the sandbox. These checks cover tool selection, refusals and masking. Measuring how a real model responds to new wording requires the live evaluations.
+
 ## Limits
 
 FinVision is for learning and research. It is not investment advice, and past drops do not predict future ones. Exchange rates are daily, not live. Quant Lab stock prices are simulated. [All known limits](docs/limitations.md)
