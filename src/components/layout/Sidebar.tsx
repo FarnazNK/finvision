@@ -19,7 +19,6 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: 'Menu',
     items: [
       { to: '/', label: 'Risk Check', icon: iconShield() },
-      { to: '/markets', label: 'Market Explorer', icon: iconChart() },
     ],
   },
 ];
@@ -238,7 +237,11 @@ function iconPulse() {
 const GroupLabel = styled.li`list-style: none; color: ${({ theme }) => theme.color.textMuted}; text-transform: uppercase; font-size: 11px; font-weight: 600; padding: 0 8px 8px;`;
 function SecondaryLinks({ collapsed, close }: { collapsed?: boolean; close?: () => void }) {
   return (
-    <Footer aria-label="Additional tools">
+    <Footer aria-label="More tools">
+      {!collapsed && <GroupLabel aria-hidden="true">More tools</GroupLabel>}
+      <NavItemLink to="/markets" aria-label="Market Explorer" onClick={close}>
+        {iconChart()}{!collapsed && 'Market Explorer'}
+      </NavItemLink>
       <NavItemLink to="/portfolio-lab" aria-label="Quant Lab" onClick={close}>
         {iconBriefcase()}{!collapsed && 'Quant Lab'}
       </NavItemLink>

@@ -2,7 +2,11 @@
 
 **See what market risk could mean for your money.**
 
-Enter a foreign bill, a payment horizon and your Canadian dollar budget. FinVision checks whether the budget could absorb a repeat of the largest increase over that horizon in the past year of Bank of Canada rates. Choose **I hold money** to check losses on savings and ask about the result. **Code does every calculation and writes every sentence. The AI works out which facts answer your question.**
+Enter a foreign bill, a payment horizon and your Canadian dollar budget. FinVision checks whether the budget could absorb a repeat of the largest increase over that horizon in the past year of Bank of Canada rates. Choose **I hold money** to check losses on savings. Market Explorer, Quant Lab and System Health are under **More tools**.
+
+Choose **Check invoices** to enter bills and customer receipts manually or review a CSV, TXT or selectable-text PDF. Enter available CAD and ask which bill causes a shortfall, what happens if receipts arrive late or how historical currency increases could affect costs. Open a timeline entry for its source. Same-day bills clear before receipts.
+
+The browser keeps the files and figures in memory and calculates the balances. The optional AI receives only selected question words and chooses a calculation. Local rules handle common questions when AI is off. Foreign amounts require published Bank of Canada rates.
 
 **[Open the live site](https://farnaznk.github.io/finvision/)** · [Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab) · [API](https://finvision-api.vercel.app/docs) · [How it works](#how-it-works)
 

@@ -50,7 +50,7 @@ describe('CurrencyRiskCard', () => {
   });
 
   it('answers a suggested question and clears it when an input changes', async () => {
-    renderWithProviders(<CurrencyRiskCard />);
+    renderWithProviders(<CurrencyRiskCard showChat />);
     await screen.findByRole('row', { name: /Euro/ });
     fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({
       answer: 'The euro would have cost you 300.00 CAD, above your limit.', model: 'cloudflare:test',
@@ -68,7 +68,7 @@ describe('CurrencyRiskCard', () => {
   });
 
   it('sends earlier questions with a follow-up, and forgets them on Start over', async () => {
-    renderWithProviders(<CurrencyRiskCard />);
+    renderWithProviders(<CurrencyRiskCard showChat />);
     await screen.findByRole('row', { name: /Euro/ });
     const reply = (extra = {}) => fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({
       answer: 'Facts.', model: 'cloudflare:test', citations: [], ...extra }) });
@@ -99,7 +99,7 @@ describe('CurrencyRiskCard', () => {
   });
 
   it('sends a typed question with Enter', async () => {
-    renderWithProviders(<CurrencyRiskCard />);
+    renderWithProviders(<CurrencyRiskCard showChat />);
     await screen.findByRole('row', { name: /Euro/ });
     expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled();
     fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ answer: 'I can only answer questions about this check.', model: 'guardrail', guardrail: 'refused:off_topic', citations: [] }) });
@@ -109,7 +109,7 @@ describe('CurrencyRiskCard', () => {
   });
 
   it('keeps the table when an answer fails', async () => {
-    renderWithProviders(<CurrencyRiskCard />);
+    renderWithProviders(<CurrencyRiskCard showChat />);
     await screen.findByRole('row', { name: /Euro/ });
     fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({}) });
     await userEvent.click(screen.getByRole('button', { name: 'Explain my result' }));

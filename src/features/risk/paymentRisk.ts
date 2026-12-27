@@ -11,6 +11,10 @@ function dueDate(start: string, months: number) {
 }
 
 export function paymentRisk(rates: Rates, amount: number, months: number) {
+  return historicalIncrease(rates, amount, start => dueDate(start, months));
+}
+
+export function historicalIncrease(rates: Rates, amount: number, maturity: (start: string) => number) {
   const dates = rates.map(row => Date.parse(row.date));
   const latest = dates[dates.length - 1];
   if (rates.some(row => row.value <= 0) || dates.some((time, i) => !Number.isFinite(time) ||
@@ -23,7 +27,7 @@ export function paymentRisk(rates: Rates, amount: number, months: number) {
   let end = 0;
   let worst;
   for (const start of costs) {
-    const due = dueDate(start.date, months);
+    const due = maturity(start.date);
     if (due > latest) break;
     // Use the last published rate on or before a weekend or holiday.
     while (end + 1 < dates.length && dates[end + 1] <= due) end++;

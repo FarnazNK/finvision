@@ -59,7 +59,7 @@ const AskRow = styled.div`display: grid; grid-template-columns: minmax(0, 1fr) a
 const Suggestions = styled.div`display: flex; flex-wrap: wrap; gap: 8px;`;
 const Inputs = styled(Form)`grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); align-items: end;`;
 
-export function CurrencyRiskCard() {
+export function CurrencyRiskCard({ showChat = false }: { showChat?: boolean }) {
   const [amount, setAmount] = useState('5000');
   const [limit, setLimit] = useState('200');
   const [days, setDays] = useState('365');
@@ -187,12 +187,12 @@ export function CurrencyRiskCard() {
           )}
           <Muted>
             Source: <a href="https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/" target="_blank" rel="noopener noreferrer">Bank of Canada</a>.
-            Your amount and limit stay in this browser unless you ask a question. Then
-            FinVision&apos;s server uses them to answer. The AI sees your last few questions,
-            but not your numbers, and FinVision does not save them.
+            {showChat
+              ? 'Your amount and limit stay in this browser unless you ask a question. The server masks figures before asking AI. '
+              : 'Your amount and limit stay in this browser. '}
             Information only, not investment advice.
           </Muted>
-          {report && valid && (
+          {showChat && report && valid && (
             <Ask onSubmit={(e: FormEvent) => { e.preventDefault(); void ask(question); }}>
               <label htmlFor="risk-question">Ask about your result</label>
               <AskRow>
