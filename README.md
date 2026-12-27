@@ -2,7 +2,7 @@
 
 **See what market risk could mean for your money.**
 
-Enter an amount and the most you could accept losing. FinVision uses real Bank of Canada exchange rates to show what past drops would have cost you, and you can ask questions about the result. **Code does every calculation and writes every sentence. The AI works out which facts answer your question.**
+Enter a foreign bill, a payment horizon and your Canadian dollar budget. FinVision checks whether the budget could absorb a repeat of the largest increase over that horizon in the past year of Bank of Canada rates. Choose **I hold money** to check losses on savings and ask about the result. **Code does every calculation and writes every sentence. The AI works out which facts answer your question.**
 
 **[Open the live site](https://farnaznk.github.io/finvision/)** · [Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab) · [API](https://finvision-api.vercel.app/docs) · [How it works](#how-it-works)
 
@@ -29,7 +29,7 @@ Enter an amount and the most you could accept losing. FinVision uses real Bank o
 
 | Page | What it does | Data |
 | --- | --- | --- |
-| **[Risk Check](https://farnaznk.github.io/finvision/)** | Shows what the biggest past drop in USD, EUR and GBP would have cost you, then answers your questions | Real daily rates from the Bank of Canada |
+| **[Risk Check](https://farnaznk.github.io/finvision/)** | Checks payments due in 1, 3 or 6 months and compares past losses on USD, EUR and GBP holdings | Real daily rates from the Bank of Canada |
 | **[Market Explorer](https://farnaznk.github.io/finvision/markets)** | Charts exchange rates and government bond yields, and shows stock prices if you turn them on | Real published data; stock prices come from a TradingView display |
 | **[Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab)** | Tests a portfolio mix with trading costs, and shows currency results checked in kdb+/q | Simulated stock prices; real rates for the kdb+/q check |
 | **[System Health](https://farnaznk.github.io/finvision/system-health)** | Shows speed, errors, daily AI use and when each dataset was last updated | Live measurements from this site |
