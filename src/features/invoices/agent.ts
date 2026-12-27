@@ -9,7 +9,7 @@ const vocabulary = new Set((
   'i have can we my what if how much many more extra cash need do enough is will cover afford everything ' +
   'pay bills invoice invoices due by next month which when does run out short shortfall deficit negative ' +
   'balance first cause causes money gap supplier suppliers customer customers pays payment payments ' +
-  'receipt receipts delayed delay late days weeks arrives arrive after miss change rate rates exchange ' +
+  'receipt receipts delayed delay late later day days week weeks arrives arrive after miss change rate rates exchange ' +
   'rise increase currency dollar drops weaker falls worst case fx costs cost higher history historical ' +
   'budget left funds before impact shortage available through this the a all are on time'
 ).split(' '));
@@ -50,7 +50,9 @@ export async function chooseCheck(question: string, signal: AbortSignal) {
   const unsupported = 'Ask about bill coverage, cash shortages, late receipts or exchange rate increases.';
   if (!terms || /\b(buy|sell|invest|trade|recommend|ignore)\b/i.test(question)) throw new Error(unsupported);
   let tool: Check | undefined;
-  if (/\b(late|delay|delayed|after)\b/.test(terms)) tool = 'late';
+  const asksForDelay = /\b(late|delay|delayed|later)\b/.test(terms) ||
+    /\b(?:customers?\s+pay(?:s)?|(?:receipts?|payments?)\s+arrive(?:s)?)\s+after\b/i.test(question);
+  if (asksForDelay) tool = 'late';
   else if (/\b(exchange|rates?|currency|fx|weaker|historical)\b/.test(terms)) tool = 'fx';
   else if (/\b(short|shortage|shortfall|deficit|negative|gap|run out)\b/.test(terms)) tool = 'gap';
   else if (/\b(afford|cover|enough|budget|cash|balance|bills|invoices|due)\b/.test(terms)) tool = 'coverage';
@@ -65,7 +67,7 @@ export async function chooseCheck(question: string, signal: AbortSignal) {
     });
     if (response.ok) {
       const { tool: selected } = choice.parse(await response.json());
-      if (selected && selected !== 'unsupported' && (!tool || selected === tool)) {
+      if (selected && selected !== 'unsupported' && (selected === tool || (!tool && selected !== 'late'))) {
         return { tool: selected, ai: true };
       }
     }

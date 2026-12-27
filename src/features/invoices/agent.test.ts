@@ -24,3 +24,11 @@ it('falls back on invalid or unavailable AI and rejects unsupported amounts and 
   expect(() => readInputs('I have US$500', plan)).toThrow();
   await expect(chooseCheck('Should I buy dollars?', signal)).rejects.toThrow();
 });
+
+it('does not delay a receipt just because the question asks about cash after paying a supplier', async () => {
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ tool: 'late' }) });
+  const question = 'Will I have enough cash after I pay the supplier?';
+  expect(await chooseCheck(question, signal)).toEqual({ tool: 'coverage', ai: false });
+  expect(await chooseCheck('What if the customer pays after the bill is due?', signal))
+    .toEqual({ tool: 'late', ai: true });
+});
