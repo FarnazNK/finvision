@@ -19,9 +19,6 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: 'Menu',
     items: [
       { to: '/', label: 'Risk Check', icon: iconShield() },
-      { to: '/markets', label: 'Market Explorer', icon: iconChart() },
-      { to: '/portfolio-lab', label: 'Quant Lab', icon: iconBriefcase() },
-      { to: '/system-health', label: 'System Health', icon: iconPulse() },
     ],
   },
 ];
@@ -51,7 +48,7 @@ export function Sidebar() {
           </ul>
         ))}
       </Nav>
-      {!collapsed && <Footer><SidebarNote /></Footer>}
+      <SecondaryLinks collapsed={collapsed} />
 
       <CollapseBtn
         type="button"
@@ -96,7 +93,7 @@ export function MobileSidebar({ dialogRef }: { dialogRef: RefObject<HTMLDialogEl
             </li>)}
           </ul>)}
         </Nav>
-        <Footer><SidebarNote /></Footer>
+        <SecondaryLinks close={close} />
       </DrawerContent>
     </Drawer>
   );
@@ -238,11 +235,28 @@ function iconPulse() {
 }
 
 const GroupLabel = styled.li`list-style: none; color: ${({ theme }) => theme.color.textMuted}; text-transform: uppercase; font-size: 11px; font-weight: 600; padding: 0 8px 8px;`;
-function SidebarNote() {
-  return <p>See what market drops could mean for your money, using real published rates.</p>;
+function SecondaryLinks({ collapsed, close }: { collapsed?: boolean; close?: () => void }) {
+  return (
+    <Footer aria-label="More tools">
+      {!collapsed && <GroupLabel aria-hidden="true">More tools</GroupLabel>}
+      <NavItemLink to="/markets" aria-label="Market Explorer" onClick={close}>
+        {iconChart()}{!collapsed && 'Market Explorer'}
+      </NavItemLink>
+      <NavItemLink to="/portfolio-lab" aria-label="Quant Lab" onClick={close}>
+        {iconBriefcase()}{!collapsed && 'Quant Lab'}
+      </NavItemLink>
+      <NavItemLink to="/system-health" aria-label="System Health" onClick={close}>
+        {iconPulse()}{!collapsed && 'System Health'}
+      </NavItemLink>
+    </Footer>
+  );
 }
 
-const Footer = styled.div`border-top: 1px solid ${({ theme }) => theme.color.border}; padding: 12px 4px; font-size: 12px; color: ${({ theme }) => theme.color.textMuted}; p { margin-bottom: 0; }`;
+const Footer = styled.nav`
+  border-top: 1px solid ${({ theme }) => theme.color.border};
+  padding-top: 12px;
+  a { font-size: 12px; color: ${({ theme }) => theme.color.textMuted}; }
+`;
 
 const Drawer = styled.dialog`
   position: fixed;

@@ -1,4 +1,5 @@
 """Local Chromium user journeys. No account, market API keys or paid services."""
+from datetime import date, timedelta
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 import os
@@ -25,7 +26,7 @@ with sync_playwright() as playwright:
             "unit":"CAD per "+currency,"frequency":"daily","fetchedAt":"2025-02-03T20:00:00Z",
             "missing":0,"asOf":"2025-02-03","ageDays":0,"freshness":"recent","origin":"archive",
             "lastAttempt":"2025-02-03T20:00:00Z","lastStatus":"success",
-            "observations":[{"date":"2025-01-01","value":value-0.1},{"date":"2025-02-03","value":value}]})
+            "observations":[{"date":"2025-01-03","value":value-0.1},{"date":"2025-02-03","value":value}]})
 
     fx.route("**/api/markets/dataset?*", fx_fixture)
     fx.goto(base + "/markets?tab=fx")
@@ -142,21 +143,45 @@ with sync_playwright() as playwright:
         page.route("**/api/analytics/published-fx-risk?*", lambda route: route.fulfill(json={
             "dataMode": "published", "baseCurrency": "CAD", "dates": ["2025-01-02", "2025-12-31"],
             "risk": {"assets": {"USD/CAD": asset(0.05, -0.03), "EUR/CAD": asset(-0.05, -0.06), "GBP/CAD": asset(-0.01, -0.04)}}}))
-        page.route("**/api/insights/currency-risk", lambda route: route.fulfill(json={
-            "answer": "The euro would have cost you 300.00 CAD, above your limit.", "model": "browser-fixture",
-            "citations": [{"kind": "figure", "ref": "fx_loss_check", "path": "[EUR].loss", "value": 300, "text": "300.00 CAD"}]}))
+        page.route("**/api/markets/dataset?*", fx_fixture)
         for retired in ("/auth", "/account", "/research"):
             page.goto(base + retired)
             expect(page).to_have_url(base + "/")
         assert page.get_by_role("link", name="Sign in").count() == 0
         page.goto(base + "/research")
         expect(page.get_by_role("heading", name="Risk Check", level=1)).to_be_visible()
+        page.get_by_label("Due in").select_option("1")
+        expect(page.get_by_text("You’d be CA$500.00 short.")).to_be_visible()
+        page.get_by_label("My budget (CAD)").fill("7600")
+        expect(page.get_by_text("You’d have CA$100.00 left.")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Payment overflow: {width}"
+        page.screenshot(path=str(out / f"payment-{width}.png"), full_page=True, animations="disabled")
+        page.get_by_role("radio", name="I hold money").click()
         expect(page.get_by_text("CA$300.00")).to_be_visible()
-        page.get_by_role("button", name="Explain my result").click()
-        expect(page.get_by_text("The euro would have cost you")).to_be_visible()
+        expect(page.get_by_label("Ask about your result")).to_have_count(0)
+        expect(page.get_by_role("button", name="Explain my result")).to_have_count(0)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Risk check overflow: {width}"
         page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=str(out / f"risk-check-{width}.png"), full_page=True, animations="disabled")
+        page.get_by_role("radio", name="I owe money").click()
+        expect(page.get_by_label("My budget (CAD)")).to_have_value("7600")
+        expect(page.get_by_label("Due in")).to_have_value("1")
+        expect(page.get_by_text("You’d have CA$100.00 left.")).to_be_visible()
+        page.get_by_role("radio", name="Check invoices").click()
+        today = date.fromisoformat(page.evaluate("new Intl.DateTimeFormat('sv-SE').format(new Date())"))
+        due = today + timedelta(days=5)
+        csv = (f"reference,type,amount,currency,due_date\nSupplier,bill,5000,USD,{due}\n"
+               f"Customer,receipt,1000,CAD,{today}")
+        page.locator('input[type="file"]').set_input_files({
+            "name": "sample.csv", "mimeType": "text/csv", "buffer": csv.encode()})
+        page.get_by_label("Available cash (CAD)").fill("6500")
+        page.get_by_role("button", name="Check cash flow").click()
+        expect(page.get_by_text("All bills in this period are covered.")).to_be_visible()
+        page.get_by_role("button", name="What if a customer pays late?").click()
+        page.get_by_role("button", name="Check cash flow").click()
+        expect(page.get_by_text(f"CA$500.00 short on {due} after Supplier")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Invoice overflow: {width}"
+        page.screenshot(path=str(out / f"invoices-{width}.png"), full_page=True, animations="disabled")
         page.goto(base + "/portfolio-lab")
         expect(page.get_by_role("heading", name="Quant Lab", level=1)).to_be_visible()
         page.get_by_label("Portfolio name", exact=True).fill("Browser model")
