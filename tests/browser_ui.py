@@ -165,6 +165,10 @@ with sync_playwright() as playwright:
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Risk check overflow: {width}"
         page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=str(out / f"risk-check-{width}.png"), full_page=True, animations="disabled")
+        page.get_by_role("radio", name="I owe money").click()
+        expect(page.get_by_label("My budget (CAD)")).to_have_value("7600")
+        expect(page.get_by_label("Due in")).to_have_value("1")
+        expect(page.get_by_text("You’d have CA$100.00 left.")).to_be_visible()
         page.goto(base + "/portfolio-lab")
         expect(page.get_by_role("heading", name="Quant Lab", level=1)).to_be_visible()
         page.get_by_label("Portfolio name", exact=True).fill("Browser model")

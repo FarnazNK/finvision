@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { SegmentedControl } from '@/components/primitives';
-import { PaymentRiskCard } from '@/features/risk/PaymentRiskCard';
+import { PaymentRiskCard, usePaymentForm } from '@/features/risk/PaymentRiskCard';
 import { CurrencyRiskCard } from '@/features/risk/CurrencyRiskCard';
 import { Eyebrow, Workspace, WorkspaceHeader } from '@/components/layout/ResearchWorkspace';
 
 export function RiskCheckPage() {
+  const paymentForm = usePaymentForm();
   const [mode, setMode] = useState<'owe' | 'hold'>('owe');
   return (
     <Workspace>
@@ -21,7 +22,7 @@ export function RiskCheckPage() {
         <SegmentedControl label="Currency risk" value={mode} onChange={setMode}
           options={[{ value: 'owe', label: 'I owe money' }, { value: 'hold', label: 'I hold money' }]} />
       </div>
-      {mode === 'owe' ? <PaymentRiskCard /> : <CurrencyRiskCard />}
+      {mode === 'owe' ? <PaymentRiskCard form={paymentForm} /> : <CurrencyRiskCard />}
     </Workspace>
   );
 }

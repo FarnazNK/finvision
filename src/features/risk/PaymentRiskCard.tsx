@@ -40,11 +40,17 @@ const Balance = styled.p<{ $short: boolean }>`
   font-weight: 600;
 `;
 
-export function PaymentRiskCard() {
+export function usePaymentForm() {
   const [series, setSeries] = useState<PublicFxSeries>('FXUSDCAD');
   const [amount, setAmount] = useState('5000');
   const [months, setMonths] = useState(3);
   const [budget, setBudget] = useState('7000');
+  const [example, setExample] = useState(true);
+  return { series, setSeries, amount, setAmount, months, setMonths, budget, setBudget, example, setExample };
+}
+
+export function PaymentRiskCard({ form }: { form: ReturnType<typeof usePaymentForm> }) {
+  const { series, setSeries, amount, setAmount, months, setMonths, budget, setBudget } = form;
   const [attempt, setAttempt] = useState(0);
   const [history, setHistory] = useState<Dataset>();
   const [failed, setFailed] = useState(false);
@@ -66,8 +72,8 @@ export function PaymentRiskCard() {
 
   const valid = validAmount(amount) && validAmount(budget);
   return <>
-    <Card title="Your upcoming payment">
-      <Inputs>
+    <Card title={form.example ? 'Example payment · edit the amounts below' : 'Your upcoming payment'}>
+      <Inputs onChange={() => form.setExample(false)}>
         <label htmlFor="payment-amount">Amount owed
           <Field id="payment-amount" type="number" min="0.01" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} />
         </label>
@@ -111,7 +117,9 @@ function PaymentResults({ history, months, amount, budget }: PaymentInputs) {
   if (!result) return <Warning>Not enough published rates for this period.</Warning>;
 
   const { current, extra, stressed, worst, costs } = result;
-  const balance = Math.round(budget * 100) - stressed;
+  const budgetCents = Math.round(budget * 100);
+  const currentBalance = budgetCents - current;
+  const balance = budgetCents - stressed;
   const tick = { fill: theme.color.textMuted, fontSize: 11 };
   return <>
     {history.freshness === 'older_than_expected' &&
@@ -120,6 +128,9 @@ function PaymentResults({ history, months, amount, budget }: PaymentInputs) {
       <Card title="Would my budget cover it?">
         <Summary aria-live="polite">
           <div>Cost on {history.asOf}<b>{cad(current)}</b></div>
+          <Muted>At the latest rate, you’re {currentBalance < 0
+            ? `${cad(-currentBalance)} short`
+            : `within budget with ${cad(currentBalance)} left`}.</Muted>
           <div>Largest {months}-month increase<b>+{cad(extra)}</b></div>
           <Muted>Cost if that increase happened again</Muted>
           <strong>{cad(stressed)}</strong>
