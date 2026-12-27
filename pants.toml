@@ -1,0 +1,8 @@
+[GLOBAL]
+pants_version = "2.30.0"
+pythonpath = ["%(buildroot)s/build-support"]
+backend_packages = ["finvision_evals"]
+pantsd_invalidation_globs = ["build-support/finvision_evals/*.py"]
+
+[anonymous-telemetry]
+enabled = false

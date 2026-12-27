@@ -22,3 +22,8 @@ k4.lic
 
 # Downloaded exercise data
 market_lab/data/
+
+# Pants local build state
+.pants.d/
+.pants.workdir.d/
+.pids/
