@@ -29,6 +29,7 @@ from .demo_portfolio import is_demo_portfolio
 from .cost_basis import cost_basis_answer
 from .currency_risk_agent import answer_currency_question, read_question, recall, refuse
 from .invoice_agent import InvoiceChoice, InvoiceQuestion, choose_check
+from .ledger import build_ledger_router
 from .llm import generate_insight
 from .market_agent import market_intent, market_answer
 from .guardrails import screen_question
@@ -1065,6 +1066,7 @@ async def agentcore_portfolio_ask(
 # Read-only GraphQL runs alongside the existing REST routes.
 app.include_router(build_graphql_router(current_user, enforce_rate_limit), prefix="/api/graphql")
 app.include_router(build_billing_router(current_user, enforce_rate_limit))
+app.include_router(build_ledger_router(current_user, require_accounts, enforce_rate_limit))
 
 def _metrics_access(authorization: str | None = Header(default=None)) -> None:
     # The local Kubernetes add-on scrapes without a credential and opts in.

@@ -39,6 +39,7 @@ FinVision is a cash-flow and currency-risk calculator. It checks bills in US dol
 | **[System Health](https://farnaznk.github.io/finvision/system-health)** | Shows speed, errors, daily AI use and when each dataset was last updated | Live measurements from this site |
 
 No sign-in is needed. Personal accounts are turned off.
+Backend developers can test a separate [local invoice ledger](ai-service/README.md#local-invoice-ledger) with synthetic accounts, partial payments and retry protection.
 
 ## Check invoices
 
