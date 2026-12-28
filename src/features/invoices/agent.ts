@@ -1,16 +1,18 @@
 import { z } from 'zod';
 import { API_BASE_URL } from '@/services/apiConfig';
 import { fetchDataset } from '@/services/marketDatasets';
-import { cashFlow, nextMonthEnd, type Check, type Plan, type Rates } from './cashFlow';
+import { cashFlow, compareReceipts, nextMonthEnd, type Check, type Plan, type Rates } from './cashFlow';
 import { moneyValid, type Invoice } from './invoices';
 
-const choice = z.object({ tool: z.enum(['coverage', 'gap', 'late', 'fx', 'unsupported']).nullable() });
+const choice = z.object({ tool: z.enum(['coverage', 'gap', 'late', 'fx', 'compare', 'unsupported']).nullable() });
 const vocabulary = new Set((
   'i have can we my what if how much many more extra cash need do enough is will cover afford everything ' +
   'pay bills invoice invoices due by next month which when does run out short shortfall deficit negative ' +
   'balance first cause causes money gap supplier suppliers customer customers pays payment payments ' +
   'receipt receipts delayed delay late later day days week weeks arrives arrive after miss change rate rates exchange ' +
   'rise increase currency dollar drops weaker falls worst case fx costs cost higher history historical ' +
+  'am relying rely depend dependent biggest matters most critical compare each separately risk risky hurts ' +
+  'incoming important largest affects affect creates puts at vulnerable exposed disruption ' +
   'budget left funds before impact shortage available through this the a all are on time'
 ).split(' '));
 
@@ -49,10 +51,13 @@ export async function chooseCheck(question: string, signal: AbortSignal) {
   const terms = questionTerms(question);
   const unsupported = 'Ask about bill coverage, cash shortages, late receipts or exchange rate increases.';
   if (!terms || /\b(buy|sell|invest|trade|recommend|ignore)\b/i.test(question)) throw new Error(unsupported);
-  let tool: Check | undefined;
+  let tool: Check | 'compare' | undefined;
   const asksForDelay = /\b(late|delay|delayed|later)\b/.test(terms) ||
     /\b(?:customers?\s+pay(?:s)?|(?:receipts?|payments?)\s+arrive(?:s)?)\s+after\b/i.test(question);
-  if (asksForDelay) tool = 'late';
+  const mentionsReceipt = /\b(customers?|payments?|receipts?|incoming)\b/.test(terms);
+  if (mentionsReceipt && /\b(rely|relying|depend|dependent|matters|most|critical|compare|separately|biggest|largest|important)\b/.test(terms)) {
+    tool = 'compare';
+  } else if (asksForDelay) tool = 'late';
   else if (/\b(exchange|rates?|currency|fx|weaker|historical)\b/.test(terms)) tool = 'fx';
   else if (/\b(short|shortage|shortfall|deficit|negative|gap|run out)\b/.test(terms)) tool = 'gap';
   else if (/\b(afford|cover|enough|budget|cash|balance|bills|invoices|due)\b/.test(terms)) tool = 'coverage';
@@ -67,7 +72,8 @@ export async function chooseCheck(question: string, signal: AbortSignal) {
     });
     if (response.ok) {
       const { tool: selected } = choice.parse(await response.json());
-      if (selected && selected !== 'unsupported' && (selected === tool || (!tool && selected !== 'late'))) {
+      const allowedInference = !tool && selected !== 'late' && (selected !== 'compare' || mentionsReceipt);
+      if (selected && selected !== 'unsupported' && (selected === tool || allowedInference)) {
         return { tool: selected, ai: true };
       }
     }
@@ -96,8 +102,9 @@ export async function evaluate(invoices: Invoice[], plan: Plan, question: string
     throw new Error('Add a customer receipt due within this period to check a delay.');
   }
   const base = cashFlow(invoices, plan, rates, 'coverage');
+  const comparisons = selection.tool === 'compare' ? compareReceipts(invoices, plan, rates, base) : [];
   const scenario = selection.tool === 'late' || selection.tool === 'fx'
     ? cashFlow(invoices, plan, rates, selection.tool) : base;
-  return { ...selection, base, scenario, plan, count: invoices.length };
+  return { ...selection, base, scenario, comparisons, plan, count: invoices.length };
 }
 export type Evaluation = Awaited<ReturnType<typeof evaluate>>;

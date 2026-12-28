@@ -1,5 +1,5 @@
 import { blankInvoice, csvInvoices, invoiceText, issues } from './invoices';
-import { cashFlow, nextMonthEnd } from './cashFlow';
+import { cashFlow, compareReceipts, nextMonthEnd } from './cashFlow';
 import type { Dataset } from '@/services/marketDatasets';
 
 const bill = { ...blankInvoice(), reference: 'B1', amount: '5000', currency: 'USD', due: '2026-02-10', direction: 'bill' };
@@ -34,4 +34,27 @@ it('checks matching historical windows and refuses missing or stale FX', () => {
   expect(cashFlow([bill], plan, { USD }, 'fx').bills).toBe(750000);
   expect(() => cashFlow([bill], plan, {}, 'coverage')).toThrow('USD');
   expect(() => cashFlow([bill], plan, { USD: { ...USD, freshness: 'older_than_expected' } }, 'fx')).toThrow('USD');
+});
+
+it('isolates the critical receipt even when a larger receipt arrives after the supplier bill', () => {
+  const later = { ...receipt, reference: 'R2', amount: '9000', due: '2026-02-20' };
+  const rows = [later, bill, receipt];
+  const base = cashFlow(rows, plan, { USD }, 'coverage');
+  const [critical, other] = compareReceipts(rows, { ...plan, delayedRef: 'R2' }, { USD }, base);
+  expect(critical.receipt.invoice.reference).toBe('R1');
+  expect(critical.affected?.invoice.reference).toBe('B1');
+  expect(critical.additional).toBe(50000);
+  expect(other.additional).toBe(0);
+  expect(other.delayedUntil).toBe('2026-03-06');
+  expect(other.scenario.receipts).toBe(100000);
+});
+
+it('counts only the increase over an existing cash gap and handles ties', () => {
+  const rows = [bill, receipt, { ...receipt, reference: 'R2' }];
+  const limited = { ...plan, opening: 400000 };
+  const base = cashFlow(rows, limited, { USD }, 'coverage');
+  expect(base.buffer).toBe(100000);
+  expect(compareReceipts(rows, limited, { USD }, base).map(item => item.additional)).toEqual([100000, 100000]);
+  expect(() => compareReceipts([bill], plan, { USD }, cashFlow([bill], plan, { USD }, 'coverage')))
+    .toThrow('customer receipt');
 });

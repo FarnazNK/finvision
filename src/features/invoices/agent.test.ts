@@ -32,3 +32,11 @@ it('does not delay a receipt just because the question asks about cash after pay
   expect(await chooseCheck('What if the customer pays after the bill is due?', signal))
     .toEqual({ tool: 'late', ai: true });
 });
+
+it('uses AI to identify receipt exposure and supports the suggested question offline', async () => {
+  global.fetch = jest.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ tool: 'compare' }) })
+    .mockRejectedValueOnce(new Error('offline'));
+  expect(await chooseCheck('Which customer puts us at risk?', signal)).toEqual({ tool: 'compare', ai: true });
+  expect(await chooseCheck('Which customer payment am I relying on most?', signal))
+    .toEqual({ tool: 'compare', ai: false });
+});

@@ -19,6 +19,16 @@ const Fields = styled(Form)`
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
   label { min-width: 0; }
 `;
+const Question = styled.textarea`
+  width: 100%;
+  padding: 10px;
+  font: inherit;
+  border-radius: 4px;
+  background: ${({ theme }) => theme.color.bg};
+  color: ${({ theme }) => theme.color.text};
+  border: 1px solid ${({ theme }) => theme.color.borderStrong};
+  resize: vertical;
+`;
 const Entry = styled.div`
   display: grid;
   gap: 8px;
@@ -30,6 +40,7 @@ const Entry = styled.div`
 const prompts = {
   coverage: 'Can I cover my bills?',
   gap: 'Which invoice causes a shortfall?',
+  compare: 'Which customer payment am I relying on most?',
   late: 'What if a customer pays late?',
   fx: 'What if exchange rates rise?',
 };
@@ -192,7 +203,7 @@ export function InvoiceCheck() {
               <Field id="cash-end" value={through} type="date" onChange={e => setThrough(e.target.value)} />
             </label>
             {receipts.length > 0 && <>
-              <label htmlFor="late-receipt">For a late payment
+              <label htmlFor="late-receipt">For a single delay
                 <Select id="late-receipt" value={receipt} onChange={e => setReceipt(e.target.value)}>
                   <option value="">All customer receipts</option>
                   {receipts.map((row, i) => <option key={i} value={row.reference}>{row.reference}</option>)}
@@ -210,7 +221,7 @@ export function InvoiceCheck() {
             }}>{text}</Action>)}
           </Controls>
           <label htmlFor="cash-question">Your question</label>
-          <Field id="cash-question" maxLength={300} value={question} onChange={e => setQuestion(e.target.value)} />
+          <Question rows={3} id="cash-question" maxLength={300} value={question} onChange={e => setQuestion(e.target.value)} />
           <Muted>Only common question words go to the assistant. Invoice details and cash figures stay on your device.</Muted>
           <Button type="submit">Check cash flow</Button>
         </fieldset>
@@ -218,6 +229,11 @@ export function InvoiceCheck() {
     </Card>}
     {busy && <p role="status">Checking…</p>}
     {error && <Warning role="alert">{error}</Warning>}
-    {result && <InvoiceResults result={result} />}
+    {result && <InvoiceResults result={result} followUp={reference => {
+      setReceipt(reference);
+      setQuestion('What if this customer pays late?');
+      invalidate();
+      document.getElementById('delay')?.focus();
+    }} />}
   </Stack>;
 }
