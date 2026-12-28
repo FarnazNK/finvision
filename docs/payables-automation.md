@@ -43,7 +43,7 @@ What keeps it safe ([code](../automation/agent.py), [tests](../automation/tests/
 
 | Question | Answer |
 | --- | --- |
-| Trigger | A webhook that needs a key |
+| Trigger | A webhook that needs a key, or a manual button with made-up invoices |
 | Owner | `AUTOMATION_OWNER`, named in every Slack message. The service will not start without one |
 | Permissions | Read rates, post to one Slack channel, create items on one Monday board |
 | Approval | Always, before Monday. No answer in 24 hours means nothing is created |
@@ -68,7 +68,7 @@ You need Python 3.11+, n8n (tested with 1.123.112), a Slack bot with `chat:write
 3. Create the credentials the nodes ask for. "FinVision agent key" is a header named `Authorization` with the value `Bearer <AUTOMATION_API_KEY>`. "Webhook key" is a header such as `X-Key` with a different random value.
 4. Fill in the **Settings** node in both workflows. If n8n runs in Docker, `localhost` is the container, so change `agentUrl`.
 5. In the payables workflow's settings, choose **FinVision failure alert** as the error workflow. Then activate it.
-6. Try it:
+6. Try it: open the payables workflow, choose **Try it with examples** and click **Execute workflow**. Each click makes a new set of made-up invoices, so you can repeat it. To start it from another app or a terminal instead:
 
    ```bash
    curl -X POST https://<your-n8n>/webhook/payables-review -H "X-Key: <webhook key>" \

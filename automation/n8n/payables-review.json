@@ -27,6 +27,32 @@
       }
     },
     {
+      "id": "try-it-with-examples",
+      "name": "Try it with examples",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "example-invoices",
+      "name": "Example invoices",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({\n  today: $now.toISODate(),\n  through: $now.plus({ days: 34 }).toISODate(),\n  opening: '1000',\n  invoices: [\n    { reference: 'SUP-' + $execution.id, direction: 'bill', amount: '5000', currency: 'CAD', due: $now.plus({ days: 18 }).toISODate() },\n    { reference: 'ACME-' + $execution.id, direction: 'receipt', amount: '4500', currency: 'CAD', due: $now.plus({ days: 13 }).toISODate() },\n    { reference: 'TINY-' + $execution.id, direction: 'receipt', amount: '20', currency: 'CAD', due: $now.plus({ days: 14 }).toISODate() }\n  ]\n}) }}",
+        "options": {}
+      }
+    },
+    {
       "id": "settings",
       "name": "Settings",
       "type": "n8n-nodes-base.set",
@@ -83,7 +109,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($('Invoices received').first().json.body) }}",
+        "jsonBody": "={{ JSON.stringify($('Invoices received').isExecuted ? $('Invoices received').first().json.body : $('Example invoices').first().json) }}",
         "options": {
           "timeout": 120000
         }
@@ -397,6 +423,28 @@
   ],
   "connections": {
     "Invoices received": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Try it with examples": {
+      "main": [
+        [
+          {
+            "node": "Example invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Example invoices": {
       "main": [
         [
           {
