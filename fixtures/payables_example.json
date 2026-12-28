@@ -1,0 +1,10 @@
+{
+  "today": "2026-12-28",
+  "through": "2027-01-31",
+  "opening": "1000",
+  "invoices": [
+    { "reference": "SUP-9", "direction": "bill", "amount": "5000", "currency": "CAD", "due": "2027-01-15" },
+    { "reference": "ACME-77", "direction": "receipt", "amount": "4500", "currency": "CAD", "due": "2027-01-10" },
+    { "reference": "TINY-3", "direction": "receipt", "amount": "20", "currency": "CAD", "due": "2027-01-11" }
+  ]
+}
