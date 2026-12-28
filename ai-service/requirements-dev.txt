@@ -3,3 +3,5 @@
 pytest>=8.0
 httpx>=0.27
 scikit-learn>=1.4,<2  # test-only: cross-checks the Ledoit-Wolf estimator
+
+alembic>=1.14,<2

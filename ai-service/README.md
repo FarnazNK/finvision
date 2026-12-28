@@ -91,3 +91,16 @@ curl -X POST http://localhost:8000/api/research \
 ```
 
 Every result includes the document URL, chunk ID, retrieval score, and excerpt so answers can be audited. Before production use, add authenticated per-user document ownership, durable storage, embedding generation, pgvector indexing, ingestion workers, and retrieval/grounding evaluation datasets.
+## Local invoice ledger
+
+The optional FastAPI ledger records reviewed invoice fields and payments already made. It moves no funds. The public browser calculator keeps its own state. The ledger is disabled by default and intended for synthetic data while account recovery, verification, retention and deletion controls are incomplete.
+
+From `ai-service`, install `requirements-dev.txt` and use an isolated development database. Set `DATABASE_URL` to a SQLAlchemy SQLite or PostgreSQL (psycopg) URL. PostgreSQL requires a private `FINVISION_JWT_SECRET`. Initialize the existing account tables with `python -c "import app.persistence"`, then run `alembic upgrade head`. Only the two ledger tables use Alembic. Enable `FINVISION_ENABLE_ACCOUNTS=true` and `FINVISION_ENABLE_LEDGER=true` locally and run `uvicorn app.main:app`. Check `GET /api/ledger/ready` for database and table availability. The existing `/health` reports process liveness.
+
+Use the local API docs to register a synthetic account. Send its bearer token with every invoice request. Each POST needs a new UUID in the `Idempotency-Key` header. Save it before sending and reuse it with the identical request on timeout or 503.
+
+1. POST `/api/ledger/invoices` with `{"reference":"SUP-1","currency":"CAD","direction":"bill","due":"2027-01-10","amount_cents":100000}`. References are unique within each account.
+2. POST `/api/ledger/invoices/{id}/payments` with `{"amount_cents":30000}` in the invoice currency. The balance and history entry commit together. A retry returns the original receipt with 70000 cents outstanding. A conflicting key or overpayment returns 409.
+3. GET either path to list invoices or payment history in ID order, 100 per page. Use `?after=` with the last ID to continue. Read the invoice list for the current balance.
+
+Run `python -m pytest -q tests/test_ledger.py` for SQLite. For PostgreSQL set `LEDGER_TEST_DATABASE_URL` to a disposable local psycopg database with schema creation rights. Tests simulate simultaneous payments, retries after disconnect, interrupted writes and access by another account. Disable the feature to roll back without erasing history.
