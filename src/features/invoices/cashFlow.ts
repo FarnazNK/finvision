@@ -41,11 +41,17 @@ export interface Plan {
   delayedRef: string;
 }
 
+function delayedDate(due: string, days: number) {
+  const time = Date.parse(due) + days * DAY;
+  if (time > Date.parse('9999-12-31')) throw new Error('Choose an earlier due date or shorter delay.');
+  return isoDay(time);
+}
+
 export function cashFlow(invoices: Invoice[], plan: Plan, rates: Rates, check: Check) {
   const events = invoices.map(invoice => {
     const receipt = invoice.direction === 'receipt';
-    const delayed = check === 'late' && receipt && (!plan.delayedRef || invoice.reference === plan.delayedRef);
-    const date = delayed ? isoDay(Date.parse(invoice.due) + plan.delayDays * DAY) : invoice.due;
+    const delayed = invoice.due <= plan.through && check === 'late' && receipt && (!plan.delayedRef || invoice.reference === plan.delayedRef);
+    const date = delayed ? delayedDate(invoice.due, plan.delayDays) : invoice.due;
     return { invoice, date, receipt };
   }).filter(event => event.date <= plan.through);
 
@@ -65,4 +71,26 @@ export function cashFlow(invoices: Invoice[], plan: Plan, rates: Rates, check: C
   });
   const firstGap = timeline.find(event => event.balance < 0);
   return { timeline, firstGap, bills, receipts, balance, buffer: Math.max(0, -lowest) };
+}
+
+// Hold all other receipts on time so each change can be traced to one receipt.
+export function compareReceipts(invoices: Invoice[], plan: Plan, rates: Rates, base: ReturnType<typeof cashFlow>) {
+  const onTimeBalances = new Map(base.timeline.map(event => [event.invoice.reference, event.balance]));
+  const comparisons = base.timeline.filter(event => event.receipt).map(receipt => {
+    const delayedRef = receipt.invoice.reference;
+    const scenario = cashFlow(invoices, { ...plan, delayedRef }, rates, 'late');
+    const affected = scenario.timeline.find(event =>
+      !event.receipt && event.balance < Math.min(0, onTimeBalances.get(event.invoice.reference) ?? 0)
+    );
+    return {
+      receipt,
+      delayedUntil: delayedDate(receipt.date, plan.delayDays),
+      scenario,
+      affected,
+      additional: scenario.buffer - base.buffer,
+    };
+  });
+  if (!comparisons.length) throw new Error('Add a customer receipt due within this period to compare delays.');
+  return comparisons.sort((a, b) => b.additional - a.additional ||
+    (a.affected?.date ?? '9999').localeCompare(b.affected?.date ?? '9999'));
 }

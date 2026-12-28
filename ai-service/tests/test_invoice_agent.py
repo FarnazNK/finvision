@@ -21,3 +21,10 @@ def test_reject_numeric_or_invoice_payloads():
         agent.InvoiceQuestion(question="i have 12000")
     with pytest.raises(ValidationError):
         agent.InvoiceQuestion(question="can i cover it", invoices=[])
+
+
+def test_compare_receipts(monkeypatch):
+    monkeypatch.setenv("FINVISION_LLM_PROVIDER", "cloudflare")
+    monkeypatch.setattr(agent.cloudflare_ai, "chat", lambda **kwargs: SimpleNamespace(text="compare"))
+    question = agent.InvoiceQuestion(question="which customer payment am i relying on most")
+    assert agent.choose_check(question).tool == "compare"

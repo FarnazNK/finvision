@@ -8,6 +8,7 @@ from . import cloudflare_ai, currency_risk_agent
 TOOLS = {
     "coverage": "Can available cash cover the invoices through the selected date?",
     "gap": "Which bill causes a deficit, when, and how much extra cash is needed?",
+    "compare": "Which customer receipt matters most? Test each receipt separately and rank by extra cash needed.",
     "late": "Compare on-time receipts with delayed customer payments.",
     "fx": "Compare latest rates with historical increases in foreign bill costs.",
 }
@@ -19,7 +20,7 @@ class InvoiceQuestion(BaseModel):
 
 
 class InvoiceChoice(BaseModel):
-    tool: Literal["coverage", "gap", "late", "fx", "unsupported"] | None = None
+    tool: Literal["coverage", "gap", "late", "fx", "compare", "unsupported"] | None = None
 
 
 def choose_check(request: InvoiceQuestion) -> InvoiceChoice:

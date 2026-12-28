@@ -6,6 +6,8 @@ Enter a foreign bill, a payment horizon and your Canadian dollar budget. FinVisi
 
 Choose **Check invoices** to enter bills and customer receipts manually or review a CSV, TXT or selectable-text PDF. Enter available CAD and ask which bill causes a shortfall, what happens if receipts arrive late or how historical currency increases could affect costs. Open a timeline entry for its source. Same-day bills clear before receipts.
 
+Ask **Which customer payment am I relying on most?** to test each incoming receipt separately. FinVision ranks delays by the additional CAD needed to cover bills, shows the first affected bill and lets you test another delay for a specific receipt. The comparison uses the delay field for each receipt regardless of the single-payment selection.
+
 The browser keeps the files and figures in memory and calculates the balances. The optional AI receives only selected question words and chooses a calculation. Local rules handle common questions when AI is off. Foreign amounts require published Bank of Canada rates.
 
 **[Open the live site](https://farnaznk.github.io/finvision/)** · [Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab) · [API](https://finvision-api.vercel.app/docs) · [How it works](#how-it-works)

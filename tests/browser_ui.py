@@ -182,6 +182,15 @@ with sync_playwright() as playwright:
         expect(page.get_by_text(f"CA$500.00 short on {due} after Supplier")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Invoice overflow: {width}"
         page.screenshot(path=str(out / f"invoices-{width}.png"), full_page=True, animations="disabled")
+        page.get_by_role("button", name="Which customer payment am I relying on most?").click()
+        page.get_by_role("button", name="Check cash flow").click()
+        expect(page.get_by_text("Customer — CA$500.00 more cash needed")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Comparison overflow: {width}"
+        page.get_by_role("button", name="Try a different delay for Customer").click()
+        expect(page.get_by_label("For a single delay")).to_have_value("Customer")
+        page.get_by_label("Delay (days)").fill("2")
+        page.get_by_role("button", name="Check cash flow").click()
+        expect(page.get_by_text("All bills in this period are covered.")).to_be_visible()
         page.goto(base + "/portfolio-lab")
         expect(page.get_by_role("heading", name="Quant Lab", level=1)).to_be_visible()
         page.get_by_label("Portfolio name", exact=True).fill("Browser model")

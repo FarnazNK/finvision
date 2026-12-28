@@ -1,6 +1,6 @@
 import styled from 'styled-components';
 import { Card } from '@/components/primitives';
-import { Muted } from '@/components/layout/ResearchWorkspace';
+import { Action, Muted } from '@/components/layout/ResearchWorkspace';
 import { formatMoney } from '@/utils/format';
 import type { Evaluation } from './agent';
 
@@ -9,6 +9,7 @@ const Summary = styled.div`
   display: grid;
   gap: 12px;
   font-variant-numeric: tabular-nums;
+  p, button { overflow-wrap: anywhere; white-space: normal; max-width: 100%; }
   strong { font-size: 20px; overflow-wrap: anywhere; }
   details { padding: 12px 0; border-top: 1px solid ${({ theme }) => theme.color.border}; }
   summary { cursor: pointer; overflow-wrap: anywhere; }
@@ -19,16 +20,47 @@ const heading = {
   coverage: 'Can I cover the bills?',
   gap: 'First cash shortfall',
   fx: 'If foreign bills get more expensive',
+  compare: 'Which receipt matters most?',
   late: 'If customers pay late',
 };
 
-export function InvoiceResults({ result }: { result: Evaluation }) {
+interface ResultProps {
+  result: Evaluation;
+  followUp: (reference: string) => void;
+}
+
+function ReceiptComparison({ result, followUp }: ResultProps) {
+  const { comparisons, plan } = result;
+  const highest = comparisons[0].additional;
+  const tied = comparisons.filter(item => item.additional === highest);
+  return <>
+    <Muted>Tested each receipt {plan.delayDays} days late, one at a time. All other receipts stayed on time.</Muted>
+    <strong>{highest > 0
+      ? `${tied.map(item => item.receipt.invoice.reference).join(', ')} — ${cad(highest)} more cash needed${tied.length > 1 ? ' in each case' : ''}`
+      : 'No individual delay increases the total cash needed.'}</strong>
+    {comparisons.map(({ receipt, delayedUntil, additional, affected, scenario }) => (
+      <div key={receipt.invoice.reference}>
+        <p><b>{receipt.invoice.reference}</b> · {cad(receipt.cents)} moves from {receipt.date} to {delayedUntil}</p>
+        {affected && <p>First bill with a bigger shortfall: {affected.invoice.reference} on {affected.date}
+          {' '}({cad(-affected.balance)} short).</p>}
+        <Muted>Cash needed beyond your starting balance: {cad(scenario.buffer)} ({cad(additional)} more than on time).</Muted>
+        <Action type="button" size="sm" onClick={() => followUp(receipt.invoice.reference)}>
+          Try a different delay for {receipt.invoice.reference}
+        </Action>
+      </div>
+    ))}
+    <b>On-time balances and sources</b>
+  </>;
+}
+
+export function InvoiceResults({ result, followUp }: ResultProps) {
   const { scenario, base, tool, plan, ai, count } = result;
   const first = scenario.firstGap;
   return (
     <Card title={heading[tool]}>
       <Summary role="status">
         <Muted>{ai ? 'AI matched your question' : 'Rule-based check'} · {plan.today} through {plan.through}</Muted>
+        {tool === 'compare' && <ReceiptComparison result={result} followUp={followUp} />}
         {tool === 'late' && <p>{plan.delayedRef || 'All customer receipts'} delayed by {plan.delayDays} days.</p>}
         {tool === 'fx' && <p>Each foreign bill repeats its largest cost increase over the same number of days in the past year.
           These increases can come from different dates. Receipts use the latest rate.</p>}
