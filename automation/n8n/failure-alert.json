@@ -1,0 +1,101 @@
+{
+  "id": "finvisionAlert",
+  "name": "FinVision failure alert",
+  "nodes": [
+    {
+      "id": "a-run-failed",
+      "name": "A run failed",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "settings",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "slackChannelId",
+              "name": "slackChannelId",
+              "type": "string",
+              "value": "REPLACE_ME"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "alert-the-owner",
+      "name": "Alert the owner",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.slackChannelId }}"
+        },
+        "text": "={{ $('A run failed').first().json.workflow.name }} failed at \"{{ $('A run failed').first().json.execution?.lastNodeExecuted ?? 'start' }}\". Open run {{ $('A run failed').first().json.execution?.id ?? '(not started)' }} in n8n for details, then send the same invoices again.",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "",
+          "name": "Slack"
+        }
+      },
+      "webhookId": "alert-the-owner"
+    }
+  ],
+  "connections": {
+    "A run failed": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Alert the owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}

@@ -1,0 +1,518 @@
+{
+  "id": "finvisionPayables",
+  "name": "FinVision payables review",
+  "nodes": [
+    {
+      "id": "invoices-received",
+      "name": "Invoices received",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "payables-review",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "payables-review",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Webhook key"
+        }
+      }
+    },
+    {
+      "id": "settings",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "agentUrl",
+              "name": "agentUrl",
+              "type": "string",
+              "value": "http://localhost:8100"
+            },
+            {
+              "id": "slackChannelId",
+              "name": "slackChannelId",
+              "type": "string",
+              "value": "REPLACE_ME"
+            },
+            {
+              "id": "mondayBoardId",
+              "name": "mondayBoardId",
+              "type": "string",
+              "value": "REPLACE_ME"
+            },
+            {
+              "id": "mondayGroupId",
+              "name": "mondayGroupId",
+              "type": "string",
+              "value": "REPLACE_ME"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "review-the-plan",
+      "name": "Review the plan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.agentUrl }}/reviews",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Invoices received').first().json.body) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "FinVision agent key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "where-does-it-stand",
+      "name": "Where does it stand?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "={{ $json.status }}",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "pending",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Needs approval"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "={{ $json.status }}",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "approved",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Approved earlier"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ask-the-owner",
+      "name": "Ask the owner",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        900,
+        -120
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.slackChannelId }}"
+        },
+        "message": "=*Payables review* for {{ $json.owner }}\n{{ $json.findings.map(f => '• ' + f).join('\\n') }}\n\n*Proposed follow-up:* {{ $json.proposal }}\n_Checked: {{ $json.steps.map(s => s.check + ' (' + s.chosenBy + ')').join(' → ') }}_",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Create task",
+            "disapproveLabel": "Dismiss"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 24,
+              "resumeUnit": "hours"
+            }
+          },
+          "appendAttribution": false
+        }
+      },
+      "webhookId": "ask-the-owner",
+      "credentials": {
+        "slackApi": {
+          "id": "",
+          "name": "Slack"
+        }
+      }
+    },
+    {
+      "id": "answered",
+      "name": "Answered?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        -120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "={{ typeof $json.data?.approve",
+              "leftValue": "={{ typeof $json.data?.approved === 'boolean' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "save-the-decision",
+      "name": "Save the decision",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1340,
+        -200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.agentUrl }}/reviews/{{ $('Review the plan').first().json.reviewId }}/decision",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ approved: $json.data.approved, channel: 'slack' }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "FinVision agent key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "approved-just-now",
+      "name": "Approved just now?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1560,
+        -200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "={{ $json.changed && $json.sta",
+              "leftValue": "={{ $json.changed && $json.status === 'approved' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "create-the-task",
+      "name": "Create the task",
+      "type": "n8n-nodes-base.mondayCom",
+      "typeVersion": 1,
+      "position": [
+        1800,
+        0
+      ],
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "boardItem",
+        "operation": "create",
+        "boardId": "={{ $('Settings').first().json.mondayBoardId }}",
+        "groupId": "={{ $('Settings').first().json.mondayGroupId }}",
+        "name": "={{ $('Review the plan').first().json.proposal }}",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "mondayComApi": {
+          "id": "",
+          "name": "Monday"
+        }
+      }
+    },
+    {
+      "id": "mark-it-delivered",
+      "name": "Mark it delivered",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2020,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.agentUrl }}/reviews/{{ $('Review the plan').first().json.reviewId }}/delivered",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ itemId: String($json.id) }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "FinVision agent key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "say-nobody-answered",
+      "name": "Say nobody answered",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1340,
+        20
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.slackChannelId }}"
+        },
+        "text": "=No answer in 24 hours, so nothing was created. Send the same invoices again to reopen review {{ $('Review the plan').first().json.reviewId }}.",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "",
+          "name": "Slack"
+        }
+      },
+      "webhookId": "say-nobody-answered"
+    }
+  ],
+  "connections": {
+    "Invoices received": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Review the plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review the plan": {
+      "main": [
+        [
+          {
+            "node": "Where does it stand?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Where does it stand?": {
+      "main": [
+        [
+          {
+            "node": "Ask the owner",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create the task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask the owner": {
+      "main": [
+        [
+          {
+            "node": "Answered?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answered?": {
+      "main": [
+        [
+          {
+            "node": "Save the decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Say nobody answered",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save the decision": {
+      "main": [
+        [
+          {
+            "node": "Approved just now?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved just now?": {
+      "main": [
+        [
+          {
+            "node": "Create the task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create the task": {
+      "main": [
+        [
+          {
+            "node": "Mark it delivered",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}

@@ -113,6 +113,10 @@ flowchart TD
 
 [Agent team](ai-service/app/risk_team.py) · [Single agent and memory](ai-service/app/currency_risk_agent.py) · [Test questions](ai-service/evals/live_cases.json)
 
+### Payables agent and n8n workflow (optional, self-hosted)
+
+An agent investigates a list of invoices step by step, choosing each check from the last outcome. An n8n workflow then asks the owner in Slack and creates a Monday task only if they approve. It is separate from the public site and works without AI. [How it works, setup and limits](docs/payables-automation.md) · [Agent](automation/agent.py) · [Workflow](automation/n8n/payables-review.json)
+
 ## Checked in kdb+/q
 
 The currency results are calculated twice, once in Python and once in q, from the same 249 daily rates. All six results match.
