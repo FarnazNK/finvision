@@ -180,7 +180,9 @@ const CurrencyLabel = styled.span`display: none; ${media.md`display: inline;`} f
 
 function pageName(path: string): string {
   const names: Record<string, string> = {
-    '/': 'Risk Check',
+    '/': 'Calculator',
+    '/currency-risk': 'Currency risk',
+    '/how-it-works': 'How it works',
     '/markets': 'Market Explorer',
     '/portfolio-lab': 'Quant Lab',
     '/system-health': 'System Health',

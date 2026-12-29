@@ -31,6 +31,8 @@ export const GlobalStyle = createGlobalStyle`
     letter-spacing: -0.01em;
   }
 
+  h1, h2 { font-family: ${({ theme }) => theme.font.display}; }
+
   p { margin: 0; }
 
   a {

@@ -21,6 +21,8 @@ export default defineConfig({
     port: 3000,
     host: true,
   },
+  // Its worker file is found relative to the package, so the dev server must not pre-bundle it.
+  optimizeDeps: { exclude: ['@paddleocr/paddleocr-js'] },
   build: {
     outDir: 'dist',
     sourcemap: true,

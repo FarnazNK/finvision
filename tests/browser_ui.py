@@ -2,11 +2,38 @@
 from datetime import date, timedelta
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
+import json
+import math
 import os
 
 base = os.environ.get("UI_BASE_URL", "http://127.0.0.1:4173")
 out = Path("ui-artifacts")
 out.mkdir(exist_ok=True)
+
+CODES = "USD EUR GBP JPY CHF AUD NZD CNY HKD MXN INR SGD KRW SEK NOK BRL ZAR TRY".split()
+
+
+def valet_fixture(route):
+    """A made-up year of rates in the Bank of Canada's format. USD ends at 1.4."""
+    last = date.today()
+    days = [d for d in (last - timedelta(days=n) for n in range(370, -1, -1)) if d.weekday() < 5]
+    route.fulfill(json={"observations": [{"d": d.isoformat(), **{f"FX{code}CAD": {
+        "v": f"{(0.01 if code == 'JPY' else 1.4 + i / 10) * (1 + 0.02 * math.sin((len(days) - 1 - n) / 9)):.6f}"} for i, code in enumerate(CODES)}}
+        for n, d in enumerate(days)]})
+
+
+def q_output(rows):
+    """What crosscheck.q should print, worked out separately from the page."""
+    out = []
+    for code in CODES:
+        x = [float(rate) for cur, _, rate in rows if cur == code]
+        r = [b / a - 1 for a, b in zip(x, x[1:])]
+        mean = sum(r) / len(r)
+        out.append({"cur": code, "n": len(r), "vol": math.sqrt(252 * sum((v - mean) ** 2 for v in r) / (len(r) - 1)),
+                    "drop": max(1 - v / max(x[:i + 1]) for i, v in enumerate(x)),
+                    "rise": max(v / min(x[:i + 1]) - 1 for i, v in enumerate(x))})
+    return json.dumps(out)
+
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch()
@@ -49,7 +76,7 @@ with sync_playwright() as playwright:
         # Do not send demo requests to an external backend in the browser test.
         page.route("https://**/*", lambda route: route.abort())
         page.goto(base + "/")
-        expect(page.get_by_role("heading", name="Risk Check", level=1)).to_be_visible()
+        expect(page.get_by_role("heading", name="Which bill would leave you short?", level=1)).to_be_visible()
         assert page.get_by_role("button", name="Pause simulated price updates").count() == 0
         if width < 768:
             menu = page.get_by_role("button", name="Open navigation")
@@ -60,7 +87,7 @@ with sync_playwright() as playwright:
             expect(drawer).to_be_visible()
             assert drawer.bounding_box()["x"] <= 1, "Drawer must open on left"
             assert drawer.bounding_box()["width"] < width
-            expect(drawer.get_by_role("link", name="Risk Check")).to_have_attribute("aria-current", "page")
+            expect(drawer.get_by_role("link", name="Calculator")).to_have_attribute("aria-current", "page")
             expect(drawer.get_by_role("link", name="System Health")).to_be_visible()
             page.screenshot(path=str(out / f"mobile-sidebar-{width}.png"), animations="disabled")
             page.keyboard.press("Escape")
@@ -73,8 +100,8 @@ with sync_playwright() as playwright:
             expect(drawer).not_to_be_visible()
             menu.click()
             expect(drawer).to_be_visible()
-            drawer.get_by_role("link", name="Risk Check", exact=True).click()
-            expect(page.get_by_role("heading", name="Risk Check", level=1)).to_be_visible()
+            drawer.get_by_role("link", name="Calculator", exact=True).click()
+            expect(page.get_by_role("heading", name="Which bill would leave you short?", level=1)).to_be_visible()
             expect(drawer).not_to_be_visible()
             page.evaluate("window.scrollTo(0, 0)")
             page.screenshot(path=str(out / f"mobile-first-screen-{width}.png"), animations="disabled")
@@ -86,7 +113,7 @@ with sync_playwright() as playwright:
             assert page.locator("svg filter[id*=Glow]").count() == 0
             page.evaluate("window.scrollTo(0, 0)")
             page.screenshot(path=str(out / f"workbench-{width}-{mode}.png"), full_page=True, animations="disabled")
-        for path in ("/", "/markets", "/portfolio-lab", "/research", "/system-health"):
+        for path in ("/", "/currency-risk", "/how-it-works", "/markets", "/portfolio-lab", "/research", "/system-health"):
             page.goto(base + path)
             expect(page.locator("main h1").first).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Horizontal overflow: {width}/{path}"
@@ -149,7 +176,10 @@ with sync_playwright() as playwright:
             expect(page).to_have_url(base + "/")
         assert page.get_by_role("link", name="Sign in").count() == 0
         page.goto(base + "/research")
-        expect(page.get_by_role("heading", name="Risk Check", level=1)).to_be_visible()
+        expect(page.get_by_role("heading", name="Which bill would leave you short?", level=1)).to_be_visible()
+        page.route("https://www.bankofcanada.ca/valet/**", valet_fixture)
+        page.goto(base + "/currency-risk")
+        expect(page.get_by_role("row", name="JPY Japanese yen")).to_be_visible()
         page.get_by_label("Due in").select_option("1")
         expect(page.get_by_text("You’d be CA$500.00 short.")).to_be_visible()
         page.get_by_label("My budget (CAD)").fill("7600")
@@ -167,21 +197,38 @@ with sync_playwright() as playwright:
         expect(page.get_by_label("My budget (CAD)")).to_have_value("7600")
         expect(page.get_by_label("Due in")).to_have_value("1")
         expect(page.get_by_text("You’d have CA$100.00 left.")).to_be_visible()
-        page.get_by_role("radio", name="Check invoices").click()
+        with page.expect_download() as saved:
+            page.get_by_role("button", name="boc_rates.csv").click()
+        rows = [line.split(",") for line in Path(saved.value.path()).read_text().splitlines()[1:]]
+        page.get_by_label("Paste the line q printed").fill(q_output(rows))
+        page.get_by_role("button", name="Compare", exact=True).click()
+        expect(page.get_by_text("18 of 18 currencies match q.")).to_be_visible()
+
+        page.goto(base + "/")
+        page.get_by_role("button", name="Load an example").click()
+        expect(page.get_by_role("heading", name="Every bill is covered")).to_be_visible()
+        page.get_by_label("Days late", exact=True).fill("7")
+        page.get_by_label("Who is late").select_option(label="Maple Ridge Outfitters")
+        expect(page.get_by_role("heading", name="Payroll leaves you short")).to_be_visible()
+        page.get_by_role("button", name="What if exchange rates rise?").click()
+        expect(page.get_by_text("Matched by rules, without AI.")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Calculator overflow: {width}"
+        page.screenshot(path=str(out / f"calculator-{width}.png"), full_page=True, animations="disabled")
+        page.get_by_role("button", name="Clear all").click()
         today = date.fromisoformat(page.evaluate("new Intl.DateTimeFormat('sv-SE').format(new Date())"))
-        due = today + timedelta(days=5)
-        csv = (f"reference,type,amount,currency,due_date\nSupplier,bill,5000,USD,{due}\n"
-               f"Customer,receipt,1000,CAD,{today}")
+        csv = (f"reference,type,amount,currency,due_date\nSupplier,bill,5000,USD,{today + timedelta(days=5)}\n"
+               f"Unclear,bill,40,,{today}")
         page.locator('input[type="file"]').set_input_files({
             "name": "sample.csv", "mimeType": "text/csv", "buffer": csv.encode()})
-        page.get_by_label("Available cash (CAD)").fill("6500")
-        page.get_by_role("button", name="Check cash flow").click()
-        expect(page.get_by_text("All bills in this period are covered.")).to_be_visible()
-        page.get_by_role("button", name="What if a customer pays late?").click()
-        page.get_by_role("button", name="Check cash flow").click()
-        expect(page.get_by_text(f"CA$500.00 short on {due} after Supplier")).to_be_visible()
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Invoice overflow: {width}"
-        page.screenshot(path=str(out / f"invoices-{width}.png"), full_page=True, animations="disabled")
+        review = page.get_by_role("dialog", name="Check what was read")
+        review.get_by_role("button", name="Add this entry").click()
+        expect(review.get_by_text("Fill in the currency.")).to_be_visible()
+        review.get_by_label("Currency").select_option("CAD")
+        review.get_by_role("button", name="Add this entry").click()
+        page.get_by_label("In the bank today (CAD)").fill("7100")
+        expect(page.get_by_role("heading", name="Every bill is covered")).to_be_visible()
+        page.get_by_label("In the bank today (CAD)").fill("7000")
+        expect(page.get_by_role("heading", name="Supplier leaves you short")).to_be_visible()
         page.goto(base + "/portfolio-lab")
         expect(page.get_by_role("heading", name="Quant Lab", level=1)).to_be_visible()
         page.get_by_label("Portfolio name", exact=True).fill("Browser model")

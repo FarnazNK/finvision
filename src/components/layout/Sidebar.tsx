@@ -18,7 +18,10 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Menu',
     items: [
-      { to: '/', label: 'Risk Check', icon: iconShield() },
+      { to: '/', label: 'Calculator', icon: iconShield() },
+      { to: '/currency-risk', label: 'Currency risk', icon: iconWaves() },
+      { to: '/portfolio-lab', label: 'Quant Lab', icon: iconBriefcase() },
+      { to: '/markets', label: 'Market Explorer', icon: iconChart() },
     ],
   },
 ];
@@ -171,15 +174,10 @@ const NavItemLink = styled(NavLink)`
   padding-bottom: 10px;
 
   &.active {
-    color: ${({ theme }) => theme.color.text};
-    background: ${({ theme }) => theme.color.surfaceAlt};
-    box-shadow: inset 3px 0 0 ${({ theme }) => theme.color.primary};
+    color: ${({ theme }) => theme.color.primaryText};
+    background: ${({ theme }) => theme.color.primary};
   }
 
-  &.active svg {
-    color: ${({ theme }) => theme.color.primary};
-    filter: drop-shadow(0 0 6px color-mix(in srgb, ${({ theme }) => theme.color.primary} 70%, transparent));
-  }
 `;
 
 const CollapseBtn = styled.button`
@@ -226,6 +224,20 @@ function iconChart() {
     </svg>
   );
 }
+function iconWaves() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 8c3-4 6 4 9 0s6 4 9 0" /><path d="M3 16c3-4 6 4 9 0s6 4 9 0" />
+    </svg>
+  );
+}
+function iconInfo() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" />
+    </svg>
+  );
+}
 function iconPulse() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -237,13 +249,10 @@ function iconPulse() {
 const GroupLabel = styled.li`list-style: none; color: ${({ theme }) => theme.color.textMuted}; text-transform: uppercase; font-size: 11px; font-weight: 600; padding: 0 8px 8px;`;
 function SecondaryLinks({ collapsed, close }: { collapsed?: boolean; close?: () => void }) {
   return (
-    <Footer aria-label="More tools">
-      {!collapsed && <GroupLabel aria-hidden="true">More tools</GroupLabel>}
-      <NavItemLink to="/markets" aria-label="Market Explorer" onClick={close}>
-        {iconChart()}{!collapsed && 'Market Explorer'}
-      </NavItemLink>
-      <NavItemLink to="/portfolio-lab" aria-label="Quant Lab" onClick={close}>
-        {iconBriefcase()}{!collapsed && 'Quant Lab'}
+    <Footer aria-label="More">
+      {!collapsed && <GroupLabel aria-hidden="true">More</GroupLabel>}
+      <NavItemLink to="/how-it-works" aria-label="How it works" onClick={close}>
+        {iconInfo()}{!collapsed && 'How it works'}
       </NavItemLink>
       <NavItemLink to="/system-health" aria-label="System Health" onClick={close}>
         {iconPulse()}{!collapsed && 'System Health'}

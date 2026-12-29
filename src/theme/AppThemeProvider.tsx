@@ -6,10 +6,10 @@ import type { ThemeMode } from '@/types/domain';
 import { darkTheme, lightTheme } from './tokens';
 import { GlobalStyle } from './GlobalStyle';
 
-// v3: the glass redesign made dark the default. Bumping the key lets existing
+// v4: the paper redesign made light the default. Bumping the key lets existing
 // visitors see it once; their next explicit choice is remembered as before.
-export const STORAGE_KEY = 'portfolio:theme:v3';
-const DEFAULT_MODE: ThemeMode = 'dark';
+export const STORAGE_KEY = 'portfolio:theme:v4';
+const DEFAULT_MODE: ThemeMode = 'light';
 
 /**
  * Wraps the app with the active styled-components theme.
@@ -29,9 +29,9 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
       if (stored === 'light' || stored === 'dark' || stored === 'system') {
         themeHydrated(stored as ThemeMode);
       } else {
-        // No v3 choice yet: the app store may have restored a stale
+        // No v4 choice yet: the app store may have restored a stale
         // `ui.themeMode` from before the redesign, so apply the new default
-        // explicitly. After this, the v3 key records the visitor's own choice.
+        // explicitly. After this, the v4 key records the visitor's own choice.
         themeHydrated(DEFAULT_MODE);
       }
     } catch {

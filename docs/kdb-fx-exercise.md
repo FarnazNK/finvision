@@ -1,6 +1,6 @@
 # First q exercise: the biggest drop in real exchange rates
 
-Calculate in q what the [Risk Check](https://farnaznk.github.io/finvision/) shows, using the same Bank of Canada rates. The site and a separate Python answer key let you check your work. The live app calculates in Python; Quant Lab shows a saved, dated q result next to it.
+Calculate in q what [Currency risk](https://farnaznk.github.io/finvision/currency-risk) shows, using the same Bank of Canada rates. The site and a separate Python answer key let you check your work. The site does not run q. It shows a saved, dated q result, and lets you paste the output of [`crosscheck.q`](../market_lab/q/crosscheck.q) to compare all 18 currencies.
 
 ## 1. Install KDB-X (free Community Edition)
 
