@@ -59,7 +59,7 @@ More detail: [how the AI works](docs/financial-ai.md).
 | Check | Result |
 | --- | --- |
 | Frontend tests | 208 passed |
-| Backend tests | 577 passed |
+| Backend tests | 582 passed |
 | Browser tests at six screen sizes | Passed |
 | Python and q give the same currency figures | 6 of 6 |
 | Invoice fields read correctly, or left blank when unclear | 48 of 48, on 12 made-up invoices used to build it |
