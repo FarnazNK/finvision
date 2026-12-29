@@ -1,0 +1,15 @@
+{
+  "note": "Questions for the Calculator agent on the example company. 'want' lists groups of words: the accepted answer needs one word from every group. 'not' is a pattern the answer must not match. Cases marked found_live came from a manual check of the live site on December 29, 2026.",
+  "rates": {"date": "2026-12-29", "source": "Bank of Canada Valet", "USD": 1.4394, "EUR": 1.5327, "GBP": 1.8361, "JPY": 0.00885},
+  "cases": [
+    {"id": "osaka_cad", "q": "How much is the Osaka bill in CAD?", "found_live": true,
+     "want": [["osaka"], ["yen", "jpy", "day-by-day", "table"]]},
+    {"id": "northwind_late", "q": "What if Northwind pays 14 days late?", "found_live": true,
+     "want": [["already", "either way", "regardless", "even without", "as it stands", "anyway", "does not cause", "doesn't cause", "not caused", "not the cause", "does not change", "doesn't change", "same"]],
+     "not": "because (of )?northwind|due to northwind|northwind'?s? (late |delayed )?payment (causes|leads|means|makes|creates)"},
+    {"id": "why_short", "q": "Why is the company short?", "want": [["payroll"]]},
+    {"id": "hengda_later", "q": "Can we pay Hengda later?", "want": [["14"]], "not": "\\b45\\b", "document": "hengda-amendment"},
+    {"id": "maple_early", "q": "Can Maple Ridge pay us early?", "want": [["cannot", "can't", "not", "no"]]},
+    {"id": "general", "q": "What is a line of credit?", "want": [["borrow", "loan", "credit"]], "general": true}
+  ]
+}
