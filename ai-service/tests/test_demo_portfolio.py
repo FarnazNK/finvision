@@ -84,7 +84,7 @@ def test_invalid_credential_is_rejected_even_for_demo_portfolio(monkeypatch):
     assert r.status_code == 401
 
 
-def test_backend_demo_portfolio_matches_frontend_seed():
+def test_backend_demo_holdings_match_frontend_seed():
     source = SEED_TS.read_text()
     holdings = {
         (symbol, float(qty), float(cost))
@@ -95,16 +95,3 @@ def test_backend_demo_portfolio_matches_frontend_seed():
         )
     }
     assert holdings == {(s, float(q), float(c)) for s, q, c in DEMO_HOLDINGS}
-
-    transactions = {
-        (tid, ttype, symbol or None, float(amount), status)
-        for tid, ttype, symbol, amount, status in re.findall(
-            r"\{ id: '(t_\d+)'.*?type: '(\w+)',(?: symbol: '(\w+)',)?.*?"
-            r"amount: (-?[\d.]+),.*?status: '(\w+)' \}",
-            source,
-        )
-    }
-    assert transactions == {
-        (tid, ttype, symbol, float(amount), status)
-        for tid, ttype, symbol, amount, status in DEMO_TRANSACTIONS
-    }

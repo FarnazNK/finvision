@@ -7,8 +7,8 @@ still needs a signed-in user or the service API key.
 
 Prices, daily changes and transaction dates are ignored when matching,
 because the dashboard simulates price ticks and dates transactions relative
-to today. A test parses ``seed.ts`` and checks it against these constants,
-so the two cannot drift apart silently.
+to today. A test checks the holdings in ``seed.ts`` against these constants.
+The transactions exist only here.
 """
 from __future__ import annotations
 
