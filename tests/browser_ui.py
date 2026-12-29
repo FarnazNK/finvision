@@ -165,11 +165,7 @@ with sync_playwright() as playwright:
         assert page.locator("iframe[title='TradingView stock chart']").count() == 0
         page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=str(out / f"market-explorer-{width}.png"), full_page=True, animations="disabled")
-        # Published rates and answers are fixtures here, never the live API or model.
-        asset = lambda change, drop: {"totalReturn": change, "maxDrawdown": drop, "annualizedVolatility": 0.04}
-        page.route("**/api/analytics/published-fx-risk?*", lambda route: route.fulfill(json={
-            "dataMode": "published", "baseCurrency": "CAD", "dates": ["2025-01-02", "2025-12-31"],
-            "risk": {"assets": {"USD/CAD": asset(0.05, -0.03), "EUR/CAD": asset(-0.05, -0.06), "GBP/CAD": asset(-0.01, -0.04)}}}))
+        # Published rates are fixtures here, never the live API.
         page.route("**/api/markets/dataset?*", fx_fixture)
         for retired in ("/auth", "/account", "/research"):
             page.goto(base + retired)
@@ -180,23 +176,9 @@ with sync_playwright() as playwright:
         page.route("https://www.bankofcanada.ca/valet/**", valet_fixture)
         page.goto(base + "/currency-risk")
         expect(page.get_by_role("row", name="JPY Japanese yen")).to_be_visible()
-        page.get_by_label("Due in").select_option("1")
-        expect(page.get_by_text("You’d be CA$500.00 short.")).to_be_visible()
-        page.get_by_label("My budget (CAD)").fill("7600")
-        expect(page.get_by_text("You’d have CA$100.00 left.")).to_be_visible()
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Payment overflow: {width}"
-        page.screenshot(path=str(out / f"payment-{width}.png"), full_page=True, animations="disabled")
-        page.get_by_role("radio", name="I hold money").click()
-        expect(page.get_by_text("CA$300.00")).to_be_visible()
-        expect(page.get_by_label("Ask about your result")).to_have_count(0)
-        expect(page.get_by_role("button", name="Explain my result")).to_have_count(0)
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Risk check overflow: {width}"
-        page.evaluate("window.scrollTo(0, 0)")
-        page.screenshot(path=str(out / f"risk-check-{width}.png"), full_page=True, animations="disabled")
-        page.get_by_role("radio", name="I owe money").click()
-        expect(page.get_by_label("My budget (CAD)")).to_have_value("7600")
-        expect(page.get_by_label("Due in")).to_have_value("1")
-        expect(page.get_by_text("You’d have CA$100.00 left.")).to_be_visible()
+        expect(page.get_by_role("radio", name="I owe money")).to_have_count(0)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Currency risk overflow: {width}"
+        page.screenshot(path=str(out / f"currency-risk-{width}.png"), full_page=True, animations="disabled")
         with page.expect_download() as saved:
             page.get_by_role("button", name="boc_rates.csv").click()
         rows = [line.split(",") for line in Path(saved.value.path()).read_text().splitlines()[1:]]

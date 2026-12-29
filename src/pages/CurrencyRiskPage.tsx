@@ -1,11 +1,9 @@
 import { useMemo, useState } from 'react';
 import styled from 'styled-components';
-import { Button, SegmentedControl } from '@/components/primitives';
+import { Button } from '@/components/primitives';
 import { agrees, parseQ, riskFigures, type QResult } from '@/features/shortfall/currencyRisk';
 import { FieldLabel, Intro, Label, Page, Panel, PanelHead, Picker, Problem, Row, Scroll, Small } from '@/features/shortfall/ui';
-import { CurrencyRiskCard } from '@/features/risk/CurrencyRiskCard';
 import { KdbCheckCard } from '@/features/risk/KdbCheckCard';
-import { PaymentRiskCard, usePaymentForm } from '@/features/risk/PaymentRiskCard';
 import { CURRENCY_NAMES } from '@/services/fxRates';
 import { useRates } from '@/services/useRates';
 import script from '../../market_lab/q/crosscheck.q?raw';
@@ -35,8 +33,6 @@ export function CurrencyRiskPage() {
   const [pasted, setPasted] = useState('');
   const [checked, setChecked] = useState<QResult[]>();
   const [error, setError] = useState('');
-  const [mode, setMode] = useState<'owe' | 'hold'>('owe');
-  const form = usePaymentForm();
   const table = useMemo(() => Object.entries(rates ?? {}).flatMap(([code, data]) => {
     const rows = data.observations.slice(-(days + 1));
     return rows.length > 2 ? [{ code, rows, figures: riskFigures(rows.map(row => row.value)) }] : [];
@@ -87,7 +83,5 @@ export function CurrencyRiskPage() {
       {error ? <Problem role="alert">{error}</Problem> : <Small role="status">{checked ? `${matches} of ${table.length} currencies match q.`
         : 'Not cross-checked yet. This site calculates in your browser and does not run kdb+.'}</Small>}
     </Panel>
-    <div><SegmentedControl label="Test an amount" value={mode} onChange={setMode} options={[{ value: 'owe', label: 'I owe money' }, { value: 'hold', label: 'I hold money' }]} /></div>
-    {mode === 'owe' ? <PaymentRiskCard form={form} /> : <CurrencyRiskCard />}
   </Page>;
 }
