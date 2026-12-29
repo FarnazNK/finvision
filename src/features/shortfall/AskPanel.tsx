@@ -24,7 +24,7 @@ export function AskPanel({ run, today, onScenario }: {
     try {
       const { delayDays } = readInputs(text, { today, through: today, opening: 0, delayDays: 14, delayedRef: '' });
       const { tool, ai } = await chooseCheck(text, new AbortController().signal);
-      const scenario = { ...BASE, lateDays: tool === 'late' ? delayDays : 0, ratesRise: tool === 'fx' };
+      const scenario = { ...BASE, lateDays: tool === 'late' ? delayDays : 0, rates: tool === 'fx' ? 'worst' as const : 'latest' as const };
       const { short, lowest, end } = run(scenario);
       onScenario(scenario);
       const start = tool === 'late' ? `If every customer pays ${delayDays} days late, ` : tool === 'fx' ? 'If exchange rates repeat their largest rise of the past year, ' : '';

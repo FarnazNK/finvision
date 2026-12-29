@@ -1,0 +1,27 @@
+{
+  "opening": "22000",
+  "minimum": "5000",
+  "items": [
+    {"key": "maple", "name": "Maple Ridge Outfitters", "type": "receipt", "amount": "21000", "currency": "CAD", "days": 10, "repeat": "monthly"},
+    {"key": "hengda", "name": "Hengda Components (Shenzhen)", "type": "bill", "amount": "18500", "currency": "USD", "days": 13},
+    {"key": "payroll", "name": "Payroll", "type": "bill", "amount": "14200", "currency": "CAD", "days": 16, "repeat": "monthly"},
+    {"key": "northwind", "name": "Northwind Retail", "type": "receipt", "amount": "26400", "currency": "USD", "days": 21},
+    {"key": "brandt", "name": "Atelier Brandt GmbH", "type": "bill", "amount": "9800", "currency": "EUR", "days": 25},
+    {"key": "osaka", "name": "Osaka Tooling KK", "type": "bill", "amount": "1450000", "currency": "JPY", "days": 39},
+    {"key": "calder", "name": "Calder & Sons", "type": "receipt", "amount": "12750", "currency": "GBP", "days": 46}
+  ],
+  "documents": [
+    {"id": "hengda-contract", "item": "hengda", "kind": "contract", "title": "Supply agreement", "daysAgo": 400,
+     "text": "Supply agreement between Hengda Components and the buyer. Prices are in US dollars. Each invoice is payable in full on its due date. The buyer pays the bank charges on each transfer. Changes to these terms must be agreed in writing."},
+    {"id": "hengda-email", "item": "hengda", "kind": "email", "title": "Email from Li Wei about payment timing", "daysAgo": 120,
+     "text": "Hello, thank you for your call. If you ever need more time to pay, we can give you 45 days free of charge. Just send me a short message first. Best regards, Li Wei"},
+    {"id": "hengda-amendment", "item": "hengda", "kind": "amendment", "title": "Signed amendment to the supply agreement", "daysAgo": 60,
+     "text": "This amendment replaces every earlier payment arrangement, including any made by email. The buyer may pay an invoice up to 14 days after the due date. When the buyer does so, a fee of 2.5% of the invoice is added. The buyer must ask in writing before the due date. Signed by both parties."},
+    {"id": "northwind-terms", "item": "northwind", "kind": "contract", "title": "Northwind sales terms", "daysAgo": 200,
+     "text": "Sales terms for Northwind Retail. Invoices are payable in US dollars on the due date. Northwind may pay an invoice up to 10 days early and take a 2% discount. The discount applies only when we have offered it for that invoice."},
+    {"id": "maple-email", "item": "maple", "kind": "email", "title": "Email from Maple Ridge accounts", "daysAgo": 15,
+     "text": "Hi, our payment runs are fixed for the rest of the year. We cannot pay any invoice before its due date. Thanks for understanding, Accounts, Maple Ridge Outfitters"},
+    {"id": "brandt-contract", "item": "brandt", "kind": "contract", "title": "Atelier Brandt order terms", "daysAgo": 90,
+     "text": "Order terms for Atelier Brandt GmbH. Payment is due in euros on the date shown on the invoice. No extension of the payment date is offered. Goods stay the property of Atelier Brandt until paid."}
+  ]
+}

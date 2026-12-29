@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useLayoutEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import styled, { ThemeProvider } from 'styled-components';
 import { workspaceTheme } from '@/theme/workspaceTheme';
 import { Sidebar, MobileSidebar } from './Sidebar';
@@ -25,6 +25,10 @@ export function AppShell({ children }: Props) {
         <Main id="main-content" tabIndex={-1}>
           {children}
         </Main>
+        <Foot>
+          <p>Not financial advice. FinVision shows estimates from published rates and what you enter. Check before you act.</p>
+          <nav aria-label="More"><Link to="/how-it-works">How we check our numbers</Link><Link to="/pricing">Pricing</Link><Link to="/system-health">System Health</Link></nav>
+        </Foot>
         <MobileSidebar dialogRef={drawer} />
       </Stack>
     </Root>
@@ -61,6 +65,13 @@ const Main = styled.main`
   }
 
   ${media.md`padding: 22px 28px 32px;`}
+`;
+
+const Foot = styled.footer`
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; padding: 16px 12px; font-size: 13px;
+  color: ${({ theme }) => theme.color.textMuted}; border-top: 1px solid ${({ theme }) => theme.color.border};
+  nav { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+  ${media.md`padding: 16px 28px;`}
 `;
 
 const SkipLink = styled.a`

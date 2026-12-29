@@ -13,7 +13,10 @@ export function nextMonthEnd(today: string) {
 export type Rates = Record<string, Dataset>;
 export type Check = 'coverage' | 'gap' | 'late' | 'fx';
 
-function price(invoice: Invoice, rates: Rates, today: string, stress: boolean) {
+/** Multiplies a foreign bill's cost. `days` is how long until it is due. */
+export type Lift = (data: Dataset, days: number) => number;
+
+function price(invoice: Invoice, rates: Rates, today: string, stress: boolean, lift?: Lift) {
   const amount = Number(invoice.amount);
   if (invoice.currency === 'CAD') return { cents: Math.round(amount * 100) };
   const data = rates[invoice.currency];
@@ -25,6 +28,9 @@ function price(invoice: Invoice, rates: Rates, today: string, stress: boolean) {
   const latest = data.observations[data.observations.length - 1];
   const duration = Date.parse(invoice.due) - Date.parse(today);
   const rate = { date: latest.date, value: latest.value, url: data.sourceUrl };
+  if (lift && invoice.direction !== 'receipt') {
+    return { cents: Math.round(amount * latest.value * lift(data, Math.max(0, duration / DAY)) * 100), rate };
+  }
   if (!stress || invoice.direction === 'receipt' || duration <= 0) {
     return { cents: Math.round(amount * latest.value * 100), rate };
   }
@@ -41,7 +47,7 @@ export interface Plan {
   delayedRef: string;
 }
 
-export function cashFlow(invoices: Invoice[], plan: Plan, rates: Rates, check: Check) {
+export function cashFlow(invoices: Invoice[], plan: Plan, rates: Rates, check: Check, lift?: Lift) {
   const events = invoices.map(invoice => {
     const receipt = invoice.direction === 'receipt';
     const delayed = check === 'late' && receipt && (!plan.delayedRef || invoice.reference === plan.delayedRef);
@@ -56,7 +62,7 @@ export function cashFlow(invoices: Invoice[], plan: Plan, rates: Rates, check: C
   let bills = 0;
   let receipts = 0;
   const timeline = events.map(event => {
-    const priced = price(event.invoice, rates, plan.today, check === 'fx');
+    const priced = price(event.invoice, rates, plan.today, check === 'fx', lift);
     if (event.receipt) receipts += priced.cents;
     else bills += priced.cents;
     balance = plan.opening + receipts - bills;

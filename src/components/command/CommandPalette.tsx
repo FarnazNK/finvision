@@ -80,7 +80,9 @@ function useCommands(close: () => void): Command[] {
     const pages: Command[] = [
       { id: 'nav-calculator', label: 'Calculator', group: 'Navigate', keywords: 'home bills invoices cash photo scan', run: go('/') },
       { id: 'nav-currency-risk', label: 'Currency risk', group: 'Navigate', keywords: 'drop volatility kdb q ai question loss limit', run: go('/currency-risk') },
-      { id: 'nav-how', label: 'How it works', group: 'Navigate', keywords: 'privacy ai about', run: go('/how-it-works') },
+      { id: 'nav-bills', label: 'Bills & Terms', group: 'Navigate', keywords: 'suppliers contracts paid recurring', run: go('/bills') },
+      { id: 'nav-pricing', label: 'Pricing', group: 'Navigate', keywords: 'plans', run: go('/pricing') },
+      { id: 'nav-how', label: 'How we check our numbers', group: 'Navigate', keywords: 'how it works privacy ai about', run: go('/how-it-works') },
       { id: 'nav-markets', label: 'Market Explorer', group: 'Navigate', keywords: 'fx yields filings quotes', run: go('/markets') },
       { id: 'nav-portfolio-lab', label: 'Quant Lab', group: 'Navigate', keywords: 'portfolio weights risk backtest', run: go('/portfolio-lab') },
       { id: 'nav-health', label: 'System Health', group: 'Navigate', keywords: 'monitoring pipeline status', run: go('/system-health') },

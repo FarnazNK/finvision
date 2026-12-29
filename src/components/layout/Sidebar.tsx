@@ -19,6 +19,13 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: 'Menu',
     items: [
       { to: '/', label: 'Calculator', icon: iconShield() },
+      { to: '/bills', label: 'Bills & Terms', icon: iconList() },
+      { to: '/how-it-works', label: 'How we check our numbers', icon: iconInfo() },
+    ],
+  },
+  {
+    label: 'Quant tools',
+    items: [
       { to: '/currency-risk', label: 'Currency risk', icon: iconWaves() },
       { to: '/portfolio-lab', label: 'Quant Lab', icon: iconBriefcase() },
       { to: '/markets', label: 'Market Explorer', icon: iconChart() },
@@ -51,7 +58,6 @@ export function Sidebar() {
           </ul>
         ))}
       </Nav>
-      <SecondaryLinks collapsed={collapsed} />
 
       <CollapseBtn
         type="button"
@@ -96,7 +102,6 @@ export function MobileSidebar({ dialogRef }: { dialogRef: RefObject<HTMLDialogEl
             </li>)}
           </ul>)}
         </Nav>
-        <SecondaryLinks close={close} />
       </DrawerContent>
     </Drawer>
   );
@@ -133,6 +138,7 @@ const Brand = styled.div`
 
 const Nav = styled.nav`
   flex: 1;
+  ul + ul { margin-top: 22px; }
   ul {
     list-style: none;
     margin: 0;
@@ -238,34 +244,15 @@ function iconInfo() {
     </svg>
   );
 }
-function iconPulse() {
+function iconList() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 12h4l3-7 4 14 3-7h4" />
+      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" />
     </svg>
   );
 }
 
 const GroupLabel = styled.li`list-style: none; color: ${({ theme }) => theme.color.textMuted}; text-transform: uppercase; font-size: 11px; font-weight: 600; padding: 0 8px 8px;`;
-function SecondaryLinks({ collapsed, close }: { collapsed?: boolean; close?: () => void }) {
-  return (
-    <Footer aria-label="More">
-      {!collapsed && <GroupLabel aria-hidden="true">More</GroupLabel>}
-      <NavItemLink to="/how-it-works" aria-label="How it works" onClick={close}>
-        {iconInfo()}{!collapsed && 'How it works'}
-      </NavItemLink>
-      <NavItemLink to="/system-health" aria-label="System Health" onClick={close}>
-        {iconPulse()}{!collapsed && 'System Health'}
-      </NavItemLink>
-    </Footer>
-  );
-}
-
-const Footer = styled.nav`
-  border-top: 1px solid ${({ theme }) => theme.color.border};
-  padding-top: 12px;
-  a { font-size: 12px; color: ${({ theme }) => theme.color.textMuted}; }
-`;
 
 const Drawer = styled.dialog`
   position: fixed;

@@ -46,11 +46,12 @@ The live AI test cannot run before release, because only the live server has the
 | Request route, status and time | Speed and error goals | 7 days |
 | Daily totals of AI calls and tokens | Daily limit | No end date; totals only |
 | Visitor address as a keyed hash | Rate limit | About 2 minutes, deleted at the next request |
+| “Find a way out” steps per visitor, as a keyed hash of the address | Daily limit | The UTC day, deleted at the next run |
 | AI model failure count | Circuit breaker | Until the model works again |
 | Published market data | Works when a provider is down | Replaced by newer data |
 | Accounts and saved holdings | Accounts are turned off, so no new ones are created | Records from before they were turned off may remain until the owner deletes them |
 
-**Not saved by FinVision:** questions, amounts, limits and answers. Saved portfolios and settings stay in the visitor's browser.
+**Not saved by FinVision:** questions, amounts, limits and answers. Bills, papers, saved portfolios and settings stay in the visitor's browser, unencrypted, so anyone who uses that browser can read them.
 
 **Sent to others:** Cloudflare gets the last few questions with the figures replaced. Vercel and GitHub host the site, so they see visitors' connections. TradingView does too, but only if a visitor turns on live prices.
 
@@ -59,6 +60,7 @@ The live AI test cannot run before release, because only the live server has the
 | Risk | What limits it | What remains |
 | --- | --- | --- |
 | The AI invents a number or a claim | It picks from proven facts; code writes the answer | It can pick the wrong facts |
+| The agent proposes a change the papers do not allow | Code checks the quote, newer signed papers, days, fee and balance | Unusual wording can be misread, so the visitor sees the quote and decides |
 | Someone tricks the AI | Question screening, fixed replies, no tools that change anything | New wording can pass, but only proven facts come out |
 | Private figures leak to the AI | Figures are replaced first, and a test checks it | Words typed into a question do reach the AI |
 | The free AI allowance is used up | Daily limit, visitor limit, circuit breaker | One busy day can switch everyone to answers without AI |
