@@ -11,8 +11,7 @@ Design notes:
   duplicated here; this module only adds agent-facing contracts.
 * **Stateless by design (v1).** The agent passes the portfolio in each call, so
   the server needs no credentials, touches no database and cannot leak one
-  user's data to another. Loading a signed-in user's saved holdings is a
-  possible later step and would need an auth token.
+  user's data to another.
 * **Written for agents.** Every tool says *when* to use it, inputs are typed
   and bounded, optional fields have sensible defaults so agents don't have to
   invent IDs, and a sample portfolio resource lets an agent try the tools with

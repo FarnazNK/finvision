@@ -1,8 +1,8 @@
 """Ask the live site real questions and score the answers.
 
-    python -m evals.live unseen team_unseen     # from ai-service; about 60 AI calls
+    python -m evals.live unseen followup_unseen     # from ai-service
 
-team_ sets cover follow-up questions and the agent team.
+followup_ sets cover follow-up questions.
 
 It calls the public API like a visitor would, so it needs no key. Failures are
 printed, not hidden. Exits with an error below PASS_RATE so a weekly run is noticed.

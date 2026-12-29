@@ -56,7 +56,7 @@ flowchart TD
 
 Numeric verification is not semantic verification; pattern-based guardrails do not guarantee resistance to every adversarial input. The application exposes model identity, calculation sources, outcome and measured processing time when available.
 
-The local read-only MCP tools share the same analytics implementation. A separate feature-gated AgentCore adapter sends bounded symbols and names without balances, quantities or cost basis, and is disabled by default and blocked in Cloudflare free-only mode. The research retrieval baseline is in-memory lexical retrieval with source excerpts, not a persistent vector store.
+The local read-only MCP tools share the same analytics implementation.
 
 ![Currency risk browser capture](screenshots/workbench-risk-check.png)
 
@@ -120,13 +120,11 @@ flowchart TD
 - **It works without AI.** If the AI is busy or over its limit, code answers instead.
 - **It never tells you to buy or sell.** Code blocks those questions first, and the AI can decline the ones code misses.
 
-## Follow-ups and the agent team
+## Follow-ups
 
 - **Memory:** a caller can ask "and the pound?" after a question by sending the last three questions with it. FinVision does not save them.
-- **Agent team:** questions about bond yields go to a planner, then a currency agent and a bond agent work at the same time. The answer lists what each one did.
-- **Agents never pass text to each other.** Each picks from its own list of facts, and code checks and writes the answer. If an agent fails, code does its job.
 
-[Agent team](../ai-service/app/risk_team.py) · [Single agent and memory](../ai-service/app/currency_risk_agent.py) · [Test questions](../ai-service/evals/live_cases.json)
+[Currency agent and memory](../ai-service/app/currency_risk_agent.py) · [Test questions](../ai-service/evals/live_cases.json)
 
 ## Evaluations
 

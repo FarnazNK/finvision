@@ -19,7 +19,7 @@ uvicorn app.main:app --reload     # http://localhost:8000/docs
 pytest
 ```
 
-Set `VITE_AI_SERVICE_URL=http://localhost:8000` in the frontend environment if needed. The backend defaults to deterministic answers without remote credentials. Use a Python 3.12 virtual environment for local development. For production or non-SQLite databases, configure a private random `FINVISION_JWT_SECRET`. Never commit credentials.
+Set `VITE_AI_SERVICE_URL=http://localhost:8000` in the frontend environment if needed. The backend defaults to deterministic answers without remote credentials. Use a Python 3.12 virtual environment for local development. Never commit credentials.
 
 Alternatively run `docker compose up --build` from the repository root (web: port 8080, API: port 8000).
 
@@ -34,7 +34,6 @@ CLOUDFLARE_ACCOUNT_ID=<account-id>
 CLOUDFLARE_API_TOKEN=<scoped-token>
 CLOUDFLARE_FREE_ONLY=true
 FINVISION_LLM_PROVIDER=cloudflare
-FINVISION_ENABLE_AGENTCORE=false
 ```
 
 To disable remote inference, set `FINVISION_LLM_PROVIDER=deterministic` and remove the token. Cloudflare inference uses a fixed model, one bounded masked request and deterministic fallback; see [financial AI](financial-ai.md). For an explicit local Ollama evaluation, use `python -m evals.run --local` from `ai-service` with the local model running.
@@ -53,7 +52,7 @@ pytest
 python -m evals.run
 ```
 
-Do not enable optional market providers, billing or AgentCore unless needed. See the [deployment guide](vercel-deployment.md) for hosting configuration.
+Do not enable optional market providers unless needed. See the [deployment guide](vercel-deployment.md) for hosting configuration.
 
 ## Use FinVision from a coding agent (MCP)
 
@@ -89,19 +88,3 @@ If your dependencies are in a virtual environment, use that environment's `pytho
 | `get_recent_activity` | Latest transactions | `limit` (1–100) |
 
 Every tool takes a `portfolio` with `holdings` (`symbol`, `quantity`, `costBasis` per unit, `price`) and optional `transactions`. Weights are fractions (0.25 = 25%). The resource `finvision://sample-portfolio` returns a ready-made demo portfolio.
-
-## Turn on Stripe billing (test mode)
-
-Free, with no real charges:
-
-1. In the [Stripe dashboard](https://dashboard.stripe.com/test/products) (test mode), create a product with a monthly recurring price. Copy its `price_...` ID.
-2. Set these on the API (Vercel environment variables, or `ai-service/.env` locally):
-   ```bash
-   STRIPE_SECRET_KEY=sk_test_...
-   STRIPE_PRICE_ID=price_...
-   STRIPE_WEBHOOK_SECRET=whsec_...    # from step 3 or 4
-   FINVISION_APP_URL=https://farnaznk.github.io/finvision/app
-   ```
-3. **Local:** forward webhooks with the [Stripe CLI](https://docs.stripe.com/stripe-cli): `stripe listen --forward-to localhost:8000/api/billing/webhook` (it prints the `whsec_...` secret).
-4. **Deployed:** add a webhook endpoint at `https://<your-api>/api/billing/webhook` for `checkout.session.completed` and `customer.subscription.*` events.
-5. Sign in, ask an AI question, click **Upgrade to Pro**, and pay with test card `4242 4242 4242 4242`.

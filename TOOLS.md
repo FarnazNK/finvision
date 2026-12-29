@@ -37,7 +37,6 @@ Inputs support up to 500 holdings and 2,000 transactions. Fractions represent we
 | API | [main.py](ai-service/app/main.py), [schemas.py](ai-service/app/schemas.py) |
 | Assistant | [llm.py](ai-service/app/llm.py), [privacy.py](ai-service/app/privacy.py), [guardrails.py](ai-service/app/guardrails.py) |
 | Optional payables agent (self-hosted, with n8n) | [automation/](automation/agent.py), [guide](docs/payables-automation.md) |
-| Optional AWS agent | [agentcore_client.py](ai-service/app/agentcore_client.py) |
 
 Preserve authentication, entitlement and tenant isolation. No model-generated direct database queries.
 
