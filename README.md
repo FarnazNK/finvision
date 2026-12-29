@@ -183,7 +183,7 @@ One [run on December 25, 2026](https://github.com/FarnazNK/finvision/actions/run
 | Check | Result |
 | --- | --- |
 | Frontend tests | 206 passed |
-| Backend tests | 573 passed |
+| Backend tests | 566 passed |
 | AI test questions, run without a live model | 20 of 20 passed |
 | Customer figures reaching the AI in the [privacy test](ai-service/tests/test_privacy.py) | 38 without masking, 0 with masking |
 
