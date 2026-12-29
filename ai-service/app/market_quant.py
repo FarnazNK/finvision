@@ -141,14 +141,6 @@ def fx_loss_check(report: dict, amount: float, limit: float) -> dict:
     return {"amount": amount, "limit": limit, "currencies": rows}
 
 
-def yield_check(report: dict) -> dict:
-    """Latest Canadian government bond yields and how far each moved, in percent and percentage points."""
-    latest = report["latest"]
-    rows = [{"symbol": f"{n}Y", "name": f"{n}-year", "level": latest[f"yield{n}yPct"],
-             "change": report["changes"][series]["netChangeBps"] / 100} for n, series in zip((2, 5, 10), YIELD_IDS)]
-    return {"asOf": report["asOf"], "yields": rows, "gap": latest["spread10y2yBps"] / 100}
-
-
 def yield_curve_report(days: int, loader: DatasetLoader) -> dict:
     datasets, values = _load(YIELD_IDS, days, loader)
     dates = _common_dates(values)

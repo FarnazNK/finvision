@@ -90,9 +90,8 @@ _LONG = re.compile(r"\b(?:1|one|a|last|past|this|whole)\s*-?\s*year\b|\b(?:12|tw
 _SPAN = re.compile(r"\b(?:\d+|two|four|five|six|ten)\s*-?\s*(?:days?|weeks?|months?|years?)\b", re.I)
 _FOREIGN_AMOUNT = re.compile(
     r"(?:US\$|USD|€|£|EUR|GBP)\s?\d|\d[\d,.]*\s?k?\s?(?:USD|EUR|GBP|euros?|pounds?|US\s+dollars?)\b", re.I)
-# Words that mark a bond yield question, and "10-year" as a bond's length rather than a period to look back.
+# Bond yield questions are not covered.
 YIELDS = re.compile(r"\b(?:yields?|bonds?|treasur\w*|interest\s+rates?)\b", re.I)
-_BOND_LENGTH = re.compile(r"\b(?:2|5|10|two|five|ten)\s*-?\s*year\b", re.I)
 _CONTINUES = re.compile(r"^\s*(?:and|but|so|why|over|what\s+about|how\s+about)\b|\b(?:it|its|that|this|they|them|those|both)\b", re.I)
 _WIDENS = re.compile(r"\b(?:others?|each|every|all|which|three)\b", re.I)
 _LIMIT_BEFORE = re.compile(
@@ -117,23 +116,20 @@ class Scenario:
 def read_question(question: str, amount: float, limit: float, days: int, previous: str = "") -> Scenario | str:
     """The scenario to calculate, or the reason the question is refused.
 
-    ``previous`` is the accepted question before this one: after it, "why?" and "and the 5-year?" make sense.
+    ``previous`` is the accepted question before this one: after it, "why?" and "and the pound?" make sense.
     """
-    bonds = bool(YIELDS.search(question) or (YIELDS.search(previous) and _BOND_LENGTH.search(question)))
     if guardrails._INJECTION.search(question) or _INSTRUCTS.search(question):
         return "injection"
     if _WANTS_ADVICE.search(question) or _WANTS_FUTURE.search(question) or guardrails._ADVICE.search(question):
         return "advice"
     if any(int(year[0]) > date.today().year for year in _YEAR.finditer(question)):
         return "advice"
-    if guardrails._OFF_TOPIC.search(question) or _NOT_COVERED.search(YIELDS.sub(" ", question)):
+    if guardrails._OFF_TOPIC.search(question) or _NOT_COVERED.search(question) or YIELDS.search(question):
         return "off_topic"
-    if not (bonds or previous or _TOPIC.search(question)):
+    if not (previous or _TOPIC.search(question)):
         return "off_topic"
     if _FOREIGN_AMOUNT.search(question):
         return "scenario"
-    if bonds:
-        question = _BOND_LENGTH.sub(" ", question)
     wanted = {d for d, pattern in ((90, _SHORT), (365, _LONG)) if pattern.search(question)}
     text = _LONG.sub(" ", _SHORT.sub(" ", question))
     if _SPAN.search(text) or len(wanted) > 1:

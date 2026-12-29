@@ -35,3 +35,20 @@ def test_insights_offline(monkeypatch):
     assert body["model"] == "offline-fallback"
     assert "Answer computed directly by FinVision\'s analytics tools." in body["answer"]
     assert "ANTHROPIC_API_KEY" not in body["answer"]
+
+
+def test_removed_features_are_gone_and_the_service_key_still_works(monkeypatch):
+    for path in ("/api/auth/login", "/api/billing/webhook", "/api/portfolio/holdings", "/api/research", "/api/graphql",
+                 "/api/agentcore/portfolio/ask", "/api/insights/account"):
+        assert client.post(path, json={}).status_code == 404, path
+    monkeypatch.delenv("FINVISION_API_KEY", raising=False)
+    for headers in ({}, {"Authorization": "Bearer "}, {"Authorization": "Bearer anything"}):
+        assert client.get("/metrics", headers=headers).status_code == 401
+    monkeypatch.setenv("FINVISION_API_KEY", "test-key")
+    assert client.get("/metrics", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert client.get("/metrics", headers={"Authorization": "Bearer test-key"}).status_code == 200
+
+
+def test_bond_questions_are_declined():
+    from app.currency_risk_agent import read_question
+    assert read_question("What is the 5-year bond yield?", 5000, 200, 365) == "off_topic"

@@ -10,8 +10,7 @@ paid upgrades or paid model/data providers to run the demo.
 3. Do not use the frontend npm build command for this API project.
 4. Set `DATABASE_URL` to your Neon **Free** pooled PostgreSQL URL, using
    `postgresql+psycopg://...` with `sslmode=require`.
-5. Set a long random `FINVISION_JWT_SECRET` and
-   `FINVISION_ALLOWED_ORIGINS=https://farnaznk.github.io`.
+5. Set `FINVISION_ALLOWED_ORIGINS=https://farnaznk.github.io`.
 6. Leave `ANTHROPIC_API_KEY` and `FINNHUB_API_KEY` unset for the offline demo.
 7. Deploy and copy the actual production URL returned by Vercel.
 

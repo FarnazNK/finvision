@@ -49,7 +49,7 @@ The live AI test cannot run before release, because only the live server has the
 | “Find a way out” steps per visitor, as a keyed hash of the address | Daily limit | The UTC day, deleted at the next run |
 | AI model failure count | Circuit breaker | Until the model works again |
 | Published market data | Works when a provider is down | Replaced by newer data |
-| Accounts and saved holdings | Accounts are turned off, so no new ones are created | Records from before they were turned off may remain until the owner deletes them |
+| Accounts and saved holdings | The feature was removed on December 29, 2026 | Old records may remain in the database until the owner deletes them |
 
 **Not saved by FinVision:** questions, amounts, limits and answers. Bills, papers, saved portfolios and settings stay in the visitor's browser, unencrypted, so anyone who uses that browser can read them.
 

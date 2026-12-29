@@ -1,19 +1,18 @@
 name: Live AI scores
 
-# Asks the public site 40 questions, using about 60 of its daily AI calls.
+# Asks the public site real questions, using some of its daily AI calls.
 on:
   workflow_dispatch:
     inputs:
       questions:
         type: choice
-        options: [unseen team_unseen, unseen, practice, team_unseen, team_practice]
-        default: unseen team_unseen
+        options: [unseen followup_unseen, unseen, practice, followup_unseen, followup_practice]
+        default: unseen followup_unseen
   # After an AI change is released, not only once a week.
   push:
     branches: [main]
     paths:
       - ai-service/app/currency_risk_agent.py
-      - ai-service/app/risk_team.py
       - ai-service/app/cloudflare_ai.py
       - ai-service/app/guardrails.py
   schedule:
@@ -40,7 +39,7 @@ jobs:
       - name: Ask the live site
         working-directory: ai-service
         env:
-          QUESTIONS: ${{ inputs.questions || 'unseen team_unseen' }}
+          QUESTIONS: ${{ inputs.questions || 'unseen followup_unseen' }}
         run: |
           set -o pipefail
           python -m evals.live $QUESTIONS | tee -a "$GITHUB_STEP_SUMMARY"

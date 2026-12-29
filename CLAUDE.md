@@ -32,7 +32,7 @@ Before storing or publicly displaying third-party data, confirm that the provide
 | --- | --- |
 | `src/` | React + TypeScript dashboard (Vite, Zustand, Zod) |
 | `src/services/priceModel.ts` | Correlated GBM price simulation for the demo (statistically tested) |
-| `ai-service/app/` | FastAPI backend: `llm.py` (tool loop), `privacy.py`, `guardrails.py`, `analytics.py`, `billing.py` (Stripe), `mcp_server.py` |
+| `ai-service/app/` | FastAPI backend: `llm.py` (tool loop), `privacy.py`, `guardrails.py`, `analytics.py`, `mcp_server.py` |
 | `ai-service/app/risk_engine.py`, `portfolio_optimizer.py`, `risk_backtesting.py`, `fx_valuation.py` | Quant module: covariance and risk, Markowitz optimization, out-of-sample backtesting, multi-currency valuation |
 | `ai-service/evals/cases.json` | Assistant eval set, run with `python -m evals.run` |
 | `.mcp.json` | Registers the FinVision MCP server, so you can call the real analytics tools while working |
@@ -49,7 +49,6 @@ Run each command from the repository root unless it changes directory.
 | Release gate | `cd ai-service && python -m evals.release_gate` |
 | MCP contracts | `cd ai-service && python -m pytest -q tests/test_mcp_server.py` |
 | Claude harness | `cd ai-service && python -m pytest -q tests/test_claude_setup.py` |
-| AgentCore regression tests | `pytest aws_agentcore/test_agentcore_readonly.py -q` |
 
 A change is done when the tests, typecheck, lint and evals that touch it pass.
 
@@ -63,10 +62,7 @@ A change is done when the tests, typecheck, lint and evals that touch it pass.
 - **One implementation, two interfaces.** The in-app assistant and the MCP server call the same
   `analytics` functions; `ai-service/tests/test_mcp_server.py` checks they return identical numbers.
 - **Untrusted input everywhere.** API responses are parsed with Zod in the frontend; state restored
-  from localStorage goes through `src/app/persistedSchema.ts`; Stripe webhooks are signature-verified
-  in `billing.verify_event` before anything is applied.
-- **Billing is server-side.** Pro access is decided by `billing.is_pro` on the server, never by the
-  client. Never log card data, Stripe secrets or webhook payloads.
+  from localStorage goes through `src/app/persistedSchema.ts`.
 - **No look-ahead in backtests.** `risk_backtesting` may only use returns up to each decision date; the look-ahead tests in `ai-service/tests/test_risk_backtesting.py` must keep passing.
 - **Simulated prices stay realistic.** Changes to `priceModel.ts` must keep `src/services/priceModel.test.ts`
   passing (volatility, correlation and bounded intraday moves).

@@ -10,8 +10,6 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
-      - key: FINVISION_JWT_SECRET
-        generateValue: true
       - key: FINVISION_ALLOWED_ORIGINS
         sync: false
       - key: FINNHUB_API_KEY
