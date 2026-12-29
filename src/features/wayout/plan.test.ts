@@ -114,11 +114,11 @@ it('answers a free question with a checked quote, after its wrong answers are re
   const say = (text: string, document = 'none', quote = '') => ({ tool: 'answer', text, document, quote });
   const right = say('Hengda lets you pay up to 14 days late for a 2.5% fee.', 'hengda-amendment', good.quote);
   const sent = replyWith(say('Hengda does.'), { tool: 'read_document', document: 'hengda-email' }, say('Yes, 45 days free.', 'hengda-email', email.quote),
-    { tool: 'read_document', document: 'hengda-amendment' }, say('It is allowed.'), say('It costs 663.18 dollars.', 'hengda-amendment', good.quote), right);
+    { tool: 'read_document', document: 'hengda-amendment' }, say('It is allowed.'), say('Up to 14 days late.', 'hengda-amendment', good.quote.split('. ')[0] + '.'), say('The 2.5% fee is 663.18 dollars.', 'hengda-amendment', good.quote), right);
   const { answer, stopped } = await ask('Which supplier lets me pay later?');
   expect(stopped).toBeUndefined();
   expect(answer).toMatchObject({ text: right.text, quote: good.quote, paper: { id: 'hengda-amendment' } });
-  expect(sent[6].steps.filter(step => step.tool === 'answer').map(step => step.outcome)).toEqual(['nothing_checked', 'newer_unread', 'quote_needed', 'number_not_found']);
+  expect(sent[7].steps.filter(step => step.tool === 'answer').map(step => step.outcome)).toEqual(['nothing_checked', 'newer_unread', 'quote_needed', 'fee_missing', 'number_not_found']);
   expect(sent[0].question).toBe('Which supplier lets me pay later?');
   expect(JSON.stringify(sent)).not.toMatch(/663|18500|22000|45 days/);
 });

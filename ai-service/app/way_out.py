@@ -52,6 +52,7 @@ ANSWER_OUTCOMES = {
     "newer_unread": "Rejected. A newer signed document of that company exists. Read it first.",
     "replaced": "Rejected. A newer signed document replaces the one you quoted.",
     "quote_not_found": "Rejected. The quote is not in the document word for word.",
+    "fee_missing": "Rejected. The document has a fee or discount. State it in the answer and quote its sentence too.",
     "number_not_found": "Rejected. The answer has a number that is not in the question, a paper you read or a test you ran.",
 }
 
