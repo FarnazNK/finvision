@@ -176,7 +176,7 @@ def test_the_last_steps_ask_for_an_answer(monkeypatch):
     assert "Answer now" in seen[0]["user"]
 
 
-PAGE_READ = {"tool": "read_page", "today": "2026-12-29", "period": 90, "lowest": "payroll", "short": "payroll",
+PAGE_READ = {"tool": "read_page", "today": "2026-12-29", "period": 90, "lowest": "payroll", "lowest_day": 16, "short": "payroll", "short_day": 16,
              "chart": [{"item": "maple", "day": 10, "below": False}, {"item": "payroll", "day": 16, "below": True}]}
 
 
@@ -185,6 +185,8 @@ def test_the_agent_can_see_the_chart_without_amounts(monkeypatch):
     assert way_out.next_step(ask("explain me about the plot", PAGE_READ), "a").next.text.startswith("It drops")
     result = json.loads(seen[0]["user"])["steps_taken"][0]["result"]
     assert result["chart_steps"] == ["January 8: up, Maple Ridge Outfitters", "January 14: down, Payroll, below the minimum"]
+    assert result["verdict"] == "first short on January 14, when paying Payroll" and result["lowest_point"].startswith("January 14")
+    assert "next 90 days" in result["period"]
     assert "{short_by}" in result["placeholders"] and "dashed" in result["sections"]["balance_chart"]
     for item in way_out.COMPANY["items"]:
         assert item["amount"] not in seen[0]["user"]

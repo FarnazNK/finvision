@@ -71,6 +71,7 @@ Code rejects an answer, says why, and lets the model try again when:
 - it has not used any tool yet
 - it quotes a paper it did not read, or the quote is not word for word
 - a newer signed paper replaces the one it quotes
+- it gives a wrong date for the lowest point or the shortfall
 - it contains a number that is not in the question, an earlier answer, a paper it read, the page, or a test it ran
 
 The model never sees a balance. It writes a placeholder such as `{lowest}`, and code fills in the amount. It gets the visitor's last two questions and answers, so "why?" works.
@@ -94,7 +95,7 @@ flowchart TD
 - **The AI cannot approve its own plan.** Code checks that the quote is in the paper word for word, that no newer signed paper replaces it, that the fee and days match, and that every bill is then covered.
 - **The example includes a trap.** An older email offers 45 days free. A signed amendment replaced it with 14 days for a 2.5% fee.
 - **The AI works on made-up companies only.** The browser sends which steps were taken, never bills, balances or papers. On your own bills, fixed rules do the check on your device.
-- **It has limits:** 10 steps a run, 90 steps a day for each visitor and 180 a day in all. After that, fixed rules take over and the page says so.
+- **It has limits:** 10 steps a run, 150 steps a day for each visitor and 220 a day in all. After that, fixed rules take over and the page says so.
 - **It proposes one change at a time,** and never sends an email or moves money.
 
 [Agent, server side](../ai-service/app/way_out.py) · [Agent, browser side](../src/features/wayout/agent.ts) · [Plan checks](../src/features/wayout/plan.ts) · [Tests](../src/features/wayout/plan.test.ts)

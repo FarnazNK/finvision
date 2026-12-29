@@ -50,14 +50,15 @@ const ANSWER_TEXT: Record<AnswerOutcome, string> = {
   newer_unread: OUTCOME_TEXT.newer_unread,
   replaced: OUTCOME_TEXT.replaced,
   quote_not_found: OUTCOME_TEXT.quote_not_found,
+  wrong_date: 'Rejected: it gave the wrong date for the lowest point or the shortfall.',
   number_not_found: 'Rejected: it used a number it was not given.',
 };
 
 const cad = (cents: number) => formatMoney(cents / 100, { currency: 'CAD' });
 /** What the calculator says, written by code. */
 export const outcomeOf = ({ short, lowest }: Forecast) => short
-  ? `Short by ${cad(short.by)} on ${short.date}${short.entry ? `, when paying ${short.entry.name}` : ''}.`
-  : `Every bill is covered. The lowest balance is ${cad(lowest.balance)} on ${lowest.date}.`;
+  ? `Short by ${cad(short.by)} on ${longDay(short.date)}${short.entry ? `, when paying ${short.entry.name}` : ''}.`
+  : `Every bill is covered. The lowest balance is ${cad(lowest.balance)} on ${longDay(lowest.date)}.`;
 
 /** Example entry ids are the server's item keys. A repeating entry adds "@date". */
 const keyOf = (id: string) => id.split('@')[0];
@@ -113,10 +114,11 @@ export async function runAgent(facts: Facts, goal: { shortId?: string; question?
       Object.assign(fill, { start: cad(facts.opening), minimum: cad(facts.minimum), lowest: cad(lowest.balance), lowest_date: longDay(lowest.date), end: cad(now.end),
         ...(short?.entry && { short_by: cad(short.by), short_date: longDay(short.date) }) });
       said.push('30 60 90', String(facts.period), ...now.rows.map(row => longDay(row.date)));
+      calculations.push({ title: 'as things stand', result: outcomeOf(now) });
       show({ text: 'Looked at the page and the balance chart' });
       // Keys and days only. The balances stay here, and code puts them into the answer.
       taken.push({ tool: 'read_page', today: facts.today, period: facts.period, short: short?.entry ? keyOf(short.entry.id) : null,
-        lowest: lowest.after ? keyOf(lowest.after.id) : null,
+        short_day: short?.entry ? inDays(short.date) : null, lowest_day: inDays(lowest.date), lowest: lowest.after ? keyOf(lowest.after.id) : null,
         chart: now.rows.slice(0, 60).map(row => ({ item: keyOf(row.entry.id), day: inDays(row.date), below: row.balance < facts.minimum })) });
       continue;
     }
