@@ -2,7 +2,6 @@ import { Route, Routes, useLocation } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { CommandPalette, scoreMatch, useCommandPaletteHotkey } from './CommandPalette';
 import { renderWithProviders, screen } from '@/test/utils';
-import { selectCurrency } from '@/features/ui/uiSlice';
 
 function Where() {
   return <div data-testid="path">{useLocation().pathname}</div>;
@@ -67,12 +66,11 @@ describe('<CommandPalette />', () => {
 
   test('offers no simulated-price or currency commands', async () => {
     const user = userEvent.setup();
-    const { store } = renderWithProviders(<Harness />, { route: '/app' });
+    renderWithProviders(<Harness />, { route: '/app' });
 
     await user.click(screen.getByRole('button', { name: 'open' }));
     expect(screen.queryByRole('option', { name: /simulated prices/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /Show values in (EUR|CAD)/ })).not.toBeInTheDocument();
-    expect(selectCurrency(store.getState())).toBe('USD');
   });
 
   test('shows an empty state when nothing matches', async () => {

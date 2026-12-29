@@ -55,14 +55,9 @@ Accounts are **off by default** and closed on the public deployment. `FINVISION_
 FastAPI service with typed Pydantic contracts: register/login with hashed passwords and JWT tokens, holdings endpoints that only return the signed-in user's data, market data (quotes, history, symbol search) through a Finnhub adapter with timeouts, input validation and caching, plus request metrics and rate limiting. A **read-only GraphQL** endpoint shows flexible field selection with guardrails (no mutations, no introspection, size limits).
 → [`ai-service/app/main.py`](../ai-service/app/main.py), [API docs](https://finvision-api.vercel.app/docs)
 
-## Responsive dashboard
-Portfolio value chart with time ranges, allocation donut, sortable holdings, filterable transactions, market movers and a watchlist. It uses a token-driven **glass design system** (frosted translucent surfaces with backdrop blur, light-catching gradient edges and an animated aurora backdrop, with solid fallbacks for browsers without `backdrop-filter` and for users who prefer reduced transparency). A **⌘K / Ctrl+K command palette** (accessible combobox, fuzzy matching, focus restore) jumps between pages and changes settings from the keyboard. It works on desktop and phones (card layouts and a floating bottom navigation on mobile), offers dark (default) and light themes, and is built from reusable, accessible UI components with keyboard focus states, screen-reader labels and reduced-motion support.
-**State and contracts:** App state lives in a single **Zustand** store composed from feature slices (portfolio, markets, transactions, watchlist, UI). Each slice owns its data, actions and memoized selectors, updates go through immer, and only user-owned data (transactions, watchlist, settings) is persisted locally, never simulated prices. Saved data is treated as untrusted input: it is validated with Zod, with size limits, before it reaches the store, and anything invalid falls back to defaults. Currency risk questions and answers live only in component state and are never written to storage. Every API response is validated at runtime with **Zod** schemas, and the TypeScript types are inferred from those schemas so they cannot drift.
-→ [`src/pages/`](../src/pages/), [`src/components/primitives/`](../src/components/primitives/), [`src/services/schemas.ts`](../src/services/schemas.ts), [`src/app/store.ts`](../src/app/store.ts)
-
-## 3D landing page
-An animated **three.js** portfolio scene: rising bars, a growth line and orbiting points. It's code-split so other pages never load three.js, pauses when off-screen, shows a still frame for users who prefer reduced motion, and falls back to an SVG if WebGL isn't available.
-→ [`src/components/three/PortfolioScene.tsx`](../src/components/three/PortfolioScene.tsx)
+## Web app
+Pages share one set of theme tokens, light and dark, and work on desktop and phones. A **Ctrl+K command palette** moves between pages from the keyboard. Interface settings live in a small **Zustand** store. Bills and papers live in [`WorkbookContext`](../src/features/ledger/WorkbookContext.tsx). Both are saved only in the browser and checked with **Zod** before use, as are API responses.
+→ [`src/pages/`](../src/pages/), [`src/services/schemas.ts`](../src/services/schemas.ts), [`src/app/store.ts`](../src/app/store.ts)
 
 ## CI/CD and delivery
 GitHub Actions workflows cover type checking, ESLint, Jest, pytest, **CodeQL**, `npm audit` and `pip-audit`, Docker image publishing to GHCR, frontend deployment to GitHub Pages, and smoke tests against the live APIs.
@@ -73,7 +68,7 @@ GitHub Actions workflows cover type checking, ESLint, Jest, pytest, **CodeQL**, 
 ```mermaid
 flowchart LR
     subgraph FE["Frontend · GitHub Pages"]
-        UI["React + TypeScript<br/>Zustand · Zod · Recharts · three.js"]
+        UI["React + TypeScript<br/>Zustand · Zod · Recharts"]
     end
 
     subgraph BE["FastAPI · Vercel"]

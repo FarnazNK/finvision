@@ -54,7 +54,7 @@ Deep dive: [how the AI works](docs/financial-ai.md) · [agent reliability](docs/
 | --- | --- |
 | Live AI answers to currency questions | 38 of 40 (Dec 25, 2026) |
 | Invoice OCR fields (read correctly or left blank when unclear) | 48 of 48 (12 made-up invoices) |
-| Frontend tests | 209 passed |
+| Frontend tests | 119 passed |
 | Backend tests | 584 passed |
 | Browser tests across six screen sizes | Passed |
 | Python vs. kdb+/q FX cross-check | 6 of 6 |
