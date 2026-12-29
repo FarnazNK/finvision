@@ -29,6 +29,9 @@ def test_a_scenario_says_when_the_shortfall_happens_without_the_change():
 def test_a_scenario_says_when_the_late_customer_pays_after_the_shortfall():
     assert observed(request(scenario("northwind")))["late_customer_pays_after_shortfall"] is True
     assert observed(request(scenario("maple")))["late_customer_pays_after_shortfall"] is False
+    # From the items' days, not from a list of names: Calder pays on day 46, Payroll is due on day 16.
+    assert observed(request(scenario("calder")))["late_customer_pays_after_shortfall"] is True
+    assert observed(request(scenario("maple", short="brandt"), short="brandt"))["late_customer_pays_after_shortfall"] is False
     assert "late_customer_pays_after_shortfall" not in observed(request(scenario("all")))
 
 
