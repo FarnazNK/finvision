@@ -1,6 +1,6 @@
 # Published market data and quantitative analytics
 
-The backend consumes the same validated daily dataset service used by Market Explorer.
+The backend consumes the same validated daily dataset service behind the published rate and yield API.
 No UI, model, account, billing or deployment configuration changes are required.
 
 | Endpoint | Purpose |

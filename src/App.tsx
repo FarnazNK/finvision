@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
-import { MarketsPage } from '@/pages/MarketsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { PortfolioLabPage } from '@/pages/PortfolioLabPage';
 import { CalculatorPage } from '@/pages/CalculatorPage';
@@ -23,7 +22,6 @@ export function App() {
       '/bills': 'Bills & Terms',
       '/pricing': 'Pricing',
       '/how-it-works': 'How we check our numbers',
-      '/markets': 'Market Explorer',
       '/portfolio-lab': 'Quant Lab',
       '/system-health': 'System Health',
     };
@@ -36,7 +34,7 @@ export function App() {
         <Route path="/bills" element={<LedgerPage />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/how-it-works" element={<HowItWorksPage />} />
-        <Route path="/markets" element={<MarketsPage />} />
+        <Route path="/markets" element={<Navigate to="/" replace />} />
         <Route path="/portfolio-lab" element={<PortfolioLabPage />} />
         <Route path="/research" element={<Navigate to="/" replace />} />
         <Route path="/system-health" element={<SystemHealthPage />} />

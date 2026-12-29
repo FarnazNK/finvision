@@ -29,7 +29,6 @@
 - **Find a way out**: when you are short, looks for a payment change your contracts allow and drafts the email
 - **Currency risk**: drop, rise and volatility for 18 currencies, with a kdb+/q cross-check
 - **Quant Lab**: backtests a portfolio with trading costs, on simulated prices
-- **Market Explorer**: exchange rates, bond yields and company filings
 
 ## How it works
 
@@ -58,8 +57,8 @@ More detail: [how the AI works](docs/financial-ai.md).
 
 | Check | Result |
 | --- | --- |
-| Frontend tests | 208 passed |
-| Backend tests | 582 passed |
+| Frontend tests | 209 passed |
+| Backend tests | 584 passed |
 | Browser tests at six screen sizes | Passed |
 | Python and q give the same currency figures | 6 of 6 |
 | Invoice fields read correctly, or left blank when unclear | 48 of 48, on 12 made-up invoices used to build it |

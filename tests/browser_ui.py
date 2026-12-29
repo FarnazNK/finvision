@@ -37,38 +37,6 @@ def q_output(rows):
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch()
-    # Independent FX journey first, so unrelated drawer failures cannot skip it.
-    fx = browser.new_page(viewport={"width": 390, "height": 900}, reduced_motion="reduce")
-    fx.route("https://**/*", lambda route: route.abort())
-
-    def fx_fixture(route):
-        from urllib.parse import urlparse, parse_qs
-        symbol = parse_qs(urlparse(route.request.url).query)["series"][0]
-        labels = {"FXUSDCAD": ("USD/CAD", "USD", 1.4), "FXEURCAD": ("EUR/CAD", "EUR", 1.5), "FXGBPCAD": ("GBP/CAD", "GBP", 1.8)}
-        if symbol not in labels:
-            return route.fulfill(status=503)
-        label, currency, value = labels[symbol]
-        route.fulfill(json={"series":symbol,"label":label,"source":"Bank of Canada",
-            "sourceUrl":"https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/",
-            "unit":"CAD per "+currency,"frequency":"daily","fetchedAt":"2025-02-03T20:00:00Z",
-            "missing":0,"asOf":"2025-02-03","ageDays":0,"freshness":"recent","origin":"archive",
-            "lastAttempt":"2025-02-03T20:00:00Z","lastStatus":"success",
-            "observations":[{"date":"2025-01-03","value":value-0.1},{"date":"2025-02-03","value":value}]})
-
-    fx.route("**/api/markets/dataset?*", fx_fixture)
-    fx.goto(base + "/markets?tab=fx")
-    expect(fx.get_by_role("heading", name="Published FX explorer")).to_be_visible()
-    expect(fx.get_by_test_id("published-fx-rate")).to_have_text("1.4000")
-    fx.get_by_label("FX pair", exact=True).select_option("FXEURCAD")
-    expect(fx.get_by_test_id("published-fx-rate")).to_have_text("1.5000")
-    fx.get_by_label("Compare FX pair", exact=True).select_option("FXUSDCAD")
-    expect(fx.get_by_text("Indexed to 100 on shared dates", exact=True)).to_be_visible()
-    fx.get_by_role("button", name="1M", exact=True).click()
-    expect(fx.get_by_role("button", name="1M", exact=True)).to_have_attribute("aria-pressed", "true")
-    expect(fx.get_by_role("button", name="Export published CSV")).to_be_enabled()
-    assert fx.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "FX mobile overflow"
-    fx.screenshot(path=str(out / "published-fx.png"), full_page=True, animations="disabled")
-    fx.close()
     for width in (320, 390, 768, 1024, 1440, 1920):
         page = browser.new_page(viewport={"width": width, "height": 900}, reduced_motion="reduce")
         errors = []
@@ -89,7 +57,8 @@ with sync_playwright() as playwright:
             assert drawer.bounding_box()["width"] < width
             expect(drawer.get_by_role("link", name="Calculator")).to_have_attribute("aria-current", "page")
             expect(drawer.get_by_role("link", name="Bills & Terms")).to_be_visible()
-            expect(drawer.get_by_role("link", name="Market Explorer")).to_be_visible()
+            expect(drawer.get_by_role("link", name="Quant Lab")).to_be_visible()
+            expect(drawer.get_by_role("link", name="Market Explorer")).to_have_count(0)
             page.screenshot(path=str(out / f"mobile-sidebar-{width}.png"), animations="disabled")
             page.keyboard.press("Escape")
             expect(drawer).not_to_be_visible()
@@ -114,7 +83,7 @@ with sync_playwright() as playwright:
             assert page.locator("svg filter[id*=Glow]").count() == 0
             page.evaluate("window.scrollTo(0, 0)")
             page.screenshot(path=str(out / f"workbench-{width}-{mode}.png"), full_page=True, animations="disabled")
-        for path in ("/", "/bills", "/pricing", "/currency-risk", "/how-it-works", "/markets", "/portfolio-lab", "/research", "/system-health"):
+        for path in ("/", "/bills", "/pricing", "/currency-risk", "/how-it-works", "/portfolio-lab", "/research", "/system-health"):
             page.goto(base + path)
             expect(page.locator("main h1").first).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Horizontal overflow: {width}/{path}"
@@ -145,29 +114,7 @@ with sync_playwright() as playwright:
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Health overflow: {width}"
         page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=str(out / f"system-health-{width}.png"), full_page=True, animations="disabled")
-        page.goto(base + "/markets")
-        expect(page.get_by_role("heading", name="Market Explorer", exact=True)).to_be_visible()
-        expect(page.get_by_role("heading", name="Show live stock and ETF prices")).to_be_visible()
-        assert page.locator("iframe[title^='TradingView']").count() == 0
-        page.route("https://www.tradingview-widget.com/**", lambda route: route.abort())
-        page.get_by_role("button", name="Show live prices", exact=True).click()
-        chart = page.locator("iframe[title='TradingView stock chart']")
-        expect(chart).to_be_attached()
-        page.evaluate("window.__tvChart = document.querySelector(\"iframe[title='TradingView stock chart']\")")
-        page.locator("#stock-explorer-symbol").select_option("NASDAQ:MSFT")
-        expect(page.get_by_role("heading", name="Microsoft Corporation (MSFT)")).to_be_visible()
-        assert "MSFT" in chart.get_attribute("src")
-        # Only the URL hash changes between symbols, so the frame must be replaced to load the new widget.
-        assert page.evaluate("document.querySelector(\"iframe[title='TradingView stock chart']\") !== window.__tvChart")
-        page.get_by_role("button", name="Turn off live prices", exact=True).click()
-        assert page.locator("iframe[title^='TradingView']").count() == 0
-        assert page.get_by_role("tab", name="Demo prices").count() == 0
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Market explorer overflow: {width}"
-        assert page.locator("iframe[title='TradingView stock chart']").count() == 0
-        page.evaluate("window.scrollTo(0, 0)")
-        page.screenshot(path=str(out / f"market-explorer-{width}.png"), full_page=True, animations="disabled")
         # Published rates are fixtures here, never the live API.
-        page.route("**/api/markets/dataset?*", fx_fixture)
         for retired in ("/auth", "/account", "/research"):
             page.goto(base + retired)
             expect(page).to_have_url(base + "/")
@@ -233,6 +180,13 @@ with sync_playwright() as playwright:
         expect(way_out.get_by_text("Calculator, Northwind Retail pays 14 days late:")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Agent answer overflow: {width}"
         page.screenshot(path=str(out / f"agent-{width}.png"), full_page=True, animations="disabled")
+
+        page.route("**/api/insights/way-out", lambda route: route.fulfill(json={"reason": None, "next": {
+            "tool": "answer", "text": "Paris is the capital of France.", "document": "none", "quote": "", "basis": "general"}}))
+        way_out.get_by_label("Your question").fill("What is the capital of France?")
+        way_out.get_by_role("button", name="Ask", exact=True).click()
+        expect(way_out.get_by_text("Paris is the capital of France.")).to_be_visible()
+        expect(way_out.get_by_text("not checked")).to_be_visible()
 
         page.get_by_role("button", name="14 days", exact=True).click()
         page.get_by_label("Who is late").select_option(label="Northwind Retail")

@@ -7,12 +7,13 @@ export interface Answer {
   text: string; paper?: Paper; quote?: string;
   /** The fee or discount in the same paper, added by code when the model left it out. */
   fee?: string;
+  /** From the model's own knowledge, not from the papers or the calculator. */
+  general?: boolean;
 }
 
 const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
 const percent = /\d\s?(?:%|per ?cent)/i;
 const numbers = (text: string) => (text.match(/\d+(?:[.,]\d+)*/g) ?? []).map(value => String(Number(value.replace(/,/g, ''))));
-export const OFF_TOPIC = 'I can only answer questions about this company.';
 
 const DATE = /\b(January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2})\b/g;
 /** A sentence about the lowest point or the shortfall may only name those two dates. */
@@ -20,8 +21,8 @@ const wrongDate = (text: string, fill: Record<string, string>) => Boolean(fill.l
   /\b(lowest|short|shortfall|below|first time)\b/i.test(part) &&
   [...part.matchAll(DATE)].some(([day]) => ![fill.lowest_date, fill.short_date].some(right => right?.startsWith(`${day},`))));
 
-export function checkAnswer(raw: { text: string; document: string; quote: string }, known: {
-  documents: Paper[]; read: ReadonlySet<string>; steps: number; quoteAsked: boolean;
+export function checkAnswer(raw: { text: string; document: string; quote: string; basis: 'company' | 'general' }, known: {
+  companies: string[]; documents: Paper[]; read: ReadonlySet<string>; steps: number; quoteAsked: boolean;
   /** Text whose numbers the answer may repeat: the question, and what the tests used. */
   said: string[];
   /** Amounts and dates that code writes, once the agent has read the page. */
@@ -30,7 +31,11 @@ export function checkAnswer(raw: { text: string; document: string; quote: string
   const draft = flat(raw.text);
   let unknown = false;
   const text = draft.replace(/\{(\w+)\}/g, (_, key: string) => known.fill[key] ?? (unknown = true, ''));
-  if (text === OFF_TOPIC) return { answer: { text } };
+  if (raw.basis === 'general') {
+    // Nothing here was looked up, so it may not make claims about the company.
+    const named = known.companies.some(name => new RegExp(`\\b${name.split(' ')[0]}\\b`, 'i').test(text));
+    return named || unknown ? { outcome: 'nothing_checked' } : { answer: { text, general: true } };
+  }
   if (!known.steps) return { outcome: 'nothing_checked' };
   const paper = known.documents.find(item => item.id === raw.document);
   const quote = flat(raw.quote).replace(/^["“]|["”]$/g, '');

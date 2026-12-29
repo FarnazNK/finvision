@@ -64,7 +64,7 @@ The local read-only MCP tools share the same analytics implementation. A separat
 
 ## Ask the AI agent
 
-On the example company, a visitor can type any question. The model chooses each step: read the page and its chart, list the items, search or read papers, test a plan, or run the calculator with a late customer and a rate rise. It ends with an answer. The four-choice question box it replaced is gone.
+With the example open, a visitor can type any question. General questions are answered from the model's own knowledge and labelled as not checked. The model chooses each step: read the page and its chart, list the items, search or read papers, test a plan, or run the calculator with a late customer and a rate rise. It ends with an answer. The four-choice question box it replaced is gone.
 
 Code rejects an answer, says why, and lets the model try again when:
 
