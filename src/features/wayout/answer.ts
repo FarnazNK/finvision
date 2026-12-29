@@ -1,9 +1,13 @@
 /** Checks an answer from the agent. The words are the model's; the facts have to be in the papers. */
 import type { Paper } from '@/features/ledger/workbook';
-import { newerSigned } from './plan';
+import { newerSigned, sentences } from './plan';
 
-export type AnswerOutcome = 'nothing_checked' | 'quote_needed' | 'not_read' | 'newer_unread' | 'replaced' | 'quote_not_found' | 'number_not_found' | 'fee_missing';
-export interface Answer { text: string; paper?: Paper; quote?: string }
+export type AnswerOutcome = 'nothing_checked' | 'quote_needed' | 'not_read' | 'newer_unread' | 'replaced' | 'quote_not_found' | 'number_not_found';
+export interface Answer {
+  text: string; paper?: Paper; quote?: string;
+  /** The fee or discount in the same paper, added by code when the model left it out. */
+  fee?: string;
+}
 
 const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
 const percent = /\d\s?(?:%|per ?cent)/i;
@@ -26,10 +30,12 @@ export function checkAnswer(raw: { text: string; document: string; quote: string
     if (newer.some(item => !known.read.has(item.id))) return { outcome: 'newer_unread' };
     if (newer.length) return { outcome: 'replaced' };
     if (quote.length < 10 || !flat(paper.text).includes(quote)) return { outcome: 'quote_not_found' };
-    // Saying how many days are allowed without the fee or discount would mislead.
-    if (/\d+ days/i.test(quote) && percent.test(paper.text) && !(percent.test(quote) && percent.test(text))) return { outcome: 'fee_missing' };
   } else if (known.read.size && !known.quoteAsked) return { outcome: 'quote_needed' };
   const allowed = new Set(numbers([...known.said, ...known.documents.filter(item => known.read.has(item.id)).map(item => item.text)].join(' ')));
   if (numbers(text).some(value => !allowed.has(value))) return { outcome: 'number_not_found' };
-  return { answer: paper ? { text, paper, quote } : { text } };
+  if (!paper) return { answer: { text } };
+  // Days without the fee would mislead, so code adds that sentence. Asking the model again only repeated the answer.
+  const left = /\d+ days/i.test(quote) && !(percent.test(quote) && percent.test(text))
+    ? sentences(paper.text).filter(part => percent.test(part) && !quote.includes(part)).join(' ') : '';
+  return { answer: { text, paper, quote, ...(left && { fee: left }) } };
 }

@@ -17,6 +17,8 @@ export interface Facts {
 }
 
 const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
+/** Splits on sentence ends, but not inside a number such as 2.5. */
+export const sentences = (text: string) => flat(text).match(/[^.!?]+(?:\.\d[^.!?]*)*[.!?]*/g)?.map(part => part.trim()) ?? [];
 const percents = (text: string) => [...text.matchAll(/(\d+(?:\.\d+)?)\s?(?:%|per ?cent)/gi)].map(match => Number(match[1]));
 const dayCounts = (text: string) => [...text.matchAll(/(\d{1,3})\s+(?:calendar\s+|extra\s+|more\s+)?days/gi)].map(match => Number(match[1]));
 const REFUSES = /\b(no|not|cannot|can't|never|without)\b/i;
@@ -72,8 +74,8 @@ export function findByRules(facts: Facts): Accepted | undefined {
   const read = new Set(facts.documents.map(item => item.id));
   const found: Accepted[] = [];
   for (const paper of facts.documents) {
-    const sentences = flat(paper.text).match(/[^.!?]+(?:\.\d[^.!?]*)*[.!?]*/g)?.map(text => text.trim()) ?? [];
-    const quotes = sentences.flatMap((_, i) => [1, 2, 3].map(count => sentences.slice(i, i + count).join(' ')));
+    const parts = sentences(paper.text);
+    const quotes = parts.flatMap((_, i) => [1, 2, 3].map(count => parts.slice(i, i + count).join(' ')));
     for (const entry of facts.entries.filter(item => sameCompany(item.name, paper.company))) {
       const action = entry.type === 'bill' ? 'delay' : 'early';
       for (const quote of new Set(quotes)) {
