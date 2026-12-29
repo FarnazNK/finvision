@@ -156,7 +156,7 @@ def test_a_question_gets_its_own_tools_and_a_final_answer(monkeypatch):
 
 def test_each_goal_accepts_only_its_own_tools(monkeypatch):
     model(monkeypatch, '{"tool":"finish"}', '{"tool":"finish"}')
-    assert way_out.next_step(ask("Am I covered?"), "a").reason == "ai_error"
+    assert way_out.next_step(ask("Am I covered?", PAGE_READ), "a").reason == "ai_error"
     model(monkeypatch, '{"tool":"answer","text":"x"}', '{"tool":"answer","text":"x"}')
     assert way_out.next_step(request(), "a").reason == "ai_error"
 
@@ -201,3 +201,24 @@ def test_follow_up_questions_see_the_last_two_answers(monkeypatch):
     assert json.loads(seen[0]["user"])["earlier"] == [turn]
     with pytest.raises(ValidationError):
         way_out.WayOutRequest(question="why?", open=["payroll"], earlier=[turn] * 3)
+
+
+@pytest.mark.parametrize("reply, tool", [
+    ('{"tool":"read_page","section":"chart","": null}', "read_page"),
+    ('{"tool":"answer","text":"Yes.","document":null,"quote":null}', "answer"),
+    ("The line is the bank balance.", "answer"),
+    ('{"tool":"answer","text":"' + "x" * 2000 + '"}', "answer"),
+])
+def test_harmless_differences_in_a_reply_are_accepted(monkeypatch, reply, tool):
+    seen = model(monkeypatch, reply)
+    step = way_out.next_step(ask("explain the chart"), "a").next
+    assert step.tool == tool and len(seen) == 1 and len(getattr(step, "text", "")) <= way_out.MAX_ANSWER
+
+
+def test_an_unusable_reply_reads_the_page_once(monkeypatch, caplog):
+    bad = '{"tool":"read_document","document":"private words"}'
+    model(monkeypatch, bad, bad)
+    assert way_out.next_step(ask("explain the chart"), "a").next.tool == "read_page"
+    assert "private words" not in caplog.text and "document" in caplog.text
+    model(monkeypatch, bad, bad)
+    assert way_out.next_step(ask("explain the chart", PAGE_READ), "a").reason == "ai_error"

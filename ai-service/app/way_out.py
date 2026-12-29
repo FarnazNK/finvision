@@ -124,7 +124,7 @@ class PageRead(ReadPage):
 
 class Answer(Step):
     tool: Literal["answer"]
-    text: str = Field(min_length=1, max_length=500)
+    text: str = Field(min_length=1, max_length=900)
     document: Literal[("none", *PAPERS)] = "none"  # type: ignore[valid-type]
     quote: str = Field(default="", max_length=400)
 
@@ -283,15 +283,41 @@ def observe(step, request: WayOutRequest):
     return (ANSWER_OUTCOMES if isinstance(step, RejectedAnswer) else OUTCOMES)[step.outcome]
 
 
-def parse(reply: str):
-    """The first JSON object in the reply, if it is a valid step."""
-    start = reply.find("{")
-    if start < 0:
+_SHAPES = {shape.model_fields["tool"].annotation.__args__[0]: shape
+           for shape in (ListItems, SearchDocuments, ReadDocument, ProposedPlan, Scenario, ReadPage, Answer, Finish)}
+MAX_ANSWER = 900
+
+
+def parse(reply: str, asked: bool = False):
+    """The step in the reply, or None. Unknown extra fields are dropped. Everything kept is still validated.
+
+    Plain text counts as an answer to a question, and gets the same checks as one.
+    """
+    start = reply.find("{\"")
+    value = None
+    if start >= 0:
+        try:
+            value, _ = json.JSONDecoder().raw_decode(reply[start:])
+        except ValueError:
+            pass
+    if not isinstance(value, dict) or "tool" not in value:
+        if not asked or start >= 0 or not reply.strip():
+            logger.warning("way_out reply has no tool: json=%s", isinstance(value, dict))
+            return None
+        value = {"tool": "answer", "text": reply.strip()}
+    shape = _SHAPES.get(str(value["tool"]))
+    if shape is None:
+        logger.warning("way_out reply names an unknown tool")
         return None
+    value = {key: item for key, item in value.items() if key in shape.model_fields and item is not None}
+    if shape is Answer and isinstance(value.get("text"), str):
+        value["text"] = value["text"][:MAX_ANSWER]
     try:
-        value, _ = json.JSONDecoder().raw_decode(reply[start:])
         return _next.validate_python(value)
-    except (ValueError, ValidationError):
+    except ValidationError as exc:
+        # Field names and error kinds only, never what the model wrote.
+        logger.warning("way_out reply invalid: tool=%s problems=%s", value["tool"],
+                       [(".".join(map(str, error["loc"][1:])), error["type"]) for error in exc.errors()][:4])
         return None
 
 
@@ -308,6 +334,7 @@ def next_step(request: WayOutRequest, visitor: str) -> WayOutStep:
     if asked and MAX_STEPS - len(taken) <= 2:
         user += "\nThis is one of your last steps. Answer now with what you have found."
     allowed = {tool["function"]["name"] for tool in (QUESTION_TOOLS if asked else TOOLS)}
+    replied = False
     for note in ("", "\nYour last reply was not one valid tool call, or it repeated a step. Make one new tool call."):
         if not usage_limits.reserve_agent_step(visitor, VISITOR_STEPS, DAILY_STEPS):
             return WayOutStep(reason="limit")
@@ -320,9 +347,14 @@ def next_step(request: WayOutRequest, visitor: str) -> WayOutStep:
             ).text
         except cloudflare_ai.WorkersAIUnavailable:
             continue
-        step = parse(reply)
+        replied = True
+        step = parse(reply, asked)
         if step and step.tool in allowed and not _repeats(step, request.steps):
             return WayOutStep(next=step)
+        if step:
+            logger.warning("way_out step refused: tool=%s repeated=%s", step.tool, step.tool in allowed)
+    if replied and asked and not any(step.tool == "read_page" for step in request.steps):
+        return WayOutStep(next=ReadPage(tool="read_page"))  # Looking at the page helps with most questions.
     logger.warning("way_out reply rejected")
     return WayOutStep(reason="ai_error")
 

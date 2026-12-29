@@ -19,7 +19,7 @@ const nextSchema = z.object({
     z.object({ tool: z.literal('test_plan'), item: z.string(), action: z.enum(['delay', 'early']), days: z.number().int(), document: z.string(), quote: z.string().max(400) }),
     z.object({ tool: z.literal('test_scenario'), late_customer: z.string(), late_days: z.number().int().min(0).max(90), rate_rise_percent: z.number().min(0).max(50) }),
     z.object({ tool: z.literal('read_page') }),
-    z.object({ tool: z.literal('answer'), text: z.string().max(500), document: z.string(), quote: z.string().max(400) }),
+    z.object({ tool: z.literal('answer'), text: z.string().max(900), document: z.string(), quote: z.string().max(400) }),
     z.object({ tool: z.literal('finish') }),
   ]).nullable(),
   reason: z.enum(['ai_off', 'limit', 'ai_error']).nullable(),
