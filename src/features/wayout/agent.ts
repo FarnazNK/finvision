@@ -19,7 +19,7 @@ const nextSchema = z.object({
     z.object({ tool: z.literal('test_plan'), item: z.string(), action: z.enum(['delay', 'early']), days: z.number().int(), document: z.string(), quote: z.string().max(400) }),
     z.object({ tool: z.literal('test_scenario'), late_customer: z.string(), late_days: z.number().int().min(0).max(90), rate_rise_percent: z.number().min(0).max(50) }),
     z.object({ tool: z.literal('read_page') }),
-    z.object({ tool: z.literal('answer'), text: z.string().max(900), document: z.string(), quote: z.string().max(400) }),
+    z.object({ tool: z.literal('answer'), text: z.string().max(900), document: z.string(), quote: z.string().max(400), basis: z.enum(['company', 'general']).default('company') }),
     z.object({ tool: z.literal('finish') }),
   ]).nullable(),
   reason: z.enum(['ai_off', 'limit', 'ai_error']).nullable(),
@@ -100,7 +100,7 @@ export async function runAgent(facts: Facts, goal: { shortId?: string; question?
     if (!next) { stopped = step.reason ?? 'ai_error'; break; }
     if (next.tool === 'finish') break;
     if (next.tool === 'answer') {
-      const checked = checkAnswer(next, { documents: facts.documents, read, steps: taken.length, quoteAsked, said, fill });
+      const checked = checkAnswer(next, { companies: facts.entries.map(entry => entry.name), documents: facts.documents, read, steps: taken.length, quoteAsked, said, fill });
       if ('answer' in checked) { answer = checked.answer; break; }
       quoteAsked ||= checked.outcome === 'quote_needed';
       show({ text: 'Wrote an answer', result: ANSWER_TEXT[checked.outcome] });
@@ -114,11 +114,12 @@ export async function runAgent(facts: Facts, goal: { shortId?: string; question?
       Object.assign(fill, { start: cad(facts.opening), minimum: cad(facts.minimum), lowest: cad(lowest.balance), lowest_date: longDay(lowest.date), end: cad(now.end),
         ...(short?.entry && { short_by: cad(short.by), short_date: longDay(short.date) }) });
       said.push('30 60 90', String(facts.period), ...now.rows.map(row => longDay(row.date)));
+      if (facts.rate) said.push(Object.values(facts.rate).join(' '));
       calculations.push({ title: 'as things stand', result: outcomeOf(now) });
       show({ text: 'Looked at the page and the balance chart' });
       // Keys and days only. The balances stay here, and code puts them into the answer.
       taken.push({ tool: 'read_page', today: facts.today, period: facts.period, short: short?.entry ? keyOf(short.entry.id) : null,
-        short_day: short?.entry ? inDays(short.date) : null, lowest_day: inDays(lowest.date), lowest: lowest.after ? keyOf(lowest.after.id) : null,
+        short_day: short?.entry ? inDays(short.date) : null, lowest_day: inDays(lowest.date), lowest: lowest.after ? keyOf(lowest.after.id) : null, ...(facts.rate && { rate: facts.rate }),
         chart: now.rows.slice(0, 60).map(row => ({ item: keyOf(row.entry.id), day: inDays(row.date), below: row.balance < facts.minimum })) });
       continue;
     }

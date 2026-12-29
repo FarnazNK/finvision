@@ -157,3 +157,12 @@ it('explains the chart with figures that code fills in, and remembers the last q
   expect(sent[4].steps.slice(1).map(step => step.outcome)).toEqual(['number_not_found', 'number_not_found', 'wrong_date']);
   expect(JSON.stringify(sent)).not.toMatch(/2272|2727|22000|18500/);
 });
+
+it('answers a general question, but not claims about the company that nothing checked', async () => {
+  const general = (text: string) => ({ tool: 'answer', text, document: 'none', quote: '', basis: 'general' });
+  replyWith(general('Paris, since 987.'));
+  expect((await ask('What is the capital of France?')).answer).toEqual({ text: 'Paris, since 987.', general: true });
+  const sent = replyWith(general('Hengda gives you 90 days.'), { tool: 'list_items' });
+  expect((await ask('How long do I have?')).answer).toBeUndefined();
+  expect(sent[1].steps[0]).toEqual({ tool: 'answer', outcome: 'nothing_checked' });
+});

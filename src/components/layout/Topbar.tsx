@@ -185,7 +185,6 @@ function pageName(path: string): string {
     '/bills': 'Bills & Terms',
     '/pricing': 'Pricing',
     '/how-it-works': 'How we check our numbers',
-    '/markets': 'Market Explorer',
     '/portfolio-lab': 'Quant Lab',
     '/system-health': 'System Health',
   };

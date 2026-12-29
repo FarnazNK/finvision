@@ -89,6 +89,10 @@ export function CalculatorPage() {
 
   const usd = rates?.USD;
   const foreign = [...new Set(entries.filter(entry => entry.currency !== 'CAD').map(entry => entry.currency))];
+  const shown = foreign.find(code => code === result?.short?.entry?.currency) ?? entries.filter(entry => entry.type === 'bill' && entry.currency !== 'CAD').sort((a, b) => a.due.localeCompare(b.due))[0]?.currency;
+  const recent = (shown && rates?.[shown]?.observations) || [];
+  const quarter = recent.filter(row => Date.parse(row.date) >= Date.parse(recent[recent.length - 1].date) - 90 * 86400000).map(row => row.value);
+  const rate = shown && quarter.length > 1 ? { currency: shown, first: quarter[0], last: quarter[quarter.length - 1], low: Math.min(...quarter), high: Math.max(...quarter) } : undefined;
   const setMoney = (field: 'opening' | 'minimum', value: string) =>
     update(now => ({ ...now, [field]: value, ...(field === 'opening' && { balanceDate: today }) }));
   return <Page>
@@ -104,7 +108,7 @@ export function CalculatorPage() {
     </header>
     {problem ? <Verdict $state="none"><Problem role="alert">{problem}</Problem></Verdict> : <VerdictCard result={result} changed={changed} empty={!entries.length} period={period} />}
     {result && (sample || result.short?.entry) && <WayOutPanel key={JSON.stringify([entries, book.documents, opening, minimum, scenario, period])} shortId={result.short?.entry?.id}
-      facts={{ entries: dated, documents: book.documents, today, through, opening: start, minimum: floor, period, run: items => run(scenario, items), test: run }} />}
+      facts={{ entries: dated, documents: book.documents, today, through, opening: start, minimum: floor, period, rate, run: items => run(scenario, items), test: run }} />}
     {result?.short && !result.short.entry && <Small>Moving a bill cannot fix this, because your balance today is already below your minimum.</Small>}
     <Columns>
       <div>
@@ -152,7 +156,7 @@ export function CalculatorPage() {
           </Two>
         </Panel>
         {rates && foreign.length > 0 && <RateChart rates={rates} codes={foreign}
-          preferred={foreign.find(code => code === result?.short?.entry?.currency) ?? entries.filter(entry => entry.type === 'bill' && entry.currency !== 'CAD').sort((a, b) => a.due.localeCompare(b.due))[0]?.currency} />}
+          preferred={shown} />}
         {result && <>
           <Panel aria-labelledby="days-title"><h2 id="days-title">Day by day</h2>
             <Scroll tabIndex={0} role="region" aria-label="Day by day"><table>

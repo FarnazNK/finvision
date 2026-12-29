@@ -8,7 +8,7 @@ export const Workspace = styled.div`
   h3 { font-size: 14px; }
   p { overflow-wrap: anywhere; }
 `;
-/** Same scale as the dashboard page headers (Overview, Holdings, Market Explorer). */
+/** Same scale as the dashboard page headers (Overview, Holdings). */
 export const WorkspaceHeader = styled.header`
   display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px;
   && h1 { font-size: ${({ theme }) => theme.fontSize['2xl']}; letter-spacing: -0.02em; margin-top: 4px; }

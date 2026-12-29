@@ -28,7 +28,6 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { to: '/currency-risk', label: 'Currency risk', icon: iconWaves() },
       { to: '/portfolio-lab', label: 'Quant Lab', icon: iconBriefcase() },
-      { to: '/markets', label: 'Market Explorer', icon: iconChart() },
     ],
   },
 ];
@@ -219,14 +218,6 @@ function iconShield() {
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
       <path d="M9 12l2 2 4-4" />
-    </svg>
-  );
-}
-function iconChart() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 3v18h18" />
-      <path d="M7 14l4-4 3 3 5-6" />
     </svg>
   );
 }
