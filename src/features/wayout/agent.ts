@@ -48,6 +48,7 @@ const ANSWER_TEXT: Record<AnswerOutcome, string> = {
   newer_unread: OUTCOME_TEXT.newer_unread,
   replaced: OUTCOME_TEXT.replaced,
   quote_not_found: OUTCOME_TEXT.quote_not_found,
+  fee_missing: 'Rejected: it left out the fee or discount.',
   number_not_found: 'Rejected: it used a number that is not in the papers.',
 };
 

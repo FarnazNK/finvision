@@ -2,10 +2,11 @@
 import type { Paper } from '@/features/ledger/workbook';
 import { newerSigned } from './plan';
 
-export type AnswerOutcome = 'nothing_checked' | 'quote_needed' | 'not_read' | 'newer_unread' | 'replaced' | 'quote_not_found' | 'number_not_found';
+export type AnswerOutcome = 'nothing_checked' | 'quote_needed' | 'not_read' | 'newer_unread' | 'replaced' | 'quote_not_found' | 'number_not_found' | 'fee_missing';
 export interface Answer { text: string; paper?: Paper; quote?: string }
 
 const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
+const percent = /\d\s?(?:%|per ?cent)/i;
 const numbers = (text: string) => (text.match(/\d+(?:[.,]\d+)*/g) ?? []).map(value => String(Number(value.replace(/,/g, ''))));
 export const OFF_TOPIC = 'I can only answer questions about this company.';
 
@@ -25,6 +26,8 @@ export function checkAnswer(raw: { text: string; document: string; quote: string
     if (newer.some(item => !known.read.has(item.id))) return { outcome: 'newer_unread' };
     if (newer.length) return { outcome: 'replaced' };
     if (quote.length < 10 || !flat(paper.text).includes(quote)) return { outcome: 'quote_not_found' };
+    // Saying how many days are allowed without the fee or discount would mislead.
+    if (/\d+ days/i.test(quote) && percent.test(paper.text) && !(percent.test(quote) && percent.test(text))) return { outcome: 'fee_missing' };
   } else if (known.read.size && !known.quoteAsked) return { outcome: 'quote_needed' };
   const allowed = new Set(numbers([...known.said, ...known.documents.filter(item => known.read.has(item.id)).map(item => item.text)].join(' ')));
   if (numbers(text).some(value => !allowed.has(value))) return { outcome: 'number_not_found' };
