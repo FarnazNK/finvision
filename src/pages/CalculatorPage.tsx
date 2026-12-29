@@ -4,7 +4,6 @@ import { Button } from '@/components/primitives';
 import { amountText, EntriesPanel, Kind, shortDay } from '@/features/ledger/EntriesPanel';
 import { toCents } from '@/features/ledger/workbook';
 import { useWorkbook } from '@/features/ledger/WorkbookContext';
-import { AskPanel } from '@/features/shortfall/AskPanel';
 import { BalanceChart } from '@/features/shortfall/BalanceChart';
 import { addDays, BASE, expand, forecast, type Entry, type Forecast, type RateTest, type Scenario } from '@/features/shortfall/forecast';
 import { RateChart } from '@/features/shortfall/RateChart';
@@ -104,10 +103,9 @@ export function CalculatorPage() {
       </div>
     </header>
     {problem ? <Verdict $state="none"><Problem role="alert">{problem}</Problem></Verdict> : <VerdictCard result={result} changed={changed} empty={!entries.length} period={period} />}
-    {result?.short && (result.short.entry
-      ? <WayOutPanel key={JSON.stringify([entries, book.documents, opening, minimum, scenario, period])} shortId={result.short.entry.id}
-          facts={{ entries: dated, documents: book.documents, today, through, run: items => run(scenario, items) }} />
-      : <Small>Moving a bill cannot fix this, because your balance today is already below your minimum.</Small>)}
+    {result && (sample || result.short?.entry) && <WayOutPanel key={JSON.stringify([entries, book.documents, opening, minimum, scenario, period])} shortId={result.short?.entry?.id}
+      facts={{ entries: dated, documents: book.documents, today, through, run: items => run(scenario, items), test: run }} />}
+    {result?.short && !result.short.entry && <Small>Moving a bill cannot fix this, because your balance today is already below your minimum.</Small>}
     <Columns>
       <div>
         <Panel aria-labelledby="budget-title">
@@ -165,7 +163,6 @@ export function CalculatorPage() {
                   <td>{row.balance < floor ? <strong><Kind $in={false}>{cad(row.balance)}</Kind></strong> : cad(row.balance)}</td></tr>)}</tbody>
             </table></Scroll>
             <Small>On the same day, bills are paid before customer money arrives. Anything overdue is assumed to move today. Bank fees are not included.</Small></Panel>
-          <AskPanel run={run} today={today} onScenario={setScenario} />
         </>}
       </div>
     </Columns>

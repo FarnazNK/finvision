@@ -126,4 +126,48 @@ def test_longest_run_fits_the_input_limit(monkeypatch):
     seen = model(monkeypatch, '{"tool":"finish"}')
     way_out.next_step(request({"tool": "list_items"}, *({"tool": "read_document", "document": key} for key in way_out.PAPERS),
                               {"tool": "search_documents", "query": "Hengda Northwind payment"}, {**PLAN, "outcome": "covered"}), "a")
-    assert len(seen[0]["system"]) + len(seen[0]["user"]) + len(json.dumps(seen[0]["tools"])) < cloudflare_ai.MAX_INPUT_CHARS - 200
+    fits = lambda call: len(call["system"]) + len(call["user"]) + len(json.dumps(call["tools"])) < cloudflare_ai.MAX_INPUT_CHARS - 200
+    assert fits(seen[0])
+    asked = model(monkeypatch, '{"tool":"answer","text":"No."}')
+    way_out.next_step(ask("q" * 200, {"tool": "list_items"}, *({"tool": "read_document", "document": key} for key in way_out.PAPERS),
+                          {"tool": "search_documents", "query": "Hengda Northwind payment"}, {**PLAN, "outcome": "covered"}), "a")
+    assert fits(asked[0])
+
+
+def ask(question, *steps, short="payroll"):
+    return way_out.WayOutRequest(question=question, short=short, open=list(way_out.ITEMS), steps=list(steps))
+
+
+def test_a_question_gets_its_own_tools_and_a_final_answer(monkeypatch):
+    seen = model(monkeypatch, json.dumps({"tool": "answer", "text": "Hengda does.", "document": "hengda-amendment", "quote": "up to 14 days"}))
+    scenario = {"tool": "test_scenario", "late_customer": "northwind", "late_days": 14, "rate_rise_percent": 5, "short": "payroll"}
+    step = way_out.next_step(ask("Which supplier lets me pay later?", scenario, {"tool": "answer", "outcome": "nothing_checked"}), "a")
+    assert step.next.tool == "answer" and step.next.document == "hengda-amendment"
+    sent = json.loads(seen[0]["user"])
+    assert sent["question"] == "Which supplier lets me pay later?"
+    assert sent["steps_taken"][0]["result"] == {"result": "short", "when_paying": "payroll"}
+    assert sent["steps_taken"][1]["result"].startswith("Rejected")
+    names = [tool["function"]["name"] for tool in seen[0]["tools"]]
+    assert "test_scenario" in names and "answer" in names and "finish" not in names
+
+
+def test_each_goal_accepts_only_its_own_tools(monkeypatch):
+    model(monkeypatch, '{"tool":"finish"}', '{"tool":"finish"}')
+    assert way_out.next_step(ask("Am I covered?"), "a").reason == "ai_error"
+    model(monkeypatch, '{"tool":"answer","text":"x"}', '{"tool":"answer","text":"x"}')
+    assert way_out.next_step(request(), "a").reason == "ai_error"
+
+
+def test_questions_are_bounded():
+    for bad in ("x" * 201, "a", "two\nlines"):
+        with pytest.raises(ValidationError):
+            ask(bad)
+    with pytest.raises(ValidationError):
+        way_out.WayOutRequest(open=["payroll"])
+    assert ask("Am I covered?", short=None).short is None
+
+
+def test_the_last_steps_ask_for_an_answer(monkeypatch):
+    seen = model(monkeypatch, '{"tool":"answer","text":"The papers do not say."}')
+    way_out.next_step(ask("Is there a discount?", *({"tool": "search_documents", "query": f"discount {i}"} for i in range(8))), "a")
+    assert "Answer now" in seen[0]["user"]

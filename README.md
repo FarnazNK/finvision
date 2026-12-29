@@ -25,6 +25,7 @@
 - **Calculator**: finds the first bill you could not cover, then tests a late customer or a rate rise
 - **Photo reader**: reads invoice photos and scans in your browser, without uploading them
 - **Bills & Terms**: keeps repeating bills, payments and supplier contracts in your browser
+- **AI agent**: ask about the example company's bills and contracts. It searches the papers, runs the calculator and quotes what it finds
 - **Find a way out**: when you are short, looks for a payment change your contracts allow and drafts the email
 - **Currency risk**: drop, rise and volatility for 18 currencies, with a kdb+/q cross-check
 - **Quant Lab**: backtests a portfolio with trading costs, on simulated prices
@@ -45,8 +46,8 @@ flowchart LR
 
 1. **Enter**: add bills by hand, from a list or from a photo.
 2. **Calculate**: your browser converts them at Bank of Canada rates and finds the first shortfall.
-3. **Find a way out**: an AI agent searches the example company's contracts. Your own bills are checked by fixed rules on your device, not by AI.
-4. **Check**: code confirms the exact quote, the fee and the new balance. A plan that fails is rejected.
+3. **Investigate**: on the example company, an AI agent answers questions and looks for a way out. Your own bills are checked by fixed rules on your device, not by AI.
+4. **Check**: code confirms the quotes, numbers and new balance. An answer or plan that fails is rejected.
 5. **Approve**: you decide. It never sends an email or moves money.
 
 The AI never does the maths. If it is unavailable, fixed rules take over and the page says so.
@@ -58,13 +59,13 @@ More detail: [how the AI works](docs/financial-ai.md).
 | Check | Result |
 | --- | --- |
 | Frontend tests | 206 passed |
-| Backend tests | 566 passed |
+| Backend tests | 575 passed |
 | Browser tests at six screen sizes | Passed |
 | Python and q give the same currency figures | 6 of 6 |
 | Invoice fields read correctly, or left blank when unclear | 48 of 48, on 12 made-up invoices used to build it |
 | Live AI answers to currency questions | 38 of 40, on December 25, 2026 |
 
-The AI score does not cover "Find a way out". [Test runs](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml) · [AI scores](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml)
+The AI score does not cover the agent. [Test runs](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml) · [AI scores](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml)
 
 ## Quick start
 
@@ -102,7 +103,7 @@ docs/         Guides
 - Accounts, so bills are saved across devices
 - A daily email when a rate change would leave you short
 - Plans that combine two changes
-- A scored live test for "Find a way out"
+- A scored live test for the agent
 
 ## Documentation
 

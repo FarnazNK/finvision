@@ -204,7 +204,7 @@ with sync_playwright() as playwright:
                  {"tool": "finish"}]
         page.route("**/api/insights/way-out", lambda route: route.fulfill(
             json={"next": steps[len(route.request.post_data_json["steps"])], "reason": None}))
-        way_out = page.get_by_role("region", name="Find a way out")
+        way_out = page.get_by_role("region", name="Ask the AI agent")
         way_out.get_by_role("button", name="Find a way out").click()
         expect(way_out.get_by_role("heading", name="Pay Hengda Components (Shenzhen) 14 days later")).to_be_visible()
         expect(way_out.get_by_text("Rejected: a newer signed paper replaces this one.")).to_be_visible()
@@ -215,17 +215,30 @@ with sync_playwright() as playwright:
         expect(way_out.get_by_text("send it yourself")).to_be_visible()
         # When the AI is at its limit, fixed rules find the plan and the page says so.
         page.route("**/api/insights/way-out", lambda route: route.fulfill(json={"next": None, "reason": "limit"}))
-        way_out.get_by_role("button", name="Look again").click()
+        way_out.get_by_role("button", name="Find a way out").click()
         expect(way_out.get_by_text("The AI has reached its limit for now.")).to_be_visible()
         expect(way_out.get_by_text("found by fixed rules")).to_be_visible()
+
+        # A free question: the first answer has an invented number and is rejected.
+        ask = [{"tool": "search_documents", "query": "pay later"}, {"tool": "read_document", "document": "hengda-amendment"},
+               {"tool": "answer", "text": "Hengda, for 99 dollars.", "document": "hengda-amendment", "quote": term},
+               {"tool": "test_scenario", "late_customer": "northwind", "late_days": 14, "rate_rise_percent": 0},
+               {"tool": "answer", "text": "Hengda lets you pay up to 14 days late for a 2.5% fee.", "document": "hengda-amendment", "quote": term}]
+        page.route("**/api/insights/way-out", lambda route: route.fulfill(
+            json={"next": ask[len(route.request.post_data_json["steps"])], "reason": None}))
+        way_out.get_by_label("Your question").fill("Who can I pay later?")
+        way_out.get_by_role("button", name="Ask", exact=True).click()
+        expect(way_out.get_by_text("Hengda lets you pay up to 14 days late for a 2.5% fee.")).to_be_visible()
+        expect(way_out.get_by_text("Rejected: it used a number that is not in the papers.")).to_be_visible()
+        expect(way_out.get_by_text("Calculator, Northwind Retail pays 14 days late:")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Agent answer overflow: {width}"
+        page.screenshot(path=str(out / f"agent-{width}.png"), full_page=True, animations="disabled")
 
         page.get_by_role("button", name="14 days", exact=True).click()
         page.get_by_label("Who is late").select_option(label="Northwind Retail")
         page.get_by_role("combobox", name="Rates").select_option("custom")
         page.get_by_label("Rise (%)").fill("10")
         expect(page.get_by_role("heading", name="Short by CA$4,690.00")).to_be_visible()
-        page.get_by_role("button", name="What if exchange rates rise?").click()
-        expect(page.get_by_text("Matched by rules, without AI.")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Calculator overflow: {width}"
         page.screenshot(path=str(out / f"calculator-{width}.png"), full_page=True, animations="disabled")
 

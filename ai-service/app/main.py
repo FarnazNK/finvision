@@ -28,7 +28,6 @@ from sqlalchemy import select
 from .demo_portfolio import is_demo_portfolio
 from .cost_basis import cost_basis_answer
 from .currency_risk_agent import answer_currency_question, read_question, recall, refuse
-from .invoice_agent import InvoiceChoice, InvoiceQuestion, choose_check
 from .llm import generate_insight
 from .way_out import WayOutRequest, WayOutStep, next_step
 from .market_agent import market_intent, market_answer
@@ -772,14 +771,10 @@ def risk_insight(req: RiskRequest, _: None = Depends(enforce_rate_limit)) -> Ins
     )
 
 
-@app.post("/api/insights/invoice-check", response_model=InvoiceChoice)
-def invoice_check(req: InvoiceQuestion, _: None = Depends(enforce_rate_limit)) -> InvoiceChoice:
-    return choose_check(req)
-
 
 @app.post("/api/insights/way-out", response_model=WayOutStep)
 def way_out(req: WayOutRequest, request: Request, _: None = Depends(enforce_rate_limit)) -> WayOutStep:
-    """The next step for the example company. No bill, balance or document text is accepted."""
+    """The agent's next step on the example company. It takes a question, but no bill, balance or document text."""
     return next_step(req, client_address(request))
 
 

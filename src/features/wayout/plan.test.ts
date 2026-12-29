@@ -13,7 +13,8 @@ const rates = { USD: rate('USD', 1.4339), EUR: rate('EUR', 1.535), JPY: rate('JP
 const book = example(today);
 const through = addDays(today, 90);
 const makeFacts = (documents = book.documents, minimum = 500000, items: Entry[] = expand(book.entries, through), opening = 2200000): Facts => ({
-  entries: items, documents, today, through, run: entries => forecast(entries, opening, minimum, today, rates, BASE) });
+  entries: items, documents, today, through, run: entries => forecast(entries, opening, minimum, today, rates, BASE),
+  test: scenario => forecast(items, opening, minimum, today, rates, scenario) });
 const facts = makeFacts();
 const all = new Set(book.documents.map(item => item.id));
 const good: Plan = { entryId: 'hengda', action: 'delay', days: 14, documentId: 'hengda-amendment',
@@ -87,7 +88,7 @@ it('lets the AI choose steps, but the checks decide, and sends no figures', asyn
   const sent: string[] = [];
   global.fetch = jest.fn(async (_url, init) => { sent.push(String(init.body)); return { ok: true, status: 200, json: async () => ({ next: replies[sent.length - 1], reason: null }) }; }) as never;
   const steps: string[] = [];
-  const { plan, stopped } = await runAgent(facts, 'payroll@2027-01-13', trail => { steps.push(trail[trail.length - 1].result ?? ''); }, new AbortController().signal);
+  const { plan, stopped } = await runAgent(facts, { shortId: 'payroll@2027-01-13' }, trail => { steps.push(trail[trail.length - 1].result ?? ''); }, new AbortController().signal);
   expect(stopped).toBeUndefined();
   expect(plan?.costCents).toBe(66318);
   expect(steps[2]).toContain('newer signed paper');
@@ -99,5 +100,39 @@ it('lets the AI choose steps, but the checks decide, and sends no figures', asyn
 
 it('reports why the AI stopped', async () => {
   global.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({ next: null, reason: 'limit' }) })) as never;
-  expect(await runAgent(facts, 'payroll', () => undefined, new AbortController().signal)).toEqual({ plan: undefined, stopped: 'limit' });
+  expect(await runAgent(facts, { shortId: 'payroll' }, () => undefined, new AbortController().signal)).toMatchObject({ plan: undefined, stopped: 'limit' });
+});
+
+const replyWith = (...replies: object[]) => {
+  const sent: { question?: string; steps: Record<string, unknown>[] }[] = [];
+  global.fetch = jest.fn(async (_url, init) => { sent.push(JSON.parse(init.body)); return { ok: true, status: 200, json: async () => ({ next: replies[sent.length - 1] ?? null, reason: replies[sent.length - 1] ? null : 'limit' }) }; }) as never;
+  return sent;
+};
+const ask = (question: string) => runAgent(facts, { shortId: 'payroll@2027-01-13', question }, () => undefined, new AbortController().signal);
+
+it('answers a free question with a checked quote, after its wrong answers are rejected', async () => {
+  const say = (text: string, document = 'none', quote = '') => ({ tool: 'answer', text, document, quote });
+  const right = say('Hengda lets you pay up to 14 days late for a 2.5% fee.', 'hengda-amendment', good.quote);
+  const sent = replyWith(say('Hengda does.'), { tool: 'read_document', document: 'hengda-email' }, say('Yes, 45 days free.', 'hengda-email', email.quote),
+    { tool: 'read_document', document: 'hengda-amendment' }, say('It is allowed.'), say('It costs 663.18 dollars.', 'hengda-amendment', good.quote), right);
+  const { answer, stopped } = await ask('Which supplier lets me pay later?');
+  expect(stopped).toBeUndefined();
+  expect(answer).toMatchObject({ text: right.text, quote: good.quote, paper: { id: 'hengda-amendment' } });
+  expect(sent[6].steps.filter(step => step.tool === 'answer').map(step => step.outcome)).toEqual(['nothing_checked', 'newer_unread', 'quote_needed', 'number_not_found']);
+  expect(sent[0].question).toBe('Which supplier lets me pay later?');
+  expect(JSON.stringify(sent)).not.toMatch(/663|18500|22000|45 days/);
+});
+
+it('combines what-ifs, and code writes the figures', async () => {
+  const sent = replyWith({ tool: 'test_scenario', late_customer: 'northwind', late_days: 14, rate_rise_percent: 5 },
+    { tool: 'answer', text: 'You would be short when paying payroll, even before Northwind pays.', document: 'none', quote: '' });
+  const { answer, calculations } = await ask('What if Northwind pays 2 weeks late and rates rise 5%?');
+  expect(answer?.text).toContain('short');
+  expect(calculations).toEqual([{ title: 'Northwind Retail pays 14 days late and exchange rates rise 5%', result: 'Short by CA$4,053.51 on 2027-01-13, when paying Payroll.' }]);
+  expect(sent[1].steps[0]).toMatchObject({ tool: 'test_scenario', short: 'payroll' });
+});
+
+it('shows no answer when the AI stops early', async () => {
+  replyWith({ tool: 'list_items' });
+  expect(await ask('Am I covered?')).toMatchObject({ answer: undefined, stopped: 'limit' });
 });

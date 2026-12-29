@@ -3,7 +3,7 @@
  * A model or a rule may propose a plan. Only this code can accept one.
  */
 import { sameCompany, type Paper } from '@/features/ledger/workbook';
-import { addDays, type Entry, type Forecast } from '@/features/shortfall/forecast';
+import { addDays, type Entry, type Forecast, type Scenario } from '@/features/shortfall/forecast';
 
 export interface Plan { entryId: string; action: 'delay' | 'early'; days: number; documentId: string; quote: string }
 export type Outcome = 'covered' | 'still_short' | 'wrong_item' | 'not_read' | 'newer_unread' | 'replaced' | 'quote_not_found'
@@ -12,6 +12,8 @@ export interface Accepted { plan: Plan; entry: Entry; paper: Paper; feePercent: 
 export interface Facts {
   entries: Entry[]; documents: Paper[]; today: string; through: string;
   run: (entries: Entry[]) => Forecast;
+  /** The same entries under another what-if. */
+  test: (scenario: Scenario) => Forecast;
 }
 
 const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
