@@ -1,6 +1,7 @@
 """Bounded direct Workers AI inference; no gateway, retries or paid fallback."""
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
@@ -34,6 +35,20 @@ class ChatResult:
     latency_ms: float
 
 
+def _tool_call(message: dict) -> str | None:
+    """The first tool call as one JSON object, or None when the model answered in text."""
+    calls = message.get("tool_calls")
+    if not calls:
+        return None
+    function = calls[0]["function"]
+    arguments = function.get("arguments") or {}
+    if isinstance(arguments, str):
+        arguments = json.loads(arguments)
+    if not isinstance(arguments, dict):
+        raise ValueError("Invalid tool arguments")
+    return json.dumps({**arguments, "tool": str(function["name"]).removeprefix("functions.")}, ensure_ascii=False)
+
+
 def chat(
     *,
     account_id: str,
@@ -43,8 +58,12 @@ def chat(
     user: str,
     timeout: float = 15.0,
     model: str = MODEL,
+    tools: list[dict] | None = None,
 ) -> ChatResult:
-    """Make at most one request to a listed model; never send credentials to another host."""
+    """Make at most one request to a listed model; never send credentials to another host.
+
+    With `tools`, a tool call comes back as text: one JSON object with a "tool" key.
+    """
     token = token.strip()
     # Accept the Authorization value copied from a REST example.
     if token.lower() == "bearer":
@@ -59,7 +78,7 @@ def chat(
         reason = "invalid_account_id"
     elif not re.fullmatch(r"[A-Za-z0-9_-]+", token):
         reason = "invalid_token_format"
-    elif len(system) + len(user) > MAX_INPUT_CHARS:
+    elif len(system) + len(user) + len(json.dumps(tools or [])) > MAX_INPUT_CHARS:
         reason = "input_budget_exceeded"
     if reason is not None:
         logger.warning("Workers AI skipped: reason=%s", reason)
@@ -86,6 +105,7 @@ def chat(
                         {"role": "user", "content": user},
                     ],
                     **_EXTRA[model],
+                    **({"tools": tools, "tool_choice": "auto"} if tools else {}),
                     "temperature": 0,
                     "stream": False,
                 },
@@ -98,8 +118,12 @@ def chat(
         completion_tokens = max(0, int(usage.get("completion_tokens", 0)))
         usage_limits.record_ai_tokens(prompt_tokens, completion_tokens)
         choice = payload["choices"][0]
-        text = choice["message"]["content"]
-        if choice.get("finish_reason") != "stop" or not isinstance(text, str):
+        call = _tool_call(choice["message"]) if tools else None
+        text = call or choice["message"].get("content")
+        if choice.get("finish_reason") not in (("stop", "tool_calls") if tools else ("stop",)) or not isinstance(text, str):
+            # The shape only, never the text.
+            logger.warning("Workers AI reply rejected: finish=%s content=%s tool_calls=%s", str(choice.get("finish_reason"))[:20],
+                           type(choice["message"].get("content")).__name__, bool(choice["message"].get("tool_calls")))
             raise ValueError("Incomplete model response")
         text = text.strip()
         if not text or len(text) > 8000:
