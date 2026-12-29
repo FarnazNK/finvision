@@ -28,7 +28,7 @@ from sqlalchemy import select
 from .demo_portfolio import is_demo_portfolio
 from .cost_basis import cost_basis_answer
 from .currency_risk_agent import answer_currency_question, read_question, recall, refuse
-from .invoice_agent import InvoiceChoice, InvoiceQuestion, choose_check
+from .invoice_agent import InvoiceChoice, InvoiceQuestion, NextCheck, NextChoice, choose_check, choose_next
 from .llm import generate_insight
 from .market_agent import market_intent, market_answer
 from .guardrails import screen_question
@@ -774,6 +774,11 @@ def risk_insight(req: RiskRequest, _: None = Depends(enforce_rate_limit)) -> Ins
 @app.post("/api/insights/invoice-check", response_model=InvoiceChoice)
 def invoice_check(req: InvoiceQuestion, _: None = Depends(enforce_rate_limit)) -> InvoiceChoice:
     return choose_check(req)
+
+
+@app.post("/api/insights/invoice-next", response_model=NextChoice)
+def invoice_next(req: NextCheck, _: None = Depends(enforce_rate_limit)) -> NextChoice:
+    return choose_next(req)
 
 
 @app.post("/api/insights/currency-risk", response_model=InsightsResponse)
