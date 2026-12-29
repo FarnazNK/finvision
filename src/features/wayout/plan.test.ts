@@ -13,7 +13,7 @@ const rates = { USD: rate('USD', 1.4339), EUR: rate('EUR', 1.535), JPY: rate('JP
 const book = example(today);
 const through = addDays(today, 90);
 const makeFacts = (documents = book.documents, minimum = 500000, items: Entry[] = expand(book.entries, through), opening = 2200000): Facts => ({
-  entries: items, documents, today, through, run: entries => forecast(entries, opening, minimum, today, rates, BASE),
+  entries: items, documents, today, through, opening, minimum, period: 90, run: entries => forecast(entries, opening, minimum, today, rates, BASE),
   test: scenario => forecast(items, opening, minimum, today, rates, scenario) });
 const facts = makeFacts();
 const all = new Set(book.documents.map(item => item.id));
@@ -143,4 +143,16 @@ it('adds the fee from the paper when the model leaves it out', async () => {
   expect((await ask('Which supplier lets me pay later?')).answer).toMatchObject({ quote: days, fee });
   replyWith({ tool: 'read_document', document: 'hengda-amendment' }, { tool: 'answer', text: 'Hengda, for a 2.5% fee.', document: 'hengda-amendment', quote: good.quote });
   expect((await ask('Which supplier lets me pay later?')).answer?.fee).toBeUndefined();
+});
+
+it('explains the chart with figures that code fills in, and remembers the last question', async () => {
+  const sent = replyWith({ tool: 'read_page' }, { tool: 'answer', text: 'It falls to 2,272.85.', document: 'none', quote: '' }, { tool: 'answer', text: 'It falls to {made_up}.', document: 'none', quote: '' },
+    { tool: 'answer', text: 'The line falls to {lowest} on {lowest_date}, which is {short_by} under your minimum of {minimum}.', document: 'none', quote: '' });
+  const earlier = [{ question: 'Am I covered?', answer: 'No.' }];
+  const { answer } = await runAgent(facts, { shortId: 'payroll@2027-01-13', question: 'explain me about the plot', earlier }, () => undefined, new AbortController().signal);
+  expect(answer?.text).toBe('The line falls to CA$2,272.85 on January 13, 2027, which is CA$2,727.15 under your minimum of CA$5,000.00.');
+  expect((sent[0] as unknown as { earlier: unknown }).earlier).toEqual(earlier);
+  expect(sent[3].steps[0]).toMatchObject({ tool: 'read_page', today, short: 'payroll', lowest: 'payroll' });
+  expect(sent[3].steps.slice(1).map(step => step.outcome)).toEqual(['number_not_found', 'number_not_found']);
+  expect(JSON.stringify(sent)).not.toMatch(/2272|2727|22000|18500/);
 });

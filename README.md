@@ -25,7 +25,7 @@
 - **Calculator**: finds the first bill you could not cover, then tests a late customer or a rate rise
 - **Photo reader**: reads invoice photos and scans in your browser, without uploading them
 - **Bills & Terms**: keeps repeating bills, payments and supplier contracts in your browser
-- **AI agent**: ask about the example company's bills and contracts. It searches the papers, runs the calculator and quotes what it finds
+- **AI agent**: ask about the page, its chart, or the example company's bills and contracts. It searches the papers, runs the calculator and quotes what it finds
 - **Find a way out**: when you are short, looks for a payment change your contracts allow and drafts the email
 - **Currency risk**: drop, rise and volatility for 18 currencies, with a kdb+/q cross-check
 - **Quant Lab**: backtests a portfolio with trading costs, on simulated prices
@@ -58,8 +58,8 @@ More detail: [how the AI works](docs/financial-ai.md).
 
 | Check | Result |
 | --- | --- |
-| Frontend tests | 206 passed |
-| Backend tests | 575 passed |
+| Frontend tests | 208 passed |
+| Backend tests | 577 passed |
 | Browser tests at six screen sizes | Passed |
 | Python and q give the same currency figures | 6 of 6 |
 | Invoice fields read correctly, or left blank when unclear | 48 of 48, on 12 made-up invoices used to build it |

@@ -129,9 +129,12 @@ def test_longest_run_fits_the_input_limit(monkeypatch):
     fits = lambda call: len(call["system"]) + len(call["user"]) + len(json.dumps(call["tools"])) < cloudflare_ai.MAX_INPUT_CHARS - 200
     assert fits(seen[0])
     asked = model(monkeypatch, '{"tool":"answer","text":"No."}')
-    way_out.next_step(ask("q" * 200, {"tool": "list_items"}, *({"tool": "read_document", "document": key} for key in way_out.PAPERS),
-                          {"tool": "search_documents", "query": "Hengda Northwind payment"}, {**PLAN, "outcome": "covered"}), "a")
-    assert fits(asked[0])
+    turns = [{"question": "q" * 200, "answer": "a" * 600}] * 2
+    page = {**PAGE_READ, "chart": [{"item": "hengda", "day": day, "below": True} for day in range(16)]}
+    way_out.next_step(way_out.WayOutRequest(question="q" * 200, open=list(way_out.ITEMS), earlier=turns, steps=[page, *({"tool": "read_document", "document": key} for key in way_out.PAPERS),
+                          {"tool": "search_documents", "query": "Hengda Northwind payment"}, {**PLAN, "outcome": "covered"}]), "a")
+    size = len(asked[0]['system']) + len(asked[0]['user']) + len(json.dumps(asked[0]['tools']))
+    assert fits(asked[0]), size
 
 
 def ask(question, *steps, short="payroll"):
@@ -171,3 +174,30 @@ def test_the_last_steps_ask_for_an_answer(monkeypatch):
     seen = model(monkeypatch, '{"tool":"answer","text":"The papers do not say."}')
     way_out.next_step(ask("Is there a discount?", *({"tool": "search_documents", "query": f"discount {i}"} for i in range(8))), "a")
     assert "Answer now" in seen[0]["user"]
+
+
+PAGE_READ = {"tool": "read_page", "today": "2026-12-29", "period": 90, "lowest": "payroll", "short": "payroll",
+             "chart": [{"item": "maple", "day": 10, "below": False}, {"item": "payroll", "day": 16, "below": True}]}
+
+
+def test_the_agent_can_see_the_chart_without_amounts(monkeypatch):
+    seen = model(monkeypatch, json.dumps({"tool": "answer", "text": "It drops to {lowest} after payroll."}))
+    assert way_out.next_step(ask("explain me about the plot", PAGE_READ), "a").next.text.startswith("It drops")
+    result = json.loads(seen[0]["user"])["steps_taken"][0]["result"]
+    assert result["chart_steps"] == ["January 8: up, Maple Ridge Outfitters", "January 14: down, Payroll, below the minimum"]
+    assert "{short_by}" in result["placeholders"] and "dashed" in result["sections"]["balance_chart"]
+    for item in way_out.COMPANY["items"]:
+        assert item["amount"] not in seen[0]["user"]
+    model(monkeypatch, '{"tool":"read_page"}', '{"tool":"read_page"}')
+    assert way_out.next_step(ask("and the graph?", PAGE_READ), "a").reason == "ai_error"
+    with pytest.raises(ValidationError):
+        ask("the plot", {**PAGE_READ, "chart": [{"item": "maple", "day": 10, "below": False, "balance": 43000}]})
+
+
+def test_follow_up_questions_see_the_last_two_answers(monkeypatch):
+    seen = model(monkeypatch, '{"tool":"read_page"}')
+    turn = {"question": "Am I covered?", "answer": "No, payroll leaves you short."}
+    way_out.next_step(way_out.WayOutRequest(question="why?", short="payroll", open=["payroll"], earlier=[turn]), "a")
+    assert json.loads(seen[0]["user"])["earlier"] == [turn]
+    with pytest.raises(ValidationError):
+        way_out.WayOutRequest(question="why?", open=["payroll"], earlier=[turn] * 3)

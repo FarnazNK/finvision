@@ -18,8 +18,12 @@ export function checkAnswer(raw: { text: string; document: string; quote: string
   documents: Paper[]; read: ReadonlySet<string>; steps: number; quoteAsked: boolean;
   /** Text whose numbers the answer may repeat: the question, and what the tests used. */
   said: string[];
+  /** Amounts and dates that code writes, once the agent has read the page. */
+  fill: Record<string, string>;
 }): { outcome: AnswerOutcome } | { answer: Answer } {
-  const text = flat(raw.text);
+  const draft = flat(raw.text);
+  let unknown = false;
+  const text = draft.replace(/\{(\w+)\}/g, (_, key: string) => known.fill[key] ?? (unknown = true, ''));
   if (text === OFF_TOPIC) return { answer: { text } };
   if (!known.steps) return { outcome: 'nothing_checked' };
   const paper = known.documents.find(item => item.id === raw.document);
@@ -32,7 +36,7 @@ export function checkAnswer(raw: { text: string; document: string; quote: string
     if (quote.length < 10 || !flat(paper.text).includes(quote)) return { outcome: 'quote_not_found' };
   } else if (known.read.size && !known.quoteAsked) return { outcome: 'quote_needed' };
   const allowed = new Set(numbers([...known.said, ...known.documents.filter(item => known.read.has(item.id)).map(item => item.text)].join(' ')));
-  if (numbers(text).some(value => !allowed.has(value))) return { outcome: 'number_not_found' };
+  if (unknown || numbers(draft.replace(/\{\w+\}/g, ' ')).some(value => !allowed.has(value))) return { outcome: 'number_not_found' };
   if (!paper) return { answer: { text } };
   // Days without the fee would mislead, so code adds that sentence. Asking the model again only repeated the answer.
   const left = /\d+ days/i.test(quote) && !(percent.test(quote) && percent.test(text))
