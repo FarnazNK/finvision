@@ -62,6 +62,54 @@ The local read-only MCP tools share the same analytics implementation. A separat
 
 *Live site, December 25, 2026.*
 
+## Find a way out
+
+```mermaid
+flowchart TD
+    S["The calculator finds a shortfall"] --> A["AI picks one step"]
+    A --> T["List items, search papers, read a paper, or test a plan"]
+    T --> C{"Code checks the plan"}
+    C -- "Rejected, with the reason" --> A
+    C -- "Accepted" --> P["Cheapest plan, quote and draft email"]
+    P --> H["You approve or reject"]
+```
+
+- **The AI cannot approve its own plan.** Code checks that the quote is in the paper word for word, that no newer signed paper replaces it, that the fee and days match, and that every bill is then covered.
+- **The example includes a trap.** An older email offers 45 days free. A signed amendment replaced it with 14 days for a 2.5% fee.
+- **The AI works on made-up companies only.** The browser sends which steps were taken, never bills, balances or papers. On your own bills, fixed rules do the check on your device.
+- **It has limits:** 10 steps a run, 30 steps a day for each visitor and 100 a day in all. After that, fixed rules take over and the page says so.
+- **It proposes one change at a time,** and never sends an email or moves money.
+
+[Agent, server side](../ai-service/app/way_out.py) · [Agent, browser side](../src/features/wayout/agent.ts) · [Plan checks](../src/features/wayout/plan.ts) · [Tests](../src/features/wayout/plan.test.ts)
+
+## Questions about savings (API only)
+
+The website no longer has a page for these. The API still answers them, and the weekly AI test uses them.
+
+```mermaid
+flowchart TD
+    U["Your question"] --> S["Code blocks advice and trick questions"]
+    S --> C["Python calculates from Bank of Canada rates"]
+    C --> L["AI picks which facts answer the question"]
+    L --> V["Code checks the choice"]
+    V --> A["Code writes the answer with real numbers"]
+    V -. "If that fails" .-> F["Code picks the facts"]
+```
+
+- **The AI cannot make up a number or a claim.** It only picks from a list of facts that code can prove. It never writes the sentence you read.
+- **The AI never sees your amounts.** It gets the names of the facts and the words of your question, with figures replaced by placeholders.
+- **The AI can still pick the wrong facts.** That is why the live API is [tested with real questions](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml).
+- **It works without AI.** If the AI is busy or over its limit, code answers instead.
+- **It never tells you to buy or sell.** Code blocks those questions first, and the AI can decline the ones code misses.
+
+## Follow-ups and the agent team
+
+- **Memory:** a caller can ask "and the pound?" after a question by sending the last three questions with it. FinVision does not save them.
+- **Agent team:** questions about bond yields go to a planner, then a currency agent and a bond agent work at the same time. The answer lists what each one did.
+- **Agents never pass text to each other.** Each picks from its own list of facts, and code checks and writes the answer. If an agent fails, code does its job.
+
+[Agent team](../ai-service/app/risk_team.py) · [Single agent and memory](../ai-service/app/currency_risk_agent.py) · [Test questions](../ai-service/evals/live_cases.json)
+
 ## Evaluations
 
 The [20-case evaluation suite](../ai-service/evals/cases.json) checks tool selection, numerical grounding and refusals independently of the assistant. The December 24, 2026 [CI baseline](https://github.com/FarnazNK/finvision/actions/runs/51643680783) passed 20/20 offline cases: 10 grounded, 4 advice, 3 off-topic and 3 injection.
