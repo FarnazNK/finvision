@@ -232,9 +232,7 @@ def test_after_an_accepted_plan_a_question_is_told_to_answer(monkeypatch):
     assert "answer now" in json.loads(seen[0]["user"])["steps_taken"][0]["result"]
 
 
-def test_any_question_goes_to_the_model_and_rates_are_visible(monkeypatch):
+def test_any_question_goes_to_the_model(monkeypatch):
     seen = model(monkeypatch, '{"tool":"answer","text":"Paris.","basis":"general"}')
-    rate = {"currency": "USD", "first": 1.37, "last": 1.43, "low": 1.36, "high": 1.44}
-    step = way_out.next_step(ask("What is the capital of France?", {**PAGE_READ, "rate": rate}), "a").next
+    step = way_out.next_step(ask("What is the capital of France?", PAGE_READ), "a").next
     assert step.basis == "general" and "I can only answer" not in seen[0]["system"]
-    assert json.loads(seen[0]["user"])["steps_taken"][0]["result"]["rate_chart_values"] == rate

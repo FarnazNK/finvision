@@ -13,8 +13,6 @@ export interface Facts {
   entries: Entry[]; documents: Paper[]; today: string; through: string;
   run: (entries: Entry[]) => Forecast;
   opening: number; minimum: number; period: number;
-  /** The rate chart on the page. */
-  rate?: { currency: string; first: number; last: number; low: number; high: number };
   /** The same entries under another what-if. */
   test: (scenario: Scenario) => Forecast;
 }
