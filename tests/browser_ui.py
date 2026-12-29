@@ -182,6 +182,24 @@ with sync_playwright() as playwright:
         expect(page.get_by_text(f"CA$500.00 short on {due} after Supplier")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Invoice overflow: {width}"
         page.screenshot(path=str(out / f"invoices-{width}.png"), full_page=True, animations="disabled")
+        # The agent: the model's two valid choices are used, then code finishes when it stops answering.
+        asked = []
+
+        def next_check(route):
+            asked.append(route.request.post_data)
+            route.fulfill(json={"action": {1: "late_all", 2: "late_R2"}.get(len(asked))})
+        page.route("**/api/insights/invoice-next", next_check)
+        page.get_by_role("button", name="Clear entries").click()
+        page.get_by_role("button", name="Try an example").click()
+        page.get_by_role("button", name="Investigate for me").click()
+        expect(page.get_by_text("Covered, but at risk")).to_be_visible()
+        expect(page.get_by_text("AI chose this")).to_have_count(2)
+        expect(page.get_by_text("Confirm the payment date of ACME-77 with the customer.")).to_be_visible()
+        assert asked and not any(word in text for text in asked for word in ("ACME", "SUP", "4500", "USD", str(today.year)))
+        page.get_by_role("button", name="Approve", exact=True).click()
+        expect(page.get_by_text("Approved. This page does not send anything.")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Agent overflow: {width}"
+        page.screenshot(path=str(out / f"invoice-agent-{width}.png"), full_page=True, animations="disabled")
         page.goto(base + "/portfolio-lab")
         expect(page.get_by_role("heading", name="Quant Lab", level=1)).to_be_visible()
         page.get_by_label("Portfolio name", exact=True).fill("Browser model")

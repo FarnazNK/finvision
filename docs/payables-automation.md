@@ -21,7 +21,7 @@ flowchart LR
 
 ## The agent
 
-On the website, the AI picks one of four checks. This agent runs a loop: it picks a check, reads the outcome and decides what to do next, for up to eight steps.
+You can try the same kind of agent on the [live site](https://farnaznk.github.io/finvision/) under Check invoices. This version adds Slack approval and Monday tasks. It runs a loop: it picks a check, reads the outcome and decides what to do next, for up to eight steps.
 
 | It can | Example |
 | --- | --- |

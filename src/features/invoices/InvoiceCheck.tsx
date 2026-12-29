@@ -5,6 +5,8 @@ import { Button, Card } from '@/components/primitives';
 import { blankInvoice, currencies, dateValid, importInvoices, issues, maxInvoices, moneyValid, type Invoice } from './invoices';
 import { evaluate, readInputs, type Evaluation } from './agent';
 import { nextMonthEnd } from './cashFlow';
+import { exampleInvoices, investigate, type Report, type Step } from './investigate';
+import { Investigation } from './Investigation';
 import { InvoiceResults } from './InvoiceResults';
 
 const Stack = styled.div`
@@ -86,6 +88,8 @@ export function InvoiceCheck() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Evaluation>();
+  const [steps, setSteps] = useState<Step[]>([]);
+  const [report, setReport] = useState<Report>();
   const current = useRef<AbortController>();
   const picker = useRef<HTMLInputElement>(null);
   const receipts = rows.filter(row => row.direction === 'receipt');
@@ -93,6 +97,8 @@ export function InvoiceCheck() {
 
   function invalidate() {
     setResult(undefined);
+    setSteps([]);
+    setReport(undefined);
     setError('');
   }
 
@@ -120,38 +126,63 @@ export function InvoiceCheck() {
     }
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  /** The plan from the fields, or an error that says what to fix. */
+  function readPlan(text: string) {
+    if (!rows.length || rows.some(row => issues(row, rows).length)) throw new Error('Complete the highlighted details above.');
+    const plan = readInputs(text, {
+      today, through, opening: moneyValid(cash, true) ? Math.round(Number(cash) * 100) : NaN,
+      delayDays: Number(delay), delayedRef: receipt,
+    });
+    if (!Number.isFinite(plan.opening)) throw new Error('Enter available cash in CAD, from 0 to 1 billion.');
+    if (!dateValid(plan.through) || plan.through < today) throw new Error('Choose a date today or later.');
+    if (!Number.isInteger(plan.delayDays)) throw new Error('Enter whole days for the delay.');
+    if (rows.some(row => row.due < today)) throw new Error('Use today or a future settlement date for each unpaid item.');
+    if (!rows.some(row => row.direction === 'bill' && row.due <= plan.through)) {
+      throw new Error('Include at least one supplier bill due within this period.');
+    }
+    return plan;
+  }
+
+  async function work(task: (signal: AbortSignal) => Promise<void>) {
     invalidate();
     const controller = new AbortController();
     current.current = controller;
     setBusy(true);
     try {
-      if (!rows.length || rows.some(row => issues(row, rows).length)) throw new Error('Complete the highlighted details above.');
-      const plan = readInputs(question, {
-        today, through, opening: moneyValid(cash, true) ? Math.round(Number(cash) * 100) : NaN,
-        delayDays: Number(delay), delayedRef: receipt,
-      });
-      if (!Number.isFinite(plan.opening)) throw new Error('Enter available cash in CAD, from 0 to 1 billion.');
-      if (!dateValid(plan.through) || plan.through < today) throw new Error('Choose a date today or later.');
-      if (!Number.isInteger(plan.delayDays)) throw new Error('Enter whole days for the delay.');
-      if (rows.some(row => row.due < today)) throw new Error('Use today or a future settlement date for each unpaid item.');
-      if (!rows.some(row => row.direction === 'bill' && row.due <= plan.through)) {
-        throw new Error('Include at least one supplier bill due within this period.');
-      }
-      const answer = await evaluate(rows, plan, question, controller.signal);
-      if (controller.signal.aborted) return;
+      await task(controller.signal);
+    } catch (err) {
+      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Unable to check these invoices. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void work(async signal => {
+      const plan = readPlan(question);
+      const answer = await evaluate(rows, plan, question, signal);
+      if (signal.aborted) return;
       // Move parsed overrides into the fields once so later edits take precedence.
       if (/\d|next month|days?|weeks?/i.test(question)) setQuestion(prompts[answer.tool]);
       setCash(String(plan.opening / 100));
       setThrough(plan.through);
       setDelay(String(plan.delayDays));
       setResult(answer);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to check these invoices. Try again.');
-    } finally {
-      setBusy(false);
-    }
+    });
+  };
+
+  const startAgent = () => work(async signal => {
+    // The agent tests fixed 14-day delays, so the question and delay fields do not apply.
+    const found = await investigate(rows, { ...readPlan(''), delayDays: 14, delayedRef: '' }, signal, setSteps);
+    if (!signal.aborted) setReport(found);
+  });
+
+  function loadExample() {
+    const example = exampleInvoices(today);
+    updateRows(example.rows);
+    setCash(example.cash);
+    setThrough(nextMonthEnd(today));
   }
 
   return <Stack>
@@ -166,6 +197,7 @@ export function InvoiceCheck() {
             }} />
           <Button type="button" onClick={() => picker.current?.click()}>Upload invoices</Button>
           <Action disabled={rows.length >= maxInvoices} onClick={() => updateRows([...rows, blankInvoice()])}>Add manually</Action>
+          {!rows.length && <Action onClick={loadExample}>Try an example</Action>}
           {rows.length > 0 && <Action onClick={() => updateRows([])}>Clear entries</Action>}
         </Controls>
         <Muted>One invoice per text-based PDF or TXT file, or a CSV with up to 50 entries. Files stay in this browser tab.
@@ -181,7 +213,7 @@ export function InvoiceCheck() {
           remove={() => updateRows(rows.filter((_, i) => i !== index))} />)}
       </fieldset>
     </Card>
-    {rows.length > 0 && <Card title="Ask about your cash flow">
+    {rows.length > 0 && <Card title="Check your cash flow">
       <form onSubmit={submit} onChange={invalidate} noValidate>
         <fieldset disabled={busy}>
           <Fields>
@@ -204,6 +236,11 @@ export function InvoiceCheck() {
             </>}
           </Fields>
           <Controls>
+            <Button type="button" onClick={() => void startAgent()}>Investigate for me</Button>
+            <Muted>An agent runs several checks, choosing each one from the last result, then suggests what to do.</Muted>
+          </Controls>
+          <Muted>Or ask one question:</Muted>
+          <Controls>
             {Object.values(prompts).map(text => <Action type="button" key={text} size="sm" onClick={() => {
               invalidate();
               setQuestion(text);
@@ -211,13 +248,14 @@ export function InvoiceCheck() {
           </Controls>
           <label htmlFor="cash-question">Your question</label>
           <Field id="cash-question" maxLength={300} value={question} onChange={e => setQuestion(e.target.value)} />
-          <Muted>Only common question words go to the assistant. Invoice details and cash figures stay on your device.</Muted>
-          <Button type="submit">Check cash flow</Button>
+          <Muted>The assistant sees only common question words. The agent sees only labels such as B1 and “covered”. Invoice details and cash figures stay on your device.</Muted>
+          <Action type="submit">Check cash flow</Action>
         </fieldset>
       </form>
     </Card>}
     {busy && <p role="status">Checking…</p>}
     {error && <Warning role="alert">{error}</Warning>}
+    {(steps.length > 0 || report) && <Investigation steps={steps} report={report} />}
     {result && <InvoiceResults result={result} />}
   </Stack>;
 }

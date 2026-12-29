@@ -55,6 +55,10 @@ Add up to 50 entries by hand or upload them. Then ask one of four things:
 
 *Made-up invoices. If the customer pays on time, every bill is covered. If they pay 14 days late, the euro bill cannot be paid in full.*
 
+**Or let the agent investigate.** Click **Try an example**, then **Investigate for me**. The agent runs up to eight checks, choosing each one from the last result: is everything covered, which late customer would cause a shortage, would paying one bill later fix it, what if rates rise? It then suggests one follow-up to approve or dismiss. The page shows whether AI or code chose each check, and it never sends anything.
+
+The AI sees only labels such as `B1` and words such as "covered". It makes at most four choices per run, from a list code allows; code does the rest, including when the free AI limit is reached. [Agent](src/features/invoices/investigate.ts) · [Tests](src/features/invoices/investigate.test.ts)
+
 - **Files:** CSV, TXT, or PDF with selectable text (up to 5 MB, and 20 pages for a PDF). Scanned PDFs are not read, so enter those by hand.
 - **Unclear values stay blank.** A plain `$` does not set the currency, for example. You check every entry before running anything.
 - **Bills are paid first** when a bill and a customer payment fall on the same day.
