@@ -47,7 +47,8 @@ OUTCOMES = {
     "outside_period": "Rejected. The new date is in the past or after the period being checked.",
 }
 ANSWER_OUTCOMES = {
-    "nothing_checked": "Rejected. Use basis \"company\" to answer about this company. For amounts in CAD, see the day-by-day table.",
+    "nothing_checked": "Rejected. Use the tools before you answer about this company, and answer with basis \"company\". "
+                       "You cannot see amounts: the page's day-by-day table shows each one in Canadian dollars.",
     "quote_needed": "Rejected. You read papers, so quote the sentence that supports the answer.",
     "not_read": "Rejected. Read that document first.",
     "newer_unread": "Rejected. A newer signed document of that company exists. Read it first.",
@@ -290,7 +291,8 @@ def observe(step, request: WayOutRequest):
             return {"result": "every bill is covered"}
         res = {"result": "every bill is covered"} if step.short is None else {"result": "short", "when_paying": step.short}
         res["short_without_change"] = request.short
-        res["caused_by_change"] = request.short != step.short
+        if step.short is not None:  # A change that removes the shortfall did not cause one.
+            res["caused_by_change"] = request.short != step.short
         if step.late_customer in ITEMS:
             short_item = request.short or step.short
             if short_item:
