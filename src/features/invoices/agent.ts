@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import { API_BASE_URL } from '@/services/apiConfig';
-import { fetchDataset } from '@/services/marketDatasets';
-import { cashFlow, nextMonthEnd, type Check, type Plan, type Rates } from './cashFlow';
-import { moneyValid, type Invoice } from './invoices';
+import { nextMonthEnd, type Check, type Plan } from './cashFlow';
+import { moneyValid } from './invoices';
 
 const choice = z.object({ tool: z.enum(['coverage', 'gap', 'late', 'fx', 'unsupported']).nullable() });
 const vocabulary = new Set((
@@ -80,24 +79,3 @@ export async function chooseCheck(question: string, signal: AbortSignal) {
   if (!tool) throw new Error(unsupported);
   return { tool, ai: false };
 }
-
-export async function evaluate(invoices: Invoice[], plan: Plan, question: string, signal: AbortSignal) {
-  const codes = new Set(invoices.filter(row => row.due <= plan.through).map(row => row.currency));
-  codes.delete('CAD');
-  const rates: Rates = {};
-  const [selection] = await Promise.all([
-    chooseCheck(question, signal),
-    ...Array.from(codes, async code => {
-      rates[code] = await fetchDataset('FX' + code + 'CAD', 365, signal);
-    }),
-  ]);
-  if (selection.tool === 'late' && !invoices.some(row => row.direction === 'receipt' && row.due <= plan.through &&
-      (!plan.delayedRef || row.reference === plan.delayedRef))) {
-    throw new Error('Add a customer receipt due within this period to check a delay.');
-  }
-  const base = cashFlow(invoices, plan, rates, 'coverage');
-  const scenario = selection.tool === 'late' || selection.tool === 'fx'
-    ? cashFlow(invoices, plan, rates, selection.tool) : base;
-  return { ...selection, base, scenario, plan, count: invoices.length };
-}
-export type Evaluation = Awaited<ReturnType<typeof evaluate>>;

@@ -5,7 +5,7 @@
 FinVision is a cash-flow and currency-risk calculator. It checks bills in US dollars, euros and pounds against your Canadian dollar budget, using real Bank of Canada rates.
 
 - **I owe money:** enter a foreign bill, when it is due and your budget. See the cost if the largest rise of the past year happened again.
-- **Check invoices:** add supplier bills and customer payments. See which bill leaves you short, when, and by how much.
+- **Calculator:** add bills and customer payments, by hand or from a photo. See which bill leaves you short, when, and by how much.
 - **I hold money:** see how much savings in each currency could have lost, and ask questions about the result.
 
 **[Open the live site](https://farnaznk.github.io/finvision/)** · [Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab) · [API](https://finvision-api.vercel.app/docs) · [How it works](#how-it-works)
@@ -33,36 +33,27 @@ FinVision is a cash-flow and currency-risk calculator. It checks bills in US dol
 
 | Page | What it does | Data |
 | --- | --- | --- |
-| **[Risk Check](https://farnaznk.github.io/finvision/)** | Checks one foreign bill, a set of invoices, or savings held in USD, EUR and GBP | Real daily rates from the Bank of Canada |
+| **[Calculator](https://farnaznk.github.io/finvision/)** | Finds the first bill you could not cover, then tests a late customer or a rate rise. Reads photos and scans on your device | Real daily rates from the Bank of Canada, 18 currencies |
+| **[Currency risk](https://farnaznk.github.io/finvision/currency-risk)** | Drop, rise and volatility for 18 currencies, a kdb+/q cross-check, and one bill or savings amount tested against the past year | Real daily rates from the Bank of Canada |
 | **[Market Explorer](https://farnaznk.github.io/finvision/markets)** | Charts exchange rates and government bond yields, and shows stock prices if you turn them on | Real published data; stock prices come from a TradingView display |
 | **[Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab)** | Tests a portfolio mix with trading costs, and shows currency results checked in kdb+/q | Simulated stock prices; real rates for the kdb+/q check |
 | **[System Health](https://farnaznk.github.io/finvision/system-health)** | Shows speed, errors, daily AI use and when each dataset was last updated | Live measurements from this site |
 
 No sign-in is needed. Personal accounts are turned off.
 
-## Check invoices
+## The calculator
 
-Add up to 50 entries by hand or upload them. Then ask one of four things:
+Enter your balance, bills and customer payments, or load the example. The page names the first bill that takes you below your minimum, and by how much. Then test a customer paying late, rates repeating their largest rise of the past year, or both.
 
-| Question | What you get |
-| --- | --- |
-| Can I cover my bills? | Your balance after each bill and payment |
-| Which invoice causes a shortfall? | The first bill that leaves you short, and the extra cash needed |
-| What if a customer pays late? | The same check with one or all customer payments delayed |
-| What if exchange rates rise? | The same check with each foreign bill repeating its largest rise of the past year |
-
-[![A late customer payment leaves CA$2,340.60 missing on January 28](docs/screenshots/workbench-invoice-check.png)](https://farnaznk.github.io/finvision/)
-
-*Made-up invoices. If the customer pays on time, every bill is covered. If they pay 14 days late, the euro bill cannot be paid in full.*
-
-- **Files:** CSV, TXT, or PDF with selectable text (up to 5 MB, and 20 pages for a PDF). Scanned PDFs are not read, so enter those by hand.
-- **Unclear values stay blank.** A plain `$` does not set the currency, for example. You check every entry before running anything.
+- **Photos and scans:** [PP-OCRv6 small](https://github.com/PaddlePaddle/PaddleOCR), an open model by the PaddleOCR team (Apache-2.0), reads them in your browser. The picture is never uploaded. The first one downloads the model and its runtime, about 60 MB in all.
+- **You confirm everything.** The document is shown beside what was read. If a date or currency could mean two things, the field stays blank and the page asks.
+- **English and French labels**, and numbers such as `1,234.56` and `1 234,56`.
+- **Lists:** CSV columns `reference,type,amount,currency,due_date`. Use `bill` or `receipt` for the type, and dates like `2027-01-20`.
 - **Bills are paid first** when a bill and a customer payment fall on the same day.
-- **Old rates stop the check.** Foreign bills need recent Bank of Canada rates.
 
-CSV columns: `reference,type,amount,currency,due_date`. Use `bill` or `receipt` for the type, and dates like `2027-01-20`.
+On 12 made-up messy invoices (photos, crooked and sideways scans, French, faded and stained), all 48 fields came out right or were correctly left blank. The reader was built with these invoices in view, so expect lower accuracy on real ones.
 
-[Cash flow](src/features/invoices/cashFlow.ts) · [File reading](src/features/invoices/invoices.ts) · [Rate increases](src/features/risk/paymentRisk.ts) · [Tests](src/features/invoices/invoices.test.ts)
+[Forecast](src/features/shortfall/forecast.ts) · [Image reader](src/features/invoices/readImage.ts) · [Finding the fields](src/features/invoices/invoiceFields.ts) · [Tests](src/features/invoices/invoiceFields.test.ts)
 
 ## How it works
 

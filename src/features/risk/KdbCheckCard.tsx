@@ -34,7 +34,7 @@ export function KdbCheckCard() {
       </TableScroll>
       <Muted>
         {check.rows} daily rates, {check.start} to {check.end}. Run in KDB-X {check.version} on {check.ranOn}. This is a
-        saved result. The website calculates in Python.
+        saved result. The website does not run q.
       </Muted>
       <details>
         <summary>See the q code</summary>

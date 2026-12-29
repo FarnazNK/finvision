@@ -12,9 +12,9 @@ The older bounded Anthropic-compatible tool loop remains for explicit local eval
 
 → [Assistant](../ai-service/app/llm.py), [guardrails](../ai-service/app/guardrails.py), [analytics](../ai-service/app/analytics.py), [evaluations](../ai-service/evals/)
 
-### Risk Check answers
+### Currency risk answers
 
-On the live Risk Check, `@cf/openai/gpt-oss-20b` chooses facts and does not write text. It receives the names of the facts code can state and the masked question, and returns the names that answer it, or declines. Code checks the choice and writes the sentences. Unusable choices are replaced by code's own. See the [agent](../ai-service/app/currency_risk_agent.py).
+On the live Currency risk page, `@cf/openai/gpt-oss-20b` chooses facts and does not write text. It receives the names of the facts code can state and the masked question, and returns the names that answer it, or declines. Code checks the choice and writes the sentences. Unusable choices are replaced by code's own. See the [agent](../ai-service/app/currency_risk_agent.py).
 
 `python -m evals.live unseen` asks the live site 24 questions that were not used to write the prompt and scores the choices. It runs weekly in [Live AI scores](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml).
 
@@ -40,7 +40,7 @@ It's written for agents: every tool says when to use it, inputs are typed and bo
 
 ## How the AI assistant works
 
-The website uses AI in one place, [Risk Check](https://farnaznk.github.io/finvision/), through [`currency_risk_agent.py`](../ai-service/app/currency_risk_agent.py). The portfolio assistant described below remains available through the API and MCP server.
+The website uses AI in one place, [Currency risk](https://farnaznk.github.io/finvision/currency-risk), through [`currency_risk_agent.py`](../ai-service/app/currency_risk_agent.py). The portfolio assistant described below remains available through the API and MCP server.
 
 ```mermaid
 flowchart TD
@@ -58,7 +58,7 @@ Numeric verification is not semantic verification; pattern-based guardrails do n
 
 The local read-only MCP tools share the same analytics implementation. A separate feature-gated AgentCore adapter sends bounded symbols and names without balances, quantities or cost basis, and is disabled by default and blocked in Cloudflare free-only mode. The research retrieval baseline is in-memory lexical retrieval with source excerpts, not a persistent vector store.
 
-![Risk Check browser capture](screenshots/workbench-risk-check.png)
+![Currency risk browser capture](screenshots/workbench-risk-check.png)
 
 *Live site, December 25, 2026.*
 

@@ -1,4 +1,5 @@
 import * as Papa from 'papaparse';
+import { readFields } from './invoiceFields';
 
 export const currencies = ['CAD', 'USD', 'EUR', 'GBP'];
 export const maxInvoices = 50;
@@ -63,27 +64,9 @@ export function csvInvoices(text: string, file: string): Invoice[] {
   }));
 }
 
-// Extract only labelled fields. An unqualified dollar sign is ambiguous.
+/** Fields from plain text, one piece per line. */
 export function invoiceText(text: string, file: string): Invoice {
-  const row = blankInvoice(file);
-  const ref = text.match(/\binvoice\s*(?:number|no\.?|#|id|:)\s*[:#]?\s*([\w./-]+)/i);
-  row.reference = ref?.[1] ?? '';
-  const dates = [...text.matchAll(/\b(?:due date|payment due|due)\s*:?\s*(\d{4}-\d{2}-\d{2})\b/gi)];
-  if (dates.length === 1) row.due = dates[0][1];
-  const totals = [...text.matchAll(/\b(?:amount due|balance due|grand total|total due|invoice total|total)\s*:?\s*(?:[A-Z]{3}\s*)?[$£€]?\s*([\d,.]+)/gi)];
-  if (totals.length === 1) row.amount = amountField(totals[0][1]);
-  const codes = new Set(text.toUpperCase().match(/\b(?:CAD|USD|EUR|GBP)\b/g) ?? []);
-  if (text.includes('€')) codes.add('EUR');
-  if (text.includes('£')) codes.add('GBP');
-  if (codes.size === 1) row.currency = [...codes][0];
-  return row;
-}
-
-export async function importInvoices(file: File) {
-  if (file.size > 5 * 1024 * 1024) throw new Error('Each file must be at most 5 MB.');
-  if (/\.csv$/i.test(file.name)) return csvInvoices(await file.text(), file.name);
-  if (/\.txt$/i.test(file.name)) return [invoiceText(await file.text(), file.name)];
-  if (!/\.pdf$/i.test(file.name)) throw new Error('Choose PDF, TXT or CSV files.');
-  const { readPdf } = await import('./readPdf');
-  return [invoiceText(await readPdf(file), file.name)];
+  const items = text.split(/\r?\n/).map((line, i) => ({ text: line, x: 0, y: i * 20, w: 0, h: 10 }));
+  const { reference, amount, currency, due } = readFields(items);
+  return { ...blankInvoice(file), reference, amount, currency, due };
 }

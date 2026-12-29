@@ -3,24 +3,24 @@ import { initialData } from '@/app/store';
 import { selectThemeMode } from '@/features/ui/uiSlice';
 import { renderWithProviders } from '@/test/utils';
 
-const staleLight = { ui: { ...initialData().ui, themeMode: 'light' as const } };
+const staleDark = { ui: { ...initialData().ui, themeMode: 'dark' as const } };
 
 describe('<AppThemeProvider />', () => {
   beforeEach(() => window.localStorage.clear());
 
-  test('applies the dark default over a stale theme restored from before the redesign', () => {
+  test('applies the light default over a stale theme restored from before the redesign', () => {
     const { store } = renderWithProviders(<AppThemeProvider>app</AppThemeProvider>, {
-      preloadedState: staleLight,
+      preloadedState: staleDark,
     });
-    expect(selectThemeMode(store.getState())).toBe('dark');
-    expect(window.localStorage.getItem(STORAGE_KEY)).toBe('dark');
+    expect(selectThemeMode(store.getState())).toBe('light');
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe('light');
   });
 
   test('keeps a choice the visitor made after the redesign', () => {
-    window.localStorage.setItem(STORAGE_KEY, 'light');
+    window.localStorage.setItem(STORAGE_KEY, 'dark');
     const { store } = renderWithProviders(<AppThemeProvider>app</AppThemeProvider>, {
-      preloadedState: staleLight,
+      preloadedState: staleDark,
     });
-    expect(selectThemeMode(store.getState())).toBe('light');
+    expect(selectThemeMode(store.getState())).toBe('dark');
   });
 });
