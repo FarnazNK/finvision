@@ -128,7 +128,7 @@ it('combines what-ifs, and code writes the figures', async () => {
     { tool: 'answer', text: 'You would be short when paying payroll, even before Northwind pays.', document: 'none', quote: '' });
   const { answer, calculations } = await ask('What if Northwind pays 2 weeks late and rates rise 5%?');
   expect(answer?.text).toContain('short');
-  expect(calculations).toEqual([{ title: 'Northwind Retail pays 14 days late and exchange rates rise 5%', result: 'Short by CA$4,053.51 on 2027-01-13, when paying Payroll.' }]);
+  expect(calculations).toEqual([{ title: 'Northwind Retail pays 14 days late and exchange rates rise 5%', result: 'Short by CA$4,053.51 on January 13, 2027, when paying Payroll.' }]);
   expect(sent[1].steps[0]).toMatchObject({ tool: 'test_scenario', short: 'payroll' });
 });
 
@@ -147,12 +147,13 @@ it('adds the fee from the paper when the model leaves it out', async () => {
 
 it('explains the chart with figures that code fills in, and remembers the last question', async () => {
   const sent = replyWith({ tool: 'read_page' }, { tool: 'answer', text: 'It falls to 2,272.85.', document: 'none', quote: '' }, { tool: 'answer', text: 'It falls to {made_up}.', document: 'none', quote: '' },
+    { tool: 'answer', text: 'Maple Ridge pays on January 7. The lowest point is on March 13.', document: 'none', quote: '' },
     { tool: 'answer', text: 'The line falls to {lowest} on {lowest_date}, which is {short_by} under your minimum of {minimum}.', document: 'none', quote: '' });
   const earlier = [{ question: 'Am I covered?', answer: 'No.' }];
   const { answer } = await runAgent(facts, { shortId: 'payroll@2027-01-13', question: 'explain me about the plot', earlier }, () => undefined, new AbortController().signal);
   expect(answer?.text).toBe('The line falls to CA$2,272.85 on January 13, 2027, which is CA$2,727.15 under your minimum of CA$5,000.00.');
   expect((sent[0] as unknown as { earlier: unknown }).earlier).toEqual(earlier);
-  expect(sent[3].steps[0]).toMatchObject({ tool: 'read_page', today, short: 'payroll', lowest: 'payroll' });
-  expect(sent[3].steps.slice(1).map(step => step.outcome)).toEqual(['number_not_found', 'number_not_found']);
+  expect(sent[4].steps[0]).toMatchObject({ tool: 'read_page', today, short: 'payroll', short_day: 16, lowest: 'payroll', lowest_day: 16 });
+  expect(sent[4].steps.slice(1).map(step => step.outcome)).toEqual(['number_not_found', 'number_not_found', 'wrong_date']);
   expect(JSON.stringify(sent)).not.toMatch(/2272|2727|22000|18500/);
 });

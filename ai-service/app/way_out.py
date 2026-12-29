@@ -24,10 +24,10 @@ COMPANY = json.loads((Path(__file__).parent / "example_company.json").read_text(
 ITEMS = {item["key"]: item for item in COMPANY["items"]}
 PAPERS = {paper["id"]: paper for paper in COMPANY["documents"]}
 MAX_STEPS = 10
-# Live steps averaged about 600 tokens, roughly 15 of the 10,000 free Neurons a day. Even at 2,000 tokens each,
-# 180 steps stay under 7,500. The shared limit on all AI calls still applies.
-DAILY_STEPS = 180
-VISITOR_STEPS = 90
+# On December 29, 2026, 102 live calls averaged 1,070 prompt and 69 reply tokens, about 22 of the 10,000 free Neurons
+# a day each. Even at 1,800 tokens each, 220 steps stay under 8,000. The shared limit on all AI calls still applies.
+DAILY_STEPS = 220
+VISITOR_STEPS = 150
 
 ItemKey = Literal[tuple(ITEMS)]  # type: ignore[valid-type]
 PaperId = Literal[tuple(PAPERS)]  # type: ignore[valid-type]
@@ -53,6 +53,7 @@ ANSWER_OUTCOMES = {
     "newer_unread": "Rejected. A newer signed document of that company exists. Read it first.",
     "replaced": "Rejected. A newer signed document replaces the one you quoted.",
     "quote_not_found": "Rejected. The quote is not in the document word for word.",
+    "wrong_date": "Rejected. That is not the date of the lowest point or the shortfall. Write {lowest_date} or {short_date}.",
     "number_not_found": "Rejected. The answer has a number or placeholder you were not given. For amounts, use only the placeholders from read_page.",
 }
 
@@ -119,7 +120,9 @@ class PageRead(ReadPage):
     period: Literal[30, 60, 90]
     chart: list[ChartStep] = Field(max_length=60)
     lowest: ItemKey | None
+    lowest_day: int = Field(ge=0, le=400)
     short: ItemKey | None
+    short_day: int | None = Field(default=None, ge=0, le=400)
 
 
 class Answer(Step):
@@ -188,11 +191,11 @@ Investigate with the tools, one step at a time. Every reply must be exactly one 
 Rules:
 - Read the question generously. Short or vague questions are about this page: "plot", "graph" or "line" means the balance chart. "Why?" or "explain more" is about the earlier question.
 - Choose the steps the question needs. For the page, the chart, why the company is short, or what you can do, use read_page. For terms, search and read the papers. For "what if", use test_scenario. For moving a bill or being paid early, read the paper, then use test_plan.
-- If the user asks what to do about a shortfall, look for a change the papers allow and test it.
+- If the user asks what to do about a shortfall: use list_items, then read the papers of bills due before the shortfall (can we pay later?) and of customers who pay after it (can they pay early?). Then use test_plan. Payroll and items without papers cannot move.
 - A newer signed contract or amendment replaces older papers and emails of the same company. Look for one before you trust an older paper.
 - When a paper supports the answer, name it and copy the sentence word for word into "quote". The most relevant sentences only.
 - When you say how many days are allowed, also say the fee or discount in that paper.
-- Answer in one to four short plain sentences that a person without finance training understands. When you explain the chart, say what makes the line move and what happens at its lowest point.
+- Answer in one to four short plain sentences that a person without finance training understands. When you explain the chart, say it is a forecast, what makes the line move, and what happens at its lowest point. For the lowest point and the shortfall, write the placeholders, not a date of your own.
 - Never write or calculate an amount of money. After read_page you may write its placeholders, such as {lowest}, and the page fills them in. Use only other numbers you were given.
 - If the papers and tests do not settle it, say so.
 - Only if the question clearly has nothing to do with this page, the company or business money, answer "I can only answer questions about this company."
@@ -261,6 +264,7 @@ def observe(step, request: WayOutRequest):
     if isinstance(step, ListItems):
         return [{"item": key, "company": ITEMS[key]["name"], "type": "bill" if ITEMS[key]["type"] == "bill" else "customer payment",
                  "due_in_days": ITEMS[key]["days"], **({"repeats": ITEMS[key]["repeat"]} if "repeat" in ITEMS[key] else {}),
+                 "papers": [paper["id"] for paper in PAPERS.values() if paper["item"] == key],
                  **({"problem": "the company is short when this bill is paid"} if key == request.short else {})}
                 for key in ITEMS if key in request.open]
     if isinstance(step, SearchDocuments):
@@ -272,11 +276,12 @@ def observe(step, request: WayOutRequest):
         def when(day: int) -> str:
             due = step.today + timedelta(days=day)
             return f"{due:%B} {due.day}"
-        return {"sections": PAGE, "period_days": step.period, "chart_steps": [
+        return {"sections": PAGE, "period": f"a forecast of the next {step.period} days, starting today. It is not history.", "chart_steps": [
                     f"{when(point.day)}: {'down' if ITEMS[point.item]['type'] == 'bill' else 'up'}, {ITEMS[point.item]['name']}"
                     + (", below the minimum" if point.below else "") for point in step.chart],
-                "lowest_point_after": ITEMS[step.lowest]["name"] if step.lowest else "the start",
-                "verdict": f"short when paying {ITEMS[step.short]['name']}" if step.short else "every bill is covered",
+                "lowest_point": f"{when(step.lowest_day)}, after {ITEMS[step.lowest]['name']}" if step.lowest else "today",
+                "verdict": f"first short on {when(step.short_day or 0)}, when paying {ITEMS[step.short]['name']}" if step.short
+                else "every bill is covered",
                 "placeholders": PLACEHOLDERS | (SHORT_PLACEHOLDERS if step.short else {})}
     if isinstance(step, TestedScenario):
         return {"result": "every bill is covered"} if step.short is None else {"result": "short", "when_paying": step.short}
@@ -325,7 +330,7 @@ def next_step(request: WayOutRequest, visitor: str) -> WayOutStep:
     if not currency_risk_agent.use_ai():
         return WayOutStep(reason="ai_off")
     asked = bool(request.question)
-    taken = [{"step": step.model_dump(exclude={"short", "today", "period", "chart", "lowest"}), "result": observe(step, request)} for step in request.steps]
+    taken = [{"step": step.model_dump(exclude={"short", "today", "period", "chart", "lowest", "lowest_day", "short_day"}), "result": observe(step, request)} for step in request.steps]
     user = json.dumps({**({"earlier": [turn.model_dump() for turn in request.earlier], "question": request.question} if asked else {}), "steps_left": MAX_STEPS - len(taken),
                        "steps_taken": taken}, ensure_ascii=False)
     room = cloudflare_ai.MAX_INPUT_CHARS - 400 - len(QUESTION_PROMPT) - len(json.dumps(QUESTION_TOOLS))
