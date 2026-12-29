@@ -71,8 +71,9 @@ Code rejects an answer, says why, and lets the model try again when:
 - it has not used any tool yet
 - it quotes a paper it did not read, or the quote is not word for word
 - a newer signed paper replaces the one it quotes
-- it states how many days are allowed but leaves out the fee or discount
 - it contains a number that is not in the question, a paper it read, or a test it ran
+
+If an answer gives a number of days but leaves out the fee or discount, code adds that sentence from the paper.
 
 These checks do not prove that the wording is right, so the page shows the quote and the calculator's own figures beside the answer. The question is sent to the AI provider, and the page says so.
 

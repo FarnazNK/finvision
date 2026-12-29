@@ -88,6 +88,7 @@ export function WayOutPanel({ facts, shortId }: { facts: Facts; shortId?: string
         <Label>Answer from the AI agent</Label>
         <p style={{ fontSize: 18 }}>{found.answer.text}</p>
         {found.answer.paper && <div><Small>{found.answer.paper.title}, {found.answer.paper.company}, {longDay(found.answer.paper.date)}</Small><blockquote>“{found.answer.quote}”</blockquote></div>}
+        {found.answer.fee && <p><strong>The same paper also says:</strong> “{found.answer.fee}”</p>}
         {found.calculations?.map((item, i) => <p key={i}><strong>Calculator, {item.title}:</strong> {item.result}</p>)}
       </Plan>}
     </div>

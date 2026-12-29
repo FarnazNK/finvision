@@ -52,7 +52,6 @@ ANSWER_OUTCOMES = {
     "newer_unread": "Rejected. A newer signed document of that company exists. Read it first.",
     "replaced": "Rejected. A newer signed document replaces the one you quoted.",
     "quote_not_found": "Rejected. The quote is not in the document word for word.",
-    "fee_missing": "Rejected. The document has a fee or discount. State it in the answer and quote its sentence too.",
     "number_not_found": "Rejected. The answer has a number that is not in the question, a paper you read or a test you ran.",
 }
 
@@ -162,6 +161,7 @@ Rules:
 - If the user asks what to do about a shortfall, look for a change the papers allow and test it.
 - A newer signed contract or amendment replaces older papers and emails of the same company. Look for one before you trust an older paper.
 - When a paper supports the answer, name it and copy the sentence word for word into "quote". The most relevant sentences only.
+- When you say how many days are allowed, also say the fee or discount in that paper.
 - Answer in one to three short plain sentences. Never state an amount of money or calculate one: the page shows the calculator's figures beside your answer. Use only numbers that are in the question, a paper or a test.
 - If the papers and tests do not settle it, say so.
 - If the question is not about this company, answer with "I can only answer questions about this company."
