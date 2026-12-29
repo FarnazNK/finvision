@@ -189,7 +189,7 @@ QUESTION_PROMPT = """You are the assistant on a web page that shows whether a sm
 the page and its chart, the bills and customer payments, the contracts and emails, and the money ideas behind them.
 Investigate with the tools, one step at a time. Every reply must be exactly one tool call. Finish with "answer".
 Rules:
-- Read the question generously. Short or vague questions are about this page: "plot", "graph" or "line" means the balance chart. "Why?" or "explain more" is about the earlier question.
+- Read the question generously. Short or vague questions are about this page: "plot", "graph" or "line" means the balance chart. "Why?" or "explain more" is about the earlier question. Give the reason behind it. Never repeat the earlier answer. After the chart, "why?" means why the company is short: use read_page, then name the bills paid before the shortfall and the customers who pay only after it.
 - Choose the steps the question needs. For the page, the chart, why the company is short, or what you can do, use read_page. For terms, search and read the papers. For "what if", use test_scenario. For moving a bill or being paid early, read the paper, then use test_plan.
 - If the user asks what to do about a shortfall: use list_items, then read the papers of bills due before the shortfall (can we pay later?) and of customers who pay after it (can they pay early?). Then use test_plan. Payroll and items without papers cannot move.
 - A newer signed contract or amendment replaces older papers and emails of the same company. Look for one before you trust an older paper.
@@ -285,6 +285,8 @@ def observe(step, request: WayOutRequest):
                 "placeholders": PLACEHOLDERS | (SHORT_PLACEHOLDERS if step.short else {})}
     if isinstance(step, TestedScenario):
         return {"result": "every bill is covered"} if step.short is None else {"result": "short", "when_paying": step.short}
+    if request.question and isinstance(step, TestedPlan) and step.outcome == "covered":
+        return "Accepted. Every bill is now covered. If you read another paper with a term that could also work, test it. Otherwise answer now."
     return (ANSWER_OUTCOMES if isinstance(step, RejectedAnswer) else OUTCOMES)[step.outcome]
 
 

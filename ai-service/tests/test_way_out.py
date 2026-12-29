@@ -224,3 +224,9 @@ def test_an_unusable_reply_reads_the_page_once(monkeypatch, caplog):
     assert "private words" not in caplog.text and "document" in caplog.text
     model(monkeypatch, bad, bad)
     assert way_out.next_step(ask("explain the chart", PAGE_READ), "a").reason == "ai_error"
+
+
+def test_after_an_accepted_plan_a_question_is_told_to_answer(monkeypatch):
+    seen = model(monkeypatch, '{"tool":"answer","text":"Pay Hengda later."}')
+    way_out.next_step(ask("what should i do", {**PLAN, "outcome": "covered"}), "a")
+    assert "answer now" in json.loads(seen[0]["user"])["steps_taken"][0]["result"]

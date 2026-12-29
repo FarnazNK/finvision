@@ -51,6 +51,7 @@ export function WayOutPanel({ facts, shortId }: { facts: Facts; shortId?: string
       const said = result.answer?.text;
       if (asked && said) setEarlier(turns => [...turns, { question: asked, answer: said.slice(0, 600) }].slice(-2));
       if (asked) return setFound({ ...result, by: 'ai', question: asked, note: result.answer ? undefined
+        : result.plan ? 'The AI stopped before writing an answer, but it found a plan that passed the checks.'
         : `${result.stopped ? STOPPED[result.stopped] : 'The AI ran out of steps before it had an answer that passed the checks.'} No answer is shown.` });
       const { plan, stopped } = result;
       if (plan) return setFound({ plan, by: 'ai' });
