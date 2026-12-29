@@ -2,11 +2,11 @@
 
 **Can you cover your bills if exchange rates move or a customer pays late?**
 
-FinVision is a cash-flow and currency-risk calculator. It checks bills in US dollars, euros and pounds against your Canadian dollar budget, using real Bank of Canada rates.
+FinVision is a cash-flow and currency-risk calculator. It checks bills in 18 currencies against your Canadian dollar budget, using real Bank of Canada rates.
 
-- **I owe money:** enter a foreign bill, when it is due and your budget. See the cost if the largest rise of the past year happened again.
 - **Calculator:** add bills and customer payments, by hand or from a photo. See which bill leaves you short, when, and by how much.
-- **I hold money:** see how much savings in each currency could have lost, and ask questions about the result.
+- **Currency risk:** see how far 18 currencies have fallen, climbed and swung, and check the figures in kdb+/q.
+- **Quant Lab:** test a mix of investments with trading costs.
 
 **[Open the live site](https://farnaznk.github.io/finvision/)** · [Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab) · [API](https://finvision-api.vercel.app/docs) · [How it works](#how-it-works)
 
@@ -15,7 +15,7 @@ FinVision is a cash-flow and currency-risk calculator. It checks bills in US dol
 [![Deploy](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/pages.yml)
 [![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-[![A US$5,000 bill due in 3 months, checked against a CA$7,000 budget](docs/screenshots/workbench-payment-check.png)](https://farnaznk.github.io/finvision/)
+[![The calculator showing that payroll leaves the example business short](docs/screenshots/calculator.png)](https://farnaznk.github.io/finvision/)
 
 ## LLMOps & Reliability
 
@@ -34,7 +34,7 @@ FinVision is a cash-flow and currency-risk calculator. It checks bills in US dol
 | Page | What it does | Data |
 | --- | --- | --- |
 | **[Calculator](https://farnaznk.github.io/finvision/)** | Finds the first bill you could not cover, then tests a late customer or a rate rise. Reads photos and scans on your device | Real daily rates from the Bank of Canada, 18 currencies |
-| **[Currency risk](https://farnaznk.github.io/finvision/currency-risk)** | Drop, rise and volatility for 18 currencies, a kdb+/q cross-check, and one bill or savings amount tested against the past year | Real daily rates from the Bank of Canada |
+| **[Currency risk](https://farnaznk.github.io/finvision/currency-risk)** | Drop, rise and volatility for 18 currencies, and a kdb+/q cross-check | Real daily rates from the Bank of Canada |
 | **[Market Explorer](https://farnaznk.github.io/finvision/markets)** | Charts exchange rates and government bond yields, and shows stock prices if you turn them on | Real published data; stock prices come from a TradingView display |
 | **[Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab)** | Tests a portfolio mix with trading costs, and shows currency results checked in kdb+/q | Simulated stock prices; real rates for the kdb+/q check |
 | **[System Health](https://farnaznk.github.io/finvision/system-health)** | Shows speed, errors, daily AI use and when each dataset was last updated | Live measurements from this site |
@@ -78,7 +78,9 @@ flowchart TD
 
 [Browser side](src/features/invoices/agent.ts) · [API side](ai-service/app/invoice_agent.py)
 
-### Questions about savings
+### Questions about savings (API only)
+
+The website no longer has a page for these. The API still answers them, and the weekly AI test uses them.
 
 ```mermaid
 flowchart TD
@@ -92,14 +94,14 @@ flowchart TD
 
 - **The AI cannot make up a number or a claim.** It only picks from a list of facts that code can prove. It never writes the sentence you read.
 - **The AI never sees your amounts.** It gets the names of the facts and the words of your question, with figures replaced by placeholders.
-- **The AI can still pick the wrong facts.** That is why the live site is [tested with real questions](#test-results).
+- **The AI can still pick the wrong facts.** That is why the live API is [tested with real questions](#test-results).
 - **It works without AI.** If the AI is busy or over its limit, code answers instead.
 - **It never tells you to buy or sell.** Code blocks those questions first, and the AI can decline the ones code misses.
 
 ### Follow-ups and the agent team
 
-- **Memory:** you can ask "and the pound?" after a question. Your browser keeps the last three questions on the page. FinVision does not save them.
-- **Agent team:** questions about bond yields go to a planner, then a currency agent and a bond agent work at the same time. The page shows what each one did.
+- **Memory:** a caller can ask "and the pound?" after a question by sending the last three questions with it. FinVision does not save them.
+- **Agent team:** questions about bond yields go to a planner, then a currency agent and a bond agent work at the same time. The answer lists what each one did.
 - **Agents never pass text to each other.** Each picks from its own list of facts, and code checks and writes the answer. If an agent fails, code does its job.
 
 [Agent team](ai-service/app/risk_team.py) · [Single agent and memory](ai-service/app/currency_risk_agent.py) · [Test questions](ai-service/evals/live_cases.json)
@@ -142,7 +144,7 @@ This is a saved result from KDB-X 5.0, run on December 24, 2026. The website its
 
 ## Test results
 
-**Real AI on the live site, with questions about savings that the prompts were not tuned on:**
+**Real AI on the live API, with questions about savings that the prompts were not tuned on:**
 
 | Check | Score |
 | --- | --- |
@@ -156,12 +158,12 @@ One [run on December 25, 2026](https://github.com/FarnazNK/finvision/actions/run
 
 | Check | Result |
 | --- | --- |
-| Frontend tests | 171 passed |
+| Frontend tests | 186 passed |
 | Backend tests | 560 passed |
 | AI test questions, run without a live model | 20 of 20 passed |
 | Customer figures reaching the AI in the [privacy test](ai-service/tests/test_privacy.py) | 38 without masking, 0 with masking |
 
-Run on December 27, 2026. See the latest [test runs](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml).
+Run on December 28, 2026. See the latest [test runs](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml).
 
 ## Built with
 
