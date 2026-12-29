@@ -1,6 +1,5 @@
 import { makeStore } from '@/app/store';
 import {
-  selectLiveFeed,
   selectSidebarCollapsed,
   selectThemeMode,
   } from '@/features/ui/uiSlice';
@@ -21,20 +20,5 @@ describe('ui slice', () => {
     const before = selectSidebarCollapsed(store.getState());
     store.getState().sidebarToggled();
     expect(selectSidebarCollapsed(store.getState())).toBe(!before);
-  });
-
-  test('liveFeedToggled flips the boolean', () => {
-    const store = makeStore();
-    const before = selectLiveFeed(store.getState());
-    store.getState().liveFeedToggled();
-    expect(selectLiveFeed(store.getState())).toBe(!before);
-  });
-
-  test('liveFeedSet sets the explicit value', () => {
-    const store = makeStore();
-    store.getState().liveFeedSet(false);
-    expect(selectLiveFeed(store.getState())).toBe(false);
-    store.getState().liveFeedSet(true);
-    expect(selectLiveFeed(store.getState())).toBe(true);
   });
 });

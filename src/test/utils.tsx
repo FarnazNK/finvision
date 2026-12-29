@@ -2,7 +2,8 @@ import type { ReactElement, ReactNode } from 'react';
 import { render, type RenderOptions } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 import { MemoryRouter } from 'react-router-dom';
-import { initialData, store, type AppData } from '@/app/store';
+import { store, type AppData } from '@/app/store';
+import { initialUIState } from '@/features/ui/uiSlice';
 import { lightTheme } from '@/theme/tokens';
 
 interface ExtendedRenderOptions extends Omit<RenderOptions, 'wrapper'> {
@@ -22,7 +23,7 @@ export function renderWithProviders(
   ui: ReactElement,
   { preloadedState, route = '/', ...rtlOptions }: ExtendedRenderOptions = {},
 ) {
-  store.setState(initialData(preloadedState));
+  store.setState({ ui: preloadedState?.ui ?? initialUIState() });
 
   function Wrapper({ children }: { children: ReactNode }) {
     return (

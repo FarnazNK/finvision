@@ -33,7 +33,6 @@ export default defineConfig({
           react: ['react', 'react-dom', 'react-router-dom'],
           state: ['zustand', 'immer', 'zod'],
           charts: ['recharts'],
-          three: ['three'],
         },
       },
     },

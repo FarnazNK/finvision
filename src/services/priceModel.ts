@@ -221,36 +221,6 @@ export interface IntradayOptions {
   halfLifeTicks?: number;
 }
 
-/**
- * Bounded, correlated intraday moves. Each tick updates every non-cash holding
- * with an Ornstein–Uhlenbeck step whose stationary standard deviation is the
- * asset's one-day volatility σ/√252, so the day's change stays realistic.
- */
-export function createIntradaySimulator(
-  holdings: Holding[],
-  uniform: () => number,
-  { halfLifeTicks = 120 }: IntradayOptions = {},
-) {
-  const normal = normalSampler(uniform);
-  const L = cholesky(correlationMatrix(holdings));
-  const daily = holdings.map((h) => paramsFor(h).sigma / Math.sqrt(TRADING_DAYS));
-  const phi = Math.exp(-Math.LN2 / halfLifeTicks);
-  const shockScale = Math.sqrt(1 - phi * phi);
-  const state: IntradayState = {
-    x: holdings.map((h) => Math.log1p(h.dayChangePct > -1 ? h.dayChangePct : 0)),
-  };
-
-  return {
-    state,
-    /** Advance one tick; returns each holding's new day change (fraction). */
-    step(): number[] {
-      const z = correlatedShocks(L, normal);
-      state.x = state.x.map((x, i) => phi * x + shockScale * daily[i] * z[i]);
-      return state.x.map((x, i) => (daily[i] === 0 ? 0 : Math.expm1(x)));
-    },
-  };
-}
-
 // ---------- Risk helpers (used by tests and, later, the risk module) ----------
 
 export function logReturns(series: number[]): number[] {

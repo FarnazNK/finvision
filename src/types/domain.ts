@@ -24,34 +24,10 @@ export interface Holding {
   currency: string;
 }
 
-export interface Transaction {
-  id: string;
-  date: string; // ISO
-  type: 'buy' | 'sell' | 'dividend' | 'deposit' | 'withdrawal' | 'fee';
-  symbol?: string;
-  description: string;
-  amount: number;
-  currency: string;
-  status: 'settled' | 'pending' | 'failed';
-}
-
 /** Single point on the time-series for the equity curve. */
 export interface PortfolioPoint {
   t: number; // unix ms
   value: number;
-}
-
-export interface MarketTick {
-  symbol: string;
-  price: number;
-  changePct: number;
-  t: number;
-}
-
-export interface WatchlistItem {
-  symbol: string;
-  name: string;
-  addedAt: string;
 }
 
 export type ThemeMode = 'light' | 'dark' | 'system';

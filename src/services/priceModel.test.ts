@@ -1,7 +1,6 @@
 import {
   TRADING_DAYS,
   cholesky,
-  createIntradaySimulator,
   logReturns,
   mulberry32,
   normalSampler,
@@ -12,7 +11,6 @@ import {
   tradingDays,
 } from './priceModel';
 import { seedHoldings } from './seed';
-import type { Holding } from '@/types/domain';
 
 const END = Date.UTC(2026, 10, 27, 12);
 const col = (prices: number[][], i: number) => prices.map((row) => row[i]);
@@ -112,28 +110,6 @@ describe('statistical properties over ten simulated years', () => {
       stdev(logReturns(long.curve.map((p) => p.value))) * Math.sqrt(TRADING_DAYS);
     expect(portfolioVol).toBeGreaterThan(0.06);
     expect(portfolioVol).toBeLessThan(annualVol(idx('VTI')));
-  });
-});
-
-describe('intraday ticks', () => {
-  test('stay at a realistic daily size no matter how long the page is open', () => {
-    const sim = createIntradaySimulator(seedHoldings, mulberry32(5));
-    const vti = idx('VTI');
-    const dailySigma = paramsFor(seedHoldings[vti]).sigma / Math.sqrt(TRADING_DAYS);
-    const path: number[] = [];
-    for (let t = 0; t < 20_000; t++) path.push(sim.step()[vti]);
-    // ~8 hours at one tick per 1.5 s: never beyond 5 daily standard deviations.
-    expect(Math.max(...path.map(Math.abs))).toBeLessThan(5 * dailySigma);
-    // Long-run spread is one day's volatility.
-    expect(stdev(path.slice(2000))).toBeGreaterThan(0.6 * dailySigma);
-    expect(stdev(path.slice(2000))).toBeLessThan(1.4 * dailySigma);
-  });
-
-  test('start from the current day change and keep cash fixed', () => {
-    const holdings: Holding[] = seedHoldings.map((h) => ({ ...h, dayChangePct: 0.004 }));
-    const sim = createIntradaySimulator(holdings, mulberry32(9));
-    expect(Math.expm1(sim.state.x[idx('VTI')])).toBeCloseTo(0.004, 10);
-    expect(sim.step()[idx('CASH')]).toBe(0);
   });
 });
 

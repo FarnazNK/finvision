@@ -1,9 +1,8 @@
 import { AppThemeProvider, STORAGE_KEY } from './AppThemeProvider';
-import { initialData } from '@/app/store';
-import { selectThemeMode } from '@/features/ui/uiSlice';
+import { initialUIState, selectThemeMode } from '@/features/ui/uiSlice';
 import { renderWithProviders } from '@/test/utils';
 
-const staleDark = { ui: { ...initialData().ui, themeMode: 'dark' as const } };
+const staleDark = { ui: { ...initialUIState(), themeMode: 'dark' as const } };
 
 describe('<AppThemeProvider />', () => {
   beforeEach(() => window.localStorage.clear());
