@@ -26,7 +26,7 @@ MAX_STEPS = 10
 # Live steps averaged about 600 tokens, roughly 15 of the 10,000 free Neurons a day. Even at 2,000 tokens each,
 # 180 steps stay under 7,500. The shared limit on all AI calls still applies.
 DAILY_STEPS = 180
-VISITOR_STEPS = 40
+VISITOR_STEPS = 90
 
 ItemKey = Literal[tuple(ITEMS)]  # type: ignore[valid-type]
 PaperId = Literal[tuple(PAPERS)]  # type: ignore[valid-type]
