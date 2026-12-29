@@ -1,12 +1,13 @@
 import json
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import create_engine, select
 
-from app import usage_limits, way_out
+from app import cloudflare_ai, usage_limits, way_out
 from app.main import app
 
 
@@ -93,3 +94,36 @@ def test_api(monkeypatch):
     body = {"short": "payroll", "open": ["payroll", "hengda"], "steps": []}
     assert client.post("/api/insights/way-out", json=body).json() == {"next": {"tool": "list_items"}, "reason": None}
     assert client.post("/api/insights/way-out", json={**body, "balance": 5}).status_code == 422
+
+
+@pytest.mark.parametrize("message, finish, expected", [
+    ({"content": None, "tool_calls": [{"type": "function", "function": {
+        "name": "read_document", "arguments": '{"document": "hengda-amendment"}'}}]}, "tool_calls", "read_document"),
+    ({"content": "", "tool_calls": [{"function": {"name": "functions.list_items", "arguments": {}}}]}, "stop", "list_items"),
+    ({"content": '{"tool": "finish"}'}, "stop", "finish"),
+    ({"content": None, "tool_calls": [{"function": {"name": "send_email", "arguments": "{}"}}]}, "tool_calls", None),
+    ({"content": None, "tool_calls": [{"function": {"name": "read_document", "arguments": "{broken"}}]}, "tool_calls", None),
+    ({"content": "cut off"}, "length", None),
+])
+def test_native_tool_calls_from_the_provider(monkeypatch, message, finish, expected):
+    monkeypatch.setenv("CLOUDFLARE_FREE_ONLY", "true")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "a" * 32)
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test-token")
+    sent, client = [], httpx.Client
+
+    def handle(call):
+        sent.append(json.loads(call.content))
+        return httpx.Response(200, json={"choices": [{"finish_reason": finish, "message": message}], "usage": {}})
+    monkeypatch.setattr(cloudflare_ai.httpx, "Client", lambda **kwargs: client(transport=httpx.MockTransport(handle), **kwargs))
+    step = way_out.next_step(request({"tool": "search_documents", "query": "terms"}), "a")
+    assert (step.next.tool if step.next else None) == expected
+    assert len(sent) == (1 if expected else 2)
+    assert [tool["function"]["name"] for tool in sent[0]["tools"]] == [
+        "list_items", "search_documents", "read_document", "test_plan", "finish"]
+
+
+def test_longest_run_fits_the_input_limit(monkeypatch):
+    seen = model(monkeypatch, '{"tool":"finish"}')
+    way_out.next_step(request({"tool": "list_items"}, *({"tool": "read_document", "document": key} for key in way_out.PAPERS),
+                              {"tool": "search_documents", "query": "Hengda Northwind payment"}, {**PLAN, "outcome": "covered"}), "a")
+    assert len(seen[0]["system"]) + len(seen[0]["user"]) + len(json.dumps(seen[0]["tools"])) < cloudflare_ai.MAX_INPUT_CHARS - 200
