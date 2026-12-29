@@ -4,7 +4,7 @@ import { Button } from '@/components/primitives';
 import { useWorkbook } from '@/features/ledger/WorkbookContext';
 import { Label, Panel, PanelHead, Problem, Row, Small, TextInput } from '@/features/shortfall/ui';
 import { formatMoney } from '@/utils/format';
-import { runAgent, type AgentResult, type StopReason, type Trail } from './agent';
+import { runAgent, type AgentResult, type StopReason, type Trail, type Turn } from './agent';
 import { draftEmail, longDay } from './email';
 import { findByRules, type Accepted, type Facts } from './plan';
 
@@ -23,7 +23,7 @@ const STOPPED: Record<StopReason, string> = {
   ai_error: 'The AI could not finish.',
 };
 
-const QUESTIONS = ['Which supplier lets me pay later?', 'Can I delay Hengda and still make payroll?', 'What if Northwind pays 2 weeks late and rates rise 5%?', 'What does Northwind get for paying early?'];
+const QUESTIONS = ['Explain the chart', 'Which supplier lets me pay later?', 'Can I delay Hengda and still make payroll?', 'What if Northwind pays 2 weeks late and rates rise 5%?', 'What does Northwind get for paying early?'];
 
 interface Found extends Partial<AgentResult> { by: 'ai' | 'rules'; note?: string; question?: string }
 
@@ -36,6 +36,7 @@ export function WayOutPanel({ facts, shortId }: { facts: Facts; shortId?: string
   const [found, setFound] = useState<Found>();
   const [decision, setDecision] = useState('');
   const [question, setQuestion] = useState('');
+  const [earlier, setEarlier] = useState<Turn[]>([]);
   const controller = useRef<AbortController>();
   useEffect(() => () => controller.current?.abort(), []);
 
@@ -46,7 +47,9 @@ export function WayOutPanel({ facts, shortId }: { facts: Facts; shortId?: string
     const stop = new AbortController();
     controller.current = stop;
     try {
-      const result = await runAgent(facts, { shortId, question: asked }, setTrail, stop.signal);
+      const result = await runAgent(facts, { shortId, question: asked, earlier }, setTrail, stop.signal);
+      const said = result.answer?.text;
+      if (asked && said) setEarlier(turns => [...turns, { question: asked, answer: said.slice(0, 600) }].slice(-2));
       if (asked) return setFound({ ...result, by: 'ai', question: asked, note: result.answer ? undefined
         : `${result.stopped ? STOPPED[result.stopped] : 'The AI ran out of steps before it had an answer that passed the checks.'} No answer is shown.` });
       const { plan, stopped } = result;
@@ -69,12 +72,12 @@ export function WayOutPanel({ facts, shortId }: { facts: Facts; shortId?: string
   return <Panel aria-labelledby="way-out-title">
     <PanelHead><h2 id="way-out-title">{sample ? 'Ask the AI agent' : 'Find a way out'}</h2>
       {shortId && <Button isLoading={busy} variant={sample ? 'secondary' : 'primary'} onClick={() => void find()}>Find a way out</Button>}</PanelHead>
-    <Small>{sample ? 'It searches the made-up contracts and emails, runs the calculator and quotes what it finds. Code checks every number and quote. Your question is sent to the AI, so leave out private details.'
+    <Small>{sample ? 'Ask about this page, the bills or the contracts. It chooses its own steps, runs the calculator and quotes what it finds. Code checks the numbers and quotes. Your question is sent to the AI, so leave out private details.'
       : 'Checks the contracts and emails you saved in Bills & Terms for one change they allow. This runs on your device with fixed rules, not AI, and nothing is uploaded.'}</Small>
     {sample && <>
       <form onSubmit={(event: FormEvent) => { event.preventDefault(); if (question.trim().length > 2) ask(question.trim()); }}
         style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 8 }}>
-        <TextInput aria-label="Your question" maxLength={200} placeholder="Ask about the bills, contracts or a what-if" value={question} onChange={e => setQuestion(e.target.value)} />
+        <TextInput aria-label="Your question" maxLength={200} placeholder="Ask anything about this page" value={question} onChange={e => setQuestion(e.target.value)} />
         <Button type="submit" isLoading={busy}>Ask</Button>
       </form>
       <Row>{QUESTIONS.map(text => <Button key={text} size="sm" variant="secondary" disabled={busy} onClick={() => ask(text)} style={{ whiteSpace: 'normal', height: 'auto', minHeight: 36, textAlign: 'left' }}>{text}</Button>)}</Row>
@@ -86,6 +89,7 @@ export function WayOutPanel({ facts, shortId }: { facts: Facts; shortId?: string
       {found && !found.question && !plan && <p>No single change in {sample ? 'these' : 'your saved'} papers covers every bill.{!sample && !facts.documents.length && ' Add a contract or email in Bills & Terms first.'}</p>}
       {found?.answer && <Plan>
         <Label>Answer from the AI agent</Label>
+        {found.question && <Small>You asked: {found.question}</Small>}
         <p style={{ fontSize: 18 }}>{found.answer.text}</p>
         {found.answer.paper && <div><Small>{found.answer.paper.title}, {found.answer.paper.company}, {longDay(found.answer.paper.date)}</Small><blockquote>“{found.answer.quote}”</blockquote></div>}
         {found.answer.fee && <p><strong>The same paper also says:</strong> “{found.answer.fee}”</p>}

@@ -12,6 +12,7 @@ export interface Accepted { plan: Plan; entry: Entry; paper: Paper; feePercent: 
 export interface Facts {
   entries: Entry[]; documents: Paper[]; today: string; through: string;
   run: (entries: Entry[]) => Forecast;
+  opening: number; minimum: number; period: number;
   /** The same entries under another what-if. */
   test: (scenario: Scenario) => Forecast;
 }

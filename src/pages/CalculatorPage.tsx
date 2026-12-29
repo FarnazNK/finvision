@@ -104,7 +104,7 @@ export function CalculatorPage() {
     </header>
     {problem ? <Verdict $state="none"><Problem role="alert">{problem}</Problem></Verdict> : <VerdictCard result={result} changed={changed} empty={!entries.length} period={period} />}
     {result && (sample || result.short?.entry) && <WayOutPanel key={JSON.stringify([entries, book.documents, opening, minimum, scenario, period])} shortId={result.short?.entry?.id}
-      facts={{ entries: dated, documents: book.documents, today, through, run: items => run(scenario, items), test: run }} />}
+      facts={{ entries: dated, documents: book.documents, today, through, opening: start, minimum: floor, period, run: items => run(scenario, items), test: run }} />}
     {result?.short && !result.short.entry && <Small>Moving a bill cannot fix this, because your balance today is already below your minimum.</Small>}
     <Columns>
       <div>

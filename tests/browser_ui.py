@@ -229,7 +229,7 @@ with sync_playwright() as playwright:
         way_out.get_by_label("Your question").fill("Who can I pay later?")
         way_out.get_by_role("button", name="Ask", exact=True).click()
         expect(way_out.get_by_text("Hengda lets you pay up to 14 days late for a 2.5% fee.")).to_be_visible()
-        expect(way_out.get_by_text("Rejected: it used a number that is not in the papers.")).to_be_visible()
+        expect(way_out.get_by_text("Rejected: it used a number it was not given.")).to_be_visible()
         expect(way_out.get_by_text("Calculator, Northwind Retail pays 14 days late:")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Agent answer overflow: {width}"
         page.screenshot(path=str(out / f"agent-{width}.png"), full_page=True, animations="disabled")

@@ -64,14 +64,16 @@ The local read-only MCP tools share the same analytics implementation. A separat
 
 ## Ask the AI agent
 
-On the example company, a visitor can type any question. The model chooses each step: list the items, search or read papers, test a plan, or run the calculator with a late customer and a rate rise. It ends with an answer. The four-choice question box it replaced is gone.
+On the example company, a visitor can type any question. The model chooses each step: read the page and its chart, list the items, search or read papers, test a plan, or run the calculator with a late customer and a rate rise. It ends with an answer. The four-choice question box it replaced is gone.
 
 Code rejects an answer, says why, and lets the model try again when:
 
 - it has not used any tool yet
 - it quotes a paper it did not read, or the quote is not word for word
 - a newer signed paper replaces the one it quotes
-- it contains a number that is not in the question, a paper it read, or a test it ran
+- it contains a number that is not in the question, an earlier answer, a paper it read, the page, or a test it ran
+
+The model never sees a balance. It writes a placeholder such as `{lowest}`, and code fills in the amount. It gets the visitor's last two questions and answers, so "why?" works.
 
 If an answer gives a number of days but leaves out the fee or discount, code adds that sentence from the paper.
 
