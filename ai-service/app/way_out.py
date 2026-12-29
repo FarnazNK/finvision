@@ -107,16 +107,6 @@ class ReadPage(Step):
     tool: Literal["read_page"]
 
 
-class RateChart(BaseModel):
-    """Published Bank of Canada rates, not visitor data."""
-    model_config = ConfigDict(extra="forbid")
-    currency: str = Field(pattern=r"^[A-Z]{3}$")
-    first: float = Field(gt=0, lt=10000)
-    last: float = Field(gt=0, lt=10000)
-    low: float = Field(gt=0, lt=10000)
-    high: float = Field(gt=0, lt=10000)
-
-
 class ChartStep(BaseModel):
     model_config = ConfigDict(extra="forbid")
     item: ItemKey
@@ -133,7 +123,6 @@ class PageRead(ReadPage):
     lowest_day: int = Field(ge=0, le=400)
     short: ItemKey | None
     short_day: int | None = Field(default=None, ge=0, le=400)
-    rate: RateChart | None = None
 
 
 class Answer(Step):
@@ -198,10 +187,10 @@ Rules:
 
 
 QUESTION_PROMPT = """You are the assistant on a web page that shows whether a small Canadian company can cover its bills. You answer any question.
-You know most about the page and its charts, the bills and customer payments, and the contracts and emails.
+You know most about the page and its chart, the bills and customer payments, and the contracts and emails.
 Investigate with the tools, one step at a time. Every reply must be exactly one tool call. Finish with "answer".
 Rules:
-- Read the question generously. Short or vague questions are about this page: "plot", "graph" or "line" means the balance chart unless they mention rates or a currency, which means the rate chart. "Why?" or "explain more" is about the earlier question. Give the reason behind it. Never repeat the earlier answer. After the chart, "why?" means why the company is short: use read_page, then name the bills paid before the shortfall and the customers who pay only after it.
+- Read the question generously. Short or vague questions are about this page: "plot", "graph" or "line" means the balance chart. "Why?" or "explain more" is about the earlier question. Give the reason behind it. Never repeat the earlier answer. After the chart, "why?" means why the company is short: use read_page, then name the bills paid before the shortfall and the customers who pay only after it.
 - Choose the steps the question needs. For the page, the chart, why the company is short, or what you can do, use read_page. For terms, search and read the papers. For "what if", use test_scenario. For moving a bill or being paid early, read the paper, then use test_plan.
 - If the user asks what to do about a shortfall: use list_items, then read the papers of bills due before the shortfall (can we pay later?) and of customers who pay after it (can they pay early?). Then use test_plan. Payroll and items without papers cannot move.
 - A newer signed contract or amendment replaces older papers and emails of the same company. Look for one before you trust an older paper.
@@ -219,7 +208,6 @@ PAGE = {
     "balance_chart": "The line is the company's Canadian dollar bank balance over time. It steps up when a customer pays and down when a bill "
                      "is paid. It is flat when nothing is due. The dashed line is the minimum the company wants to keep. A red dot is a point below the minimum.",
     "what_if": "Controls for customers paying late and for a rise in exchange rates. A rise makes foreign bills cost more.",
-    "rate_chart": "The price of one foreign currency in Canadian dollars over the last 90 days, from the Bank of Canada.",
     "day_by_day": "A table with every payment, its exchange rate and the balance after it. On the same day, bills are paid first.",
     "your_own_data": "People can add their own bills by hand, from a list or from a photo. Those stay in their browser and are not sent to you.",
     "you_can": "Explain the page, look up contract terms, test what-ifs, and find a way out of a shortfall.",
@@ -296,7 +284,6 @@ def observe(step, request: WayOutRequest):
                 "lowest_point": f"{when(step.lowest_day)}, after {ITEMS[step.lowest]['name']}" if step.lowest else "today",
                 "verdict": f"first short on {when(step.short_day or 0)}, when paying {ITEMS[step.short]['name']}" if step.short
                 else "every bill is covered",
-                **({"rate_chart_values": step.rate.model_dump()} if step.rate else {}),
                 "placeholders": PLACEHOLDERS | (SHORT_PLACEHOLDERS if step.short else {})}
     if isinstance(step, TestedScenario):
         return {"result": "every bill is covered"} if step.short is None else {"result": "short", "when_paying": step.short}
@@ -347,7 +334,7 @@ def next_step(request: WayOutRequest, visitor: str) -> WayOutStep:
     if not currency_risk_agent.use_ai():
         return WayOutStep(reason="ai_off")
     asked = bool(request.question)
-    taken = [{"step": step.model_dump(exclude={"short", "today", "period", "chart", "lowest", "lowest_day", "short_day", "rate"}), "result": observe(step, request)} for step in request.steps]
+    taken = [{"step": step.model_dump(exclude={"short", "today", "period", "chart", "lowest", "lowest_day", "short_day"}), "result": observe(step, request)} for step in request.steps]
     user = json.dumps({**({"earlier": [turn.model_dump() for turn in request.earlier], "question": request.question} if asked else {}), "steps_left": MAX_STEPS - len(taken),
                        "steps_taken": taken}, ensure_ascii=False)
     room = cloudflare_ai.MAX_INPUT_CHARS - 400 - len(QUESTION_PROMPT) - len(json.dumps(QUESTION_TOOLS))
