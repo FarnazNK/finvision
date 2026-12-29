@@ -76,7 +76,7 @@ with sync_playwright() as playwright:
         # Do not send demo requests to an external backend in the browser test.
         page.route("https://**/*", lambda route: route.abort())
         page.goto(base + "/")
-        expect(page.get_by_role("heading", name="Which bill would leave you short?", level=1)).to_be_visible()
+        expect(page.get_by_role("heading", name="Know before a foreign bill leaves you short", level=1)).to_be_visible()
         assert page.get_by_role("button", name="Pause simulated price updates").count() == 0
         if width < 768:
             menu = page.get_by_role("button", name="Open navigation")
@@ -88,7 +88,8 @@ with sync_playwright() as playwright:
             assert drawer.bounding_box()["x"] <= 1, "Drawer must open on left"
             assert drawer.bounding_box()["width"] < width
             expect(drawer.get_by_role("link", name="Calculator")).to_have_attribute("aria-current", "page")
-            expect(drawer.get_by_role("link", name="System Health")).to_be_visible()
+            expect(drawer.get_by_role("link", name="Bills & Terms")).to_be_visible()
+            expect(drawer.get_by_role("link", name="Market Explorer")).to_be_visible()
             page.screenshot(path=str(out / f"mobile-sidebar-{width}.png"), animations="disabled")
             page.keyboard.press("Escape")
             expect(drawer).not_to_be_visible()
@@ -101,7 +102,7 @@ with sync_playwright() as playwright:
             menu.click()
             expect(drawer).to_be_visible()
             drawer.get_by_role("link", name="Calculator", exact=True).click()
-            expect(page.get_by_role("heading", name="Which bill would leave you short?", level=1)).to_be_visible()
+            expect(page.get_by_role("heading", name="Know before a foreign bill leaves you short", level=1)).to_be_visible()
             expect(drawer).not_to_be_visible()
             page.evaluate("window.scrollTo(0, 0)")
             page.screenshot(path=str(out / f"mobile-first-screen-{width}.png"), animations="disabled")
@@ -113,7 +114,7 @@ with sync_playwright() as playwright:
             assert page.locator("svg filter[id*=Glow]").count() == 0
             page.evaluate("window.scrollTo(0, 0)")
             page.screenshot(path=str(out / f"workbench-{width}-{mode}.png"), full_page=True, animations="disabled")
-        for path in ("/", "/currency-risk", "/how-it-works", "/markets", "/portfolio-lab", "/research", "/system-health"):
+        for path in ("/", "/bills", "/pricing", "/currency-risk", "/how-it-works", "/markets", "/portfolio-lab", "/research", "/system-health"):
             page.goto(base + path)
             expect(page.locator("main h1").first).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Horizontal overflow: {width}/{path}"
@@ -172,7 +173,7 @@ with sync_playwright() as playwright:
             expect(page).to_have_url(base + "/")
         assert page.get_by_role("link", name="Sign in").count() == 0
         page.goto(base + "/research")
-        expect(page.get_by_role("heading", name="Which bill would leave you short?", level=1)).to_be_visible()
+        expect(page.get_by_role("heading", name="Know before a foreign bill leaves you short", level=1)).to_be_visible()
         page.route("https://www.bankofcanada.ca/valet/**", valet_fixture)
         page.goto(base + "/currency-risk")
         expect(page.get_by_role("row", name="JPY Japanese yen")).to_be_visible()
@@ -187,16 +188,50 @@ with sync_playwright() as playwright:
         expect(page.get_by_text("18 of 18 currencies match q.")).to_be_visible()
 
         page.goto(base + "/")
+        expect(page.get_by_text("Not financial advice.").first).to_be_visible()
         page.get_by_role("button", name="Load an example").click()
-        expect(page.get_by_role("heading", name="Every bill is covered")).to_be_visible()
-        page.get_by_label("Days late", exact=True).fill("7")
-        page.get_by_label("Who is late").select_option(label="Maple Ridge Outfitters")
-        expect(page.get_by_role("heading", name="Payroll leaves you short")).to_be_visible()
+        # At the fixture rate of 1.4: 22,000 + 21,000 - 25,900 - 14,200 = 2,900, which is 2,100 under the minimum.
+        expect(page.get_by_role("heading", name="Short by CA$2,100.00")).to_be_visible()
+        expect(page.get_by_text("Caused by Payroll")).to_be_visible()
+        # The agent's replies are fixtures. The first plan trusts a replaced email, and must be rejected.
+        term = ("The buyer may pay an invoice up to 14 days after the due date. "
+                "When the buyer does so, a fee of 2.5% of the invoice is added.")
+        steps = [{"tool": "list_items"}, {"tool": "search_documents", "query": "Hengda payment terms"},
+                 {"tool": "read_document", "document": "hengda-email"}, {"tool": "read_document", "document": "hengda-amendment"},
+                 {"tool": "test_plan", "item": "hengda", "action": "delay", "days": 45, "document": "hengda-email",
+                  "quote": "If you ever need more time to pay, we can give you 45 days free of charge."},
+                 {"tool": "test_plan", "item": "hengda", "action": "delay", "days": 14, "document": "hengda-amendment", "quote": term},
+                 {"tool": "finish"}]
+        page.route("**/api/insights/way-out", lambda route: route.fulfill(
+            json={"next": steps[len(route.request.post_data_json["steps"])], "reason": None}))
+        way_out = page.get_by_role("region", name="Find a way out")
+        way_out.get_by_role("button", name="Find a way out").click()
+        expect(way_out.get_by_role("heading", name="Pay Hengda Components (Shenzhen) 14 days later")).to_be_visible()
+        expect(way_out.get_by_text("Rejected: a newer signed paper replaces this one.")).to_be_visible()
+        expect(way_out.get_by_text("It costs CA$647.50")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Way out overflow: {width}"
+        page.screenshot(path=str(out / f"way-out-{width}.png"), full_page=True, animations="disabled")
+        way_out.get_by_role("button", name="Approve and copy email").click()
+        expect(way_out.get_by_text("send it yourself")).to_be_visible()
+        # When the AI is at its limit, fixed rules find the plan and the page says so.
+        page.route("**/api/insights/way-out", lambda route: route.fulfill(json={"next": None, "reason": "limit"}))
+        way_out.get_by_role("button", name="Look again").click()
+        expect(way_out.get_by_text("The AI has reached its limit for now.")).to_be_visible()
+        expect(way_out.get_by_text("found by fixed rules")).to_be_visible()
+
+        page.get_by_role("button", name="14 days", exact=True).click()
+        page.get_by_label("Who is late").select_option(label="Northwind Retail")
+        page.get_by_role("combobox", name="Rates").select_option("custom")
+        page.get_by_label("Rise (%)").fill("10")
+        expect(page.get_by_role("heading", name="Short by CA$4,690.00")).to_be_visible()
         page.get_by_role("button", name="What if exchange rates rise?").click()
         expect(page.get_by_text("Matched by rules, without AI.")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Calculator overflow: {width}"
         page.screenshot(path=str(out / f"calculator-{width}.png"), full_page=True, animations="disabled")
-        page.get_by_role("button", name="Clear all").click()
+
+        # The made-up example is never saved.
+        page.reload()
+        expect(page.get_by_role("heading", name="Nothing to check yet")).to_be_visible()
         today = date.fromisoformat(page.evaluate("new Intl.DateTimeFormat('sv-SE').format(new Date())"))
         csv = (f"reference,type,amount,currency,due_date\nSupplier,bill,5000,USD,{today + timedelta(days=5)}\n"
                f"Unclear,bill,40,,{today}")
@@ -208,9 +243,37 @@ with sync_playwright() as playwright:
         review.get_by_label("Currency").select_option("CAD")
         review.get_by_role("button", name="Add this entry").click()
         page.get_by_label("In the bank today (CAD)").fill("7100")
-        expect(page.get_by_role("heading", name="Every bill is covered")).to_be_visible()
+        expect(page.get_by_role("heading", name="Covered", exact=True)).to_be_visible()
         page.get_by_label("In the bank today (CAD)").fill("7000")
-        expect(page.get_by_role("heading", name="Supplier leaves you short")).to_be_visible()
+        expect(page.get_by_role("heading", name="Short by CA$40.00")).to_be_visible()
+        # The visitor's own bills are kept, and their papers are checked on the device only.
+        posts = []
+        page.on("request", lambda request: posts.append(request.url) if request.method == "POST" else None)
+        page.goto(base + "/bills")
+        page.get_by_role("combobox", name="Company").fill("Supplier")
+        page.get_by_role("textbox", name="Text").fill("You may pay up to 20 days after the due date at no charge.")
+        page.get_by_role("button", name="Save this paper").click()
+        page.get_by_role("textbox", name="Supplier").fill("Client")
+        page.get_by_role("combobox", name="Type").select_option("receipt")
+        page.get_by_label("Amount").fill("300")
+        page.get_by_role("combobox", name="Currency").select_option("CAD")
+        page.get_by_label("Due date").fill(str(today + timedelta(days=8)))
+        page.get_by_role("combobox", name="Repeats").select_option("weekly")
+        page.get_by_role("button", name="+ Add").click()
+        expect(page.get_by_text("· every week")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Bills overflow: {width}"
+        page.screenshot(path=str(out / f"bills-{width}.png"), full_page=True, animations="disabled")
+        page.goto(base + "/")
+        page.get_by_role("button", name="Find a way out").click()
+        expect(page.get_by_role("heading", name="Pay Supplier 4 days later")).to_be_visible()
+        assert not posts, f"Own bills were sent: {posts}"
+        page.get_by_role("button", name="Mark Unclear as paid").click()
+        expect(page.get_by_label("In the bank today (CAD)")).to_have_value("6960")
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.get_by_role("button", name="Clear all").click()
+        expect(page.get_by_role("heading", name="Nothing to check yet")).to_be_visible()
+        page.reload()
+        expect(page.get_by_role("heading", name="Nothing to check yet")).to_be_visible()
         page.goto(base + "/portfolio-lab")
         expect(page.get_by_role("heading", name="Quant Lab", level=1)).to_be_visible()
         page.get_by_label("Portfolio name", exact=True).fill("Browser model")

@@ -1,8 +1,11 @@
 import '@testing-library/jest-dom';
+import { randomUUID } from 'node:crypto';
 import { TextEncoder, TextDecoder } from 'node:util';
 
 // React Router v7 needs the Encoding API, which Jest's jsdom lacks.
 Object.assign(globalThis, { TextEncoder, TextDecoder });
+// jsdom's crypto has no randomUUID.
+if (!globalThis.crypto.randomUUID) Object.assign(globalThis.crypto, { randomUUID });
 
 // jsdom doesn't implement matchMedia — needed by AppThemeProvider and any
 // components using prefers-color-scheme.

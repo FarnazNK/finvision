@@ -4,6 +4,7 @@
     "module": "CommonJS",
     "moduleResolution": "node",
     "isolatedModules": false,
+    "esModuleInterop": true,
     "allowImportingTsExtensions": false,
     "noEmit": true,
     "jsx": "react-jsx"

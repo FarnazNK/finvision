@@ -1,0 +1,103 @@
+jest.mock('@/services/apiConfig', () => ({ API_BASE_URL: 'http://api.test' }));
+import type { Dataset } from '@/services/marketDatasets';
+import { example, type Paper } from '@/features/ledger/workbook';
+import { addDays, BASE, expand, forecast, type Entry } from '@/features/shortfall/forecast';
+import { runAgent } from './agent';
+import { draftEmail } from './email';
+import { checkPlan, findByRules, type Facts, type Plan } from './plan';
+
+const today = '2026-12-28';
+const rate = (code: string, value: number) => ({ series: `FX${code}CAD`, source: 'Bank of Canada', frequency: 'daily', freshness: 'recent',
+  sourceUrl: '', observations: [{ date: today, value }] }) as unknown as Dataset;
+const rates = { USD: rate('USD', 1.4339), EUR: rate('EUR', 1.535), JPY: rate('JPY', 0.00885), GBP: rate('GBP', 1.8346) };
+const book = example(today);
+const through = addDays(today, 90);
+const makeFacts = (documents = book.documents, minimum = 500000, items: Entry[] = expand(book.entries, through), opening = 2200000): Facts => ({
+  entries: items, documents, today, through, run: entries => forecast(entries, opening, minimum, today, rates, BASE) });
+const facts = makeFacts();
+const all = new Set(book.documents.map(item => item.id));
+const good: Plan = { entryId: 'hengda', action: 'delay', days: 14, documentId: 'hengda-amendment',
+  quote: 'The buyer may pay an invoice up to 14 days after the due date. When the buyer does so, a fee of 2.5% of the invoice is added.' };
+const email: Plan = { ...good, days: 45, documentId: 'hengda-email', quote: 'If you ever need more time to pay, we can give you 45 days free of charge.' };
+const outcome = (plan: Partial<Plan>, read: ReadonlySet<string> = all, about = facts) => checkPlan({ ...good, ...plan }, read, about).outcome;
+
+it('starts short, and accepts the signed term with its exact cost', () => {
+  expect(facts.run(facts.entries).short).toMatchObject({ entry: { name: 'Payroll' }, by: 272715 });
+  const { outcome: result, accepted } = checkPlan(good, all, facts);
+  expect(result).toBe('covered');
+  expect(accepted).toMatchObject({ feePercent: 2.5, newDate: '2027-01-24', costCents: 66318 });
+});
+
+it('is not misled by an older email that a signed amendment replaced', () => {
+  expect(checkPlan(email, new Set(['hengda-email']), facts).outcome).toBe('newer_unread');
+  expect(checkPlan(email, all, facts).outcome).toBe('replaced');
+});
+
+it('checks the quote word for word, and every number in it', () => {
+  expect(outcome({}, new Set())).toBe('not_read');
+  expect(outcome({ quote: good.quote.replace('14', '30') })).toBe('quote_not_found');
+  expect(outcome({ quote: good.quote.split('. ')[0] + '.' })).toBe('fee_missing');
+  expect(outcome({ days: 15 })).toBe('too_many_days');
+  expect(outcome({ quote: 'The buyer must ask in writing before the due date.' })).toBe('wrong_term');
+  expect(outcome({ entryId: 'brandt', documentId: 'brandt-contract', quote: 'No extension of the payment date is offered.' })).toBe('not_allowed');
+  expect(outcome({ entryId: 'brandt' })).toBe('wrong_item');
+  expect(outcome({ action: 'early' })).toBe('wrong_item');
+});
+
+it('rejects a plan when the calculator still shows a shortfall', () => {
+  expect(outcome({ days: 5 })).toBe('still_short');
+  expect(outcome({}, all, makeFacts(book.documents, 2500000))).toBe('still_short');
+});
+
+it('rejects a delay that only pushes the bill out of the period', () => {
+  const bill: Entry = { id: 'x', name: 'Hengda Components (Shenzhen)', type: 'bill', amount: '100', currency: 'CAD', due: through };
+  expect(outcome({ entryId: 'x' }, all, makeFacts(book.documents, 0, [bill], 5000))).toBe('outside_period');
+});
+
+it('finds the cheapest allowed plan with fixed rules, or none', () => {
+  expect(findByRules(facts)).toMatchObject({ costCents: 66318, feePercent: 2.5, plan: { entryId: 'hengda', days: 9, documentId: 'hengda-amendment' } });
+  expect(findByRules(makeFacts(book.documents.filter(item => ['maple-email', 'brandt-contract'].includes(item.id))))).toBeUndefined();
+  const northwind = book.documents.filter(item => item.id === 'northwind-terms');
+  expect(findByRules(makeFacts(northwind))).toMatchObject({ plan: { action: 'early', days: 6 }, feePercent: 2 });
+});
+
+it('does not guess at a fee that is a fixed amount', () => {
+  const paper = { ...book.documents[2], text: 'The buyer may pay up to 14 days after the due date for USD 200.' } as Paper;
+  expect(outcome({ quote: paper.text }, all, makeFacts([paper]))).toBe('fee_unclear');
+});
+
+it('tells "at no charge" from a refusal', () => {
+  const paper = (text: string) => ({ ...book.documents[2], text }) as Paper;
+  const test = (text: string) => outcome({ quote: text }, all, makeFacts([paper(text)]));
+  expect(test('You may pay up to 14 days after the due date at no charge.')).toBe('covered');
+  expect(test('You may not pay up to 14 days after the due date at no charge.')).toBe('not_allowed');
+});
+
+it('fills the email from checked values only', () => {
+  const text = draftEmail(checkPlan(good, all, facts).accepted!);
+  for (const part of ['USD 18,500.00', 'January 10, 2027', 'January 24, 2027', 'USD 18,962.50', '2.5% fee', good.quote]) expect(text).toContain(part);
+  expect(text).not.toMatch(/\{\w+\}/);
+});
+
+it('lets the AI choose steps, but the checks decide, and sends no figures', async () => {
+  const replies = [{ tool: 'list_items' }, { tool: 'read_document', document: 'hengda-email' },
+    { tool: 'test_plan', item: 'hengda', action: 'delay', days: 45, document: 'hengda-email', quote: email.quote },
+    { tool: 'read_document', document: 'hengda-amendment' },
+    { tool: 'test_plan', item: 'hengda', action: 'delay', days: 14, document: 'hengda-amendment', quote: good.quote }, { tool: 'finish' }];
+  const sent: string[] = [];
+  global.fetch = jest.fn(async (_url, init) => { sent.push(String(init.body)); return { ok: true, status: 200, json: async () => ({ next: replies[sent.length - 1], reason: null }) }; }) as never;
+  const steps: string[] = [];
+  const { plan, stopped } = await runAgent(facts, 'payroll@2027-01-13', trail => { steps.push(trail[trail.length - 1].result ?? ''); }, new AbortController().signal);
+  expect(stopped).toBeUndefined();
+  expect(plan?.costCents).toBe(66318);
+  expect(steps[2]).toContain('newer signed paper');
+  const last = JSON.parse(sent[5]);
+  expect(last.short).toBe('payroll');
+  expect(last.steps[4]).toEqual({ tool: 'test_plan', item: 'hengda', action: 'delay', days: 14, document: 'hengda-amendment', outcome: 'covered' });
+  expect(sent.join()).not.toMatch(/18500|22000|quote/);
+});
+
+it('reports why the AI stopped', async () => {
+  global.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({ next: null, reason: 'limit' }) })) as never;
+  expect(await runAgent(facts, 'payroll', () => undefined, new AbortController().signal)).toEqual({ plan: undefined, stopped: 'limit' });
+});

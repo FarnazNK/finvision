@@ -182,7 +182,9 @@ function pageName(path: string): string {
   const names: Record<string, string> = {
     '/': 'Calculator',
     '/currency-risk': 'Currency risk',
-    '/how-it-works': 'How it works',
+    '/bills': 'Bills & Terms',
+    '/pricing': 'Pricing',
+    '/how-it-works': 'How we check our numbers',
     '/markets': 'Market Explorer',
     '/portfolio-lab': 'Quant Lab',
     '/system-health': 'System Health',

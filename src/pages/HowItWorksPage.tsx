@@ -2,18 +2,19 @@ import { Link } from 'react-router-dom';
 import { Intro, Page, Panel } from '@/features/shortfall/ui';
 
 const PARTS = [
-  ['The calculator', 'Your entries are put in date order and converted with Bank of Canada rates. On the same day, bills are paid first. The first bill that takes you below your minimum is the answer. It all happens in your browser.'],
-  ['Photos and scans', 'An open model called PP-OCRv6, by the PaddleOCR team, reads the text on your device. Your picture is never uploaded. The first photo downloads the model and the software that runs it, about 60 MB. It can misread, so you check every value before it is added.'],
-  ['What the AI sees', 'When you ask a question on the calculator, only common question words are sent, never names or amounts. The AI picks a calculation from a fixed list. Code does the maths and writes the answer. If the AI is unavailable, rules pick instead.'],
-  ['Checked in kdb+/q', 'The currency figures can be recalculated in q, a language used in finance. A saved check is shown on Currency risk, and you can run your own.'],
-  ['What it cannot do', 'It does not predict rates or give financial advice. Bank fees and spreads are not included. This is a portfolio project, so do not rely on it alone for real decisions.'],
+  ['Where the exchange rates come from', 'The Bank of Canada publishes one rate per currency each business day. We use the latest one. Your bank will charge a slightly different rate, and its fees are not included.'],
+  ['How we find a shortfall', 'We put your bills and customer payments in date order and add them up one by one. On the same day, bills are paid first. The first bill that takes you below your minimum is the answer. The same steps give the same answer every time.'],
+  ['What the “what if” tests do', 'You can make customers pay late, or make foreign bills cost more. The worst rise is the largest one of the past year over the same number of days. The 1-in-20 rise is an estimate from how much the rate usually moves. Neither one is a forecast.'],
+  ['How “Find a way out” works', 'On the example companies, an AI agent chooses which papers to read and which change to test. It cannot approve its own plan. Our calculator checks that every bill is covered, that the quote is in the paper word for word, and that no newer signed paper replaces it. On your own bills, fixed rules do the same job on your device.'],
+  ['What stays on your device', 'Your balance, bills, papers and photos stay in this browser. They are not uploaded. When you use “Ask a question”, only common question words are sent. The first photo downloads the reader, about 60 MB.'],
+  ['What it cannot do', 'It does not predict rates, send emails or move money. It can misread a photo or a paper, so check before you act. It is not financial or legal advice.'],
 ];
 
 export function HowItWorksPage() {
   return <Page>
-    <header><h1>How it works</h1><Intro>What happens to your numbers, what the AI does, and where the limits are.</Intro></header>
+    <header><h1>How we check our numbers</h1><Intro>Where the figures come from, what the AI may do, and where the limits are.</Intro></header>
     {PARTS.map(([title, text]) => <Panel key={title}><h2>{title}</h2><p>{text}</p></Panel>)}
-    <p>See also <Link to="/portfolio-lab">Quant Lab</Link>, <Link to="/system-health">System Health</Link> and the{' '}
-      <a href="https://github.com/FarnazNK/finvision" target="_blank" rel="noopener noreferrer">source code</a>.</p>
+    <p>For technical readers: the currency figures are also checked in kdb+/q on <Link to="/currency-risk">Currency risk</Link>. See{' '}
+      <Link to="/system-health">System Health</Link> and the <a href="https://github.com/FarnazNK/finvision" target="_blank" rel="noopener noreferrer">source code</a>.</p>
   </Page>;
 }

@@ -6,6 +6,9 @@ import { NotFoundPage } from '@/pages/NotFoundPage';
 import { PortfolioLabPage } from '@/pages/PortfolioLabPage';
 import { CalculatorPage } from '@/pages/CalculatorPage';
 import { CurrencyRiskPage } from '@/pages/CurrencyRiskPage';
+import { LedgerPage } from '@/pages/LedgerPage';
+import { PricingPage } from '@/pages/PricingPage';
+import { WorkbookProvider } from '@/features/ledger/WorkbookContext';
 import { HowItWorksPage } from '@/pages/HowItWorksPage';
 import { SystemHealthPage } from '@/pages/SystemHealthPage';
 
@@ -17,7 +20,9 @@ export function App() {
     const titles: Record<string, string> = {
       '/': 'Calculator',
       '/currency-risk': 'Currency risk',
-      '/how-it-works': 'How it works',
+      '/bills': 'Bills & Terms',
+      '/pricing': 'Pricing',
+      '/how-it-works': 'How we check our numbers',
       '/markets': 'Market Explorer',
       '/portfolio-lab': 'Quant Lab',
       '/system-health': 'System Health',
@@ -28,6 +33,8 @@ export function App() {
       <Routes>
         <Route path="/" element={<CalculatorPage />} />
         <Route path="/currency-risk" element={<CurrencyRiskPage />} />
+        <Route path="/bills" element={<LedgerPage />} />
+        <Route path="/pricing" element={<PricingPage />} />
         <Route path="/how-it-works" element={<HowItWorksPage />} />
         <Route path="/markets" element={<MarketsPage />} />
         <Route path="/portfolio-lab" element={<PortfolioLabPage />} />
@@ -44,5 +51,5 @@ export function App() {
       </Routes>
   );
 
-  return <AppShell>{routes}</AppShell>;
+  return <WorkbookProvider><AppShell>{routes}</AppShell></WorkbookProvider>;
 }

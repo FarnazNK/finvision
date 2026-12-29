@@ -1,7 +1,8 @@
 """Counters every server copy shares: AI use per day and requests per visitor.
 
 Only totals are stored. No question, answer or amount reaches this module, and a
-visitor is a keyed hash of their address, deleted once it is two minutes old.
+visitor is a keyed hash of their address. Request counts are deleted after two minutes
+and agent step counts at the end of the UTC day.
 """
 from __future__ import annotations
 
@@ -38,6 +39,13 @@ visits = Table(
     Column("minute", Integer, primary_key=True),
     Column("hits", Integer, nullable=False),
 )
+agent_steps = Table(
+    "agent_steps_daily", metadata,
+    Column("who", String(64), primary_key=True),
+    Column("day", String(10), primary_key=True),
+    Column("steps", Integer, nullable=False),
+)
+EVERYONE = "all"
 
 
 def ai_daily_limit() -> int:
@@ -121,6 +129,22 @@ class UsageStore:
             room = int(limit - previous * (1 - seconds / 60))
             return self._add_one(conn, visits, {"visitor": visitor, "minute": minute}, "hits", room, {}) is not None
 
+    def reserve_agent_step(self, address: str, visitor_limit: int, daily_limit: int, *, now: float | None = None) -> bool:
+        """Count one agent step for this visitor and for everyone, or neither."""
+        day = _day(time.time() if now is None else now)
+        visitor = hmac.new(self._key, f"agent:{address}".encode(), hashlib.sha256).hexdigest()
+        with self._begin() as conn:
+            self._bound(conn)
+            conn.execute(delete(agent_steps).where(agent_steps.c.day < day))
+            used = dict(conn.execute(select(agent_steps.c.who, agent_steps.c.steps).where(
+                agent_steps.c.day == day, agent_steps.c.who.in_([visitor, EVERYONE]))).all())
+            if used.get(visitor, 0) >= visitor_limit:
+                return False
+            if self._add_one(conn, agent_steps, {"who": EVERYONE, "day": day}, "steps", daily_limit, {}) is None:
+                return False
+            self._add_one(conn, agent_steps, {"who": visitor, "day": day}, "steps", visitor_limit, {})
+            return True
+
     def summary(self, limit: int, *, now: float | None = None) -> dict:
         today = datetime.fromtimestamp(time.time() if now is None else now, timezone.utc).date()
         days = [(today - timedelta(days=i)).isoformat() for i in range(7)]
@@ -145,6 +169,7 @@ def configured_usage() -> UsageStore | None:
 
 usage_store = configured_usage()
 _local_calls: dict[str, int] = {}
+_local_steps: dict[tuple[str, str], int] = {}
 _local_lock = Lock()
 
 
@@ -164,6 +189,26 @@ def reserve_ai_call() -> bool:
         return usage_store.reserve_ai_call(limit)
     except SQLAlchemyError:
         logger.warning("ai_usage_check_failed")
+        return False
+
+
+def reserve_agent_step(address: str, visitor_limit: int, daily_limit: int) -> bool:
+    """Call before every agent step, as well as the shared AI count. If it cannot be checked, the answer is no."""
+    if usage_store is None:
+        day = _day(time.time())
+        with _local_lock:
+            for old in [key for key in _local_steps if key[1] != day]:
+                del _local_steps[old]
+            mine, everyone = (address, day), (EVERYONE, day)
+            if _local_steps.get(mine, 0) >= visitor_limit or _local_steps.get(everyone, 0) >= daily_limit:
+                return False
+            for key in (mine, everyone):
+                _local_steps[key] = _local_steps.get(key, 0) + 1
+            return True
+    try:
+        return usage_store.reserve_agent_step(address, visitor_limit, daily_limit)
+    except SQLAlchemyError:
+        logger.warning("agent_step_check_failed")
         return False
 
 

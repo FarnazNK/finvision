@@ -1,10 +1,12 @@
 # FinVision
 
-**Can you cover your bills if exchange rates move or a customer pays late?**
+**Know before a foreign bill leaves you short, and what to do about it.**
 
 FinVision is a cash-flow and currency-risk calculator. It checks bills in 18 currencies against your Canadian dollar budget, using real Bank of Canada rates.
 
 - **Calculator:** add bills and customer payments, by hand or from a photo. See which bill leaves you short, when, and by how much.
+- **Find a way out:** when you are short, an AI agent reads contracts and emails and proposes one change they allow. Code checks every plan.
+- **Bills & Terms:** repeating bills, mark as paid, and what you agreed with each company. Saved in your browser only.
 - **Currency risk:** see how far 18 currencies have fallen, climbed and swung, and check the figures in kdb+/q.
 - **Quant Lab:** test a mix of investments with trading costs.
 
@@ -34,6 +36,7 @@ FinVision is a cash-flow and currency-risk calculator. It checks bills in 18 cur
 | Page | What it does | Data |
 | --- | --- | --- |
 | **[Calculator](https://farnaznk.github.io/finvision/)** | Finds the first bill you could not cover, then tests a late customer or a rate rise. Reads photos and scans on your device | Real daily rates from the Bank of Canada, 18 currencies |
+| **[Bills & Terms](https://farnaznk.github.io/finvision/bills)** | Bills, customer payments, contracts and emails, with mark as paid and undo | What you enter; saved in your browser |
 | **[Currency risk](https://farnaznk.github.io/finvision/currency-risk)** | Drop, rise and volatility for 18 currencies, and a kdb+/q cross-check | Real daily rates from the Bank of Canada |
 | **[Market Explorer](https://farnaznk.github.io/finvision/markets)** | Charts exchange rates and government bond yields, and shows stock prices if you turn them on | Real published data; stock prices come from a TradingView display |
 | **[Quant Lab](https://farnaznk.github.io/finvision/portfolio-lab)** | Tests a portfolio mix with trading costs, and shows currency results checked in kdb+/q | Simulated stock prices; real rates for the kdb+/q check |
@@ -43,7 +46,7 @@ No sign-in is needed. Personal accounts are turned off.
 
 ## The calculator
 
-Enter your balance, bills and customer payments, or load the example. The page names the first bill that takes you below your minimum, and by how much. Then test a customer paying late, rates repeating their largest rise of the past year, or both.
+Enter your balance, bills and customer payments, or load the example. The page says “Covered”, or how much you would be short, on which date, and which bill causes it. Then test a customer paying late, a rise in exchange rates, or both.
 
 - **Photos and scans:** [PP-OCRv6 small](https://github.com/PaddlePaddle/PaddleOCR), an open model by the PaddleOCR team (Apache-2.0), reads them in your browser. The picture is never uploaded. The first one downloads the model and its runtime, about 60 MB in all.
 - **You confirm everything.** The document is shown beside what was read. If a date or currency could mean two things, the field stays blank and the page asks.
@@ -58,6 +61,26 @@ On 12 made-up messy invoices (photos, crooked and sideways scans, French, faded 
 ## How it works
 
 In every tool, code does the maths. The AI only helps match a question to the right calculation or facts.
+
+### Find a way out
+
+```mermaid
+flowchart TD
+    S["The calculator finds a shortfall"] --> A["AI picks one step"]
+    A --> T["List items, search papers, read a paper, or test a plan"]
+    T --> C{"Code checks the plan"}
+    C -- "Rejected, with the reason" --> A
+    C -- "Accepted" --> P["Cheapest plan, quote and draft email"]
+    P --> H["You approve or reject"]
+```
+
+- **The AI cannot approve its own plan.** Code checks that the quote is in the paper word for word, that no newer signed paper replaces it, that the fee and days match, and that every bill is then covered.
+- **The example includes a trap.** An older email offers 45 days free. A signed amendment replaced it with 14 days for a 2.5% fee.
+- **The AI works on made-up companies only.** The browser sends which steps were taken, never bills, balances or papers. On your own bills, fixed rules do the check on your device.
+- **It has limits:** 10 steps a run, 30 steps a day for each visitor and 100 a day in all. After that, fixed rules take over and the page says so.
+- **It proposes one change at a time,** and never sends an email or moves money.
+
+[Agent, server side](ai-service/app/way_out.py) · [Agent, browser side](src/features/wayout/agent.ts) · [Plan checks](src/features/wayout/plan.ts) · [Tests](src/features/wayout/plan.test.ts)
 
 ### Invoice questions
 
@@ -137,6 +160,7 @@ This is a saved result from KDB-X 5.0, run on December 24, 2026. The website its
 ## Keeping AI use safe and free
 
 - **Daily limit:** at most 280 AI calls a day. After that, code answers until midnight UTC.
+- **Agent limit:** 100 of those calls can go to “Find a way out”, and 30 for each visitor.
 - **Usage tracking:** daily calls and tokens are shown on System Health. Questions and amounts are not saved.
 - **Rate limit:** about 30 requests a minute for each visitor, shared by all server copies through PostgreSQL.
 
@@ -158,8 +182,8 @@ One [run on December 25, 2026](https://github.com/FarnazNK/finvision/actions/run
 
 | Check | Result |
 | --- | --- |
-| Frontend tests | 186 passed |
-| Backend tests | 560 passed |
+| Frontend tests | 206 passed |
+| Backend tests | 566 passed |
 | AI test questions, run without a live model | 20 of 20 passed |
 | Customer figures reaching the AI in the [privacy test](ai-service/tests/test_privacy.py) | 38 without masking, 0 with masking |
 

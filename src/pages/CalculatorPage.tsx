@@ -1,39 +1,32 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useMemo, useState } from 'react';
 import styled from 'styled-components';
 import { Button } from '@/components/primitives';
-import { blankInvoice, csvInvoices, dateValid, invoiceText, issues, maxInvoices, moneyValid, type Invoice } from '@/features/invoices/invoices';
-import { readFields } from '@/features/invoices/invoiceFields';
+import { amountText, EntriesPanel, Kind, shortDay } from '@/features/ledger/EntriesPanel';
+import { toCents } from '@/features/ledger/workbook';
+import { useWorkbook } from '@/features/ledger/WorkbookContext';
 import { AskPanel } from '@/features/shortfall/AskPanel';
 import { BalanceChart } from '@/features/shortfall/BalanceChart';
-import { BASE, example, forecast, type Entry, type Forecast, type Scenario } from '@/features/shortfall/forecast';
-import { ReviewDialog, type Draft } from '@/features/shortfall/ReviewDialog';
-import { FieldLabel, Intro, Label, Mono, NumberInput, Page, Panel, PanelHead, Picker, Problem, Row, Scroll, Small, TextInput, Two, panel } from '@/features/shortfall/ui';
-import { CURRENCY_CODES, CURRENCY_NAMES } from '@/services/fxRates';
+import { addDays, BASE, expand, forecast, type Entry, type Forecast, type RateTest, type Scenario } from '@/features/shortfall/forecast';
+import { RateChart } from '@/features/shortfall/RateChart';
+import { FieldLabel, Intro, Label, NumberInput, Page, Panel, PanelHead, Picker, Problem, Row, Scroll, Small, Two, panel } from '@/features/shortfall/ui';
+import { WayOutPanel } from '@/features/wayout/WayOutPanel';
 import { useRates } from '@/services/useRates';
 import { formatMoney } from '@/utils/format';
 
 const cad = (cents: number) => formatMoney(cents / 100, { currency: 'CAD' });
-const toCents = (text: string) => moneyValid(text || '0', true) ? Math.round(Number(text || 0) * 100) : NaN;
-const plus = (iso: string, days: number) => new Date(Date.parse(iso) + days * 86400000).toISOString().slice(0, 10);
 const longDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-const shortDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-const amount = (entry: Entry) => `${Number(entry.amount).toLocaleString('en-CA', { minimumFractionDigits: /JPY|KRW/.test(entry.currency) ? 0 : 2 })} ${entry.currency}`;
-const id = () => crypto.randomUUID();
+const RATE_NOTES: Record<RateTest, string> = {
+  latest: 'Every entry is converted at the most recent Bank of Canada rate.',
+  worst: 'Each foreign bill costs as much more as in the worst stretch of the same length in the past year.',
+  swing: 'If rates keep moving as much as they did in the past year, a bigger rise than this happens about 1 time in 20.',
+  custom: 'Every foreign bill costs this much more.',
+};
 
 const Columns = styled.div`
   display: grid; gap: 24px; align-items: start; grid-template-columns: minmax(0, 1fr);
   > div { display: grid; gap: 24px; min-width: 0; }
   @media (min-width: 1100px) { grid-template-columns: minmax(0, 25rem) minmax(0, 1fr); }
 `;
-const AddForm = styled.form`display: grid; gap: 12px; padding: 12px; border: 1px dashed ${({ theme }) => theme.color.borderStrong}; background: ${({ theme }) => theme.color.bg};`;
-const List = styled.ul`
-  list-style: none; margin: 0; padding: 0; border-top: 1px solid ${({ theme }) => theme.color.border};
-  li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid ${({ theme }) => theme.color.border}; font-size: 14px; }
-  strong { display: block; font-weight: 500; overflow-wrap: anywhere; }
-  small { color: ${({ theme }) => theme.color.textMuted}; font-size: 12px; }
-  button { border: 0; background: none; color: inherit; width: 32px; height: 32px; font-size: 18px; }
-`;
-const Kind = styled.span<{ $in: boolean }>`color: ${({ theme, $in }) => $in ? theme.color.success : theme.color.danger};`;
 const Verdict = styled.section<{ $state: 'ok' | 'short' | 'none' }>`
   ${panel}
   display: grid; gap: 14px; padding: 24px; min-width: 0;
@@ -41,7 +34,7 @@ const Verdict = styled.section<{ $state: 'ok' | 'short' | 'none' }>`
   border-color: ${({ theme, $state }) => $state === 'ok' ? theme.color.success : $state === 'short' ? theme.color.danger : theme.color.borderStrong};
   background: ${({ theme, $state }) => $state === 'none' ? theme.color.surface
     : `color-mix(in srgb, ${$state === 'ok' ? theme.color.success : theme.color.danger} 13%, ${theme.color.surface})`};
-  h2 { font-size: clamp(24px, 3vw, 32px); overflow-wrap: anywhere; }
+  h2 { font-size: clamp(24px, 3.4vw, 36px); overflow-wrap: anywhere; }
 `;
 const Figures = styled.dl`
   display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin: 0; padding-top: 14px;
@@ -49,18 +42,18 @@ const Figures = styled.dl`
   dd { margin: 4px 0 0; font-family: ${({ theme }) => theme.font.mono}; font-weight: 600; font-variant-numeric: tabular-nums; }
 `;
 const Slider = styled.div`display: grid; grid-template-columns: minmax(0, 1fr) 72px; gap: 12px; align-items: center; input[type=range] { width: 100%; accent-color: ${({ theme }) => theme.color.primary}; }`;
-const Bar = styled.progress`width: 100%; accent-color: ${({ theme }) => theme.color.primary};`;
 
-function VerdictCard({ result, changed, empty }: { result?: Forecast; changed: boolean; empty: boolean }) {
+function VerdictCard({ result, changed, empty, period }: { result?: Forecast; changed: boolean; empty: boolean; period: number }) {
   if (!result) return <Verdict $state="none" aria-label="Result"><Label>As things stand</Label>
     <div role="status"><h2>{empty ? 'Nothing to check yet' : 'Waiting for rates'}</h2>
-      <p>{empty ? 'Add a bill, a photo of an invoice, or load the example.' : 'Foreign entries need published Bank of Canada rates.'}</p></div></Verdict>;
+      <p>{empty ? 'Add a bill, a photo of an invoice, or load the example.' : 'Foreign entries need published Bank of Canada rates.'}</p>
+      {empty && <Small style={{ marginTop: 6 }}>Not financial advice. The result is an estimate from what you enter.</Small>}</div></Verdict>;
   const { short, lowest } = result;
   return <Verdict $state={short ? 'short' : 'ok'} aria-label="Result">
-    <Label>{changed ? 'What if' : 'As things stand'}</Label>
+    <Label>{changed ? 'What if' : 'As things stand'} · next {period} days</Label>
     <div role="status">
-      <h2>{short ? short.entry ? `${short.entry.name} leaves you short` : 'You start below your minimum' : 'Every bill is covered'}</h2>
-      <p style={{ marginTop: 6 }}>{short ? <>You would be <strong>{cad(short.by)}</strong> below your minimum on {longDay(short.date)}.</>
+      <h2>{short ? `Short by ${cad(short.by)} on ${longDay(short.date)}` : 'Covered'}</h2>
+      <p style={{ marginTop: 6 }}>{short ? short.entry ? <>Caused by <strong>{short.entry.name}</strong>. Your balance would be that far below your minimum.</> : 'Your balance is already below your minimum.'
         : <>Your lowest balance is {cad(lowest.balance)} on {longDay(lowest.date)}{lowest.after && `, after ${lowest.after.name}`}.</>}</p>
     </div>
     <Figures>
@@ -74,176 +67,100 @@ function VerdictCard({ result, changed, empty }: { result?: Forecast; changed: b
 
 export function CalculatorPage() {
   const { today, rates, failed, retry } = useRates();
-  const [opening, setOpening] = useState('');
-  const [minimum, setMinimum] = useState('');
-  const [entries, setEntries] = useState<Entry[]>([]);
+  const { book, sample, unsaved, update } = useWorkbook();
+  const { entries, opening, minimum } = book;
   const [scenario, setScenario] = useState<Scenario>(BASE);
-  const blank = (): Entry => ({ id: id(), name: '', type: 'bill', amount: '', currency: 'USD', due: plus(today, 30) });
-  const [form, setForm] = useState<Entry>(blank);
-  const [formError, setFormError] = useState('');
-  const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [reading, setReading] = useState<{ message: string; share?: number }>();
-  const [importNote, setImportNote] = useState('');
-  const picker = useRef<HTMLInputElement>(null);
+  const [period, setPeriod] = useState(90);
   const customers = entries.filter(entry => entry.type === 'receipt');
   const start = toCents(opening);
   const floor = toCents(minimum);
-  const changed = scenario.lateDays > 0 || scenario.ratesRise;
+  const changed = scenario.lateDays > 0 || scenario.rates !== 'latest';
+  const through = addDays(today, period);
+  const dated = useMemo(() => expand(entries, through), [entries, through]);
+  const later = entries.filter(entry => entry.due > through).length;
 
-  const run = (what: Scenario) => forecast(entries, start, floor, today, rates ?? {}, what);
+  const run = (what: Scenario, items: Entry[] = dated) => forecast(items, start, floor, today, rates ?? {}, what);
   const { result, problem } = useMemo(() => {
     if (!entries.length) return {};
     if (!Number.isFinite(start) || !Number.isFinite(floor)) return { problem: 'Enter your balance and minimum as amounts from 0 to 1 billion.' };
-    if (!rates && entries.some(entry => entry.currency !== 'CAD')) return {};
-    try { return { result: forecast(entries, start, floor, today, rates ?? {}, scenario) }; }
+    if (!rates && dated.some(entry => entry.currency !== 'CAD')) return {};
+    try { return { result: forecast(dated, start, floor, today, rates ?? {}, scenario) }; }
     catch (err) { return { problem: err instanceof Error ? err.message : 'This plan could not be checked.' }; }
-  }, [entries, start, floor, today, rates, scenario]);
-
-  function loadExample() {
-    const sample = example(today);
-    setOpening(sample.opening); setMinimum(sample.minimum); setEntries(sample.entries); setScenario(BASE); setImportNote('');
-  }
-  function clear() { setEntries([]); setOpening(''); setMinimum(''); setScenario(BASE); setImportNote(''); }
-  function remove(entry: Entry) {
-    setEntries(entries.filter(other => other !== entry));
-    if (scenario.lateId === entry.id) setScenario({ ...scenario, lateId: '' });
-  }
-  function add(event: FormEvent) {
-    event.preventDefault();
-    if (!form.name.trim() || !moneyValid(form.amount) || !dateValid(form.due)) return setFormError('Enter a name, a positive amount and a due date.');
-    if (entries.length >= maxInvoices) return setFormError(`Use up to ${maxInvoices} entries.`);
-    setFormError('');
-    setEntries([...entries, { ...form, name: form.name.trim() }]);
-    setForm({ ...blank(), type: form.type, currency: form.currency });
-  }
-
-  async function read(files: File[]) {
-    const ready: Entry[] = [];
-    const queue: Draft[] = [];
-    const notes: string[] = [];
-    setImportNote('');
-    const entry = (row: Invoice): Entry => ({ id: id(), name: row.reference, type: row.direction === 'receipt' ? 'receipt' : 'bill', amount: row.amount, currency: row.currency, due: row.due });
-    for (const file of files.slice(0, 10)) {
-      try {
-        if (/\.csv$/i.test(file.name)) {
-          const rows = csvInvoices(await file.text(), file.name);
-          for (const row of rows) {
-            if (issues(row, [row]).length) queue.push({ file: row.source, questions: ['Some details are missing or unclear in this row.'], entry: entry(row) });
-            else ready.push(entry(row));
-          }
-        } else if (/\.txt$/i.test(file.name)) {
-          queue.push({ file: file.name, questions: [], entry: entry(invoiceText(await file.text(), file.name)) });
-        } else if (/\.(pdf|jpe?g|png)$/i.test(file.name)) {
-          setReading({ message: `Opening ${file.name}` });
-          const { readDocument } = await import('@/features/invoices/readImage');
-          const document = await readDocument(file, (message, share) => setReading({ message, share }));
-          const { questions, ...fields } = readFields(document.items);
-          queue.push({ file: file.name, preview: document.preview, entry: entry({ ...blankInvoice(), ...fields }),
-            questions: document.items.length ? questions : ['No text could be read. Type the details from the picture.'] });
-        } else throw new Error('Use a photo (JPG or PNG), PDF, CSV or TXT file.');
-      } catch (err) {
-        notes.push(`${file.name}: ${err instanceof Error ? err.message : 'could not be read.'}`);
-      }
-    }
-    setReading(undefined);
-    const room = maxInvoices - entries.length;
-    if (ready.length) setEntries(now => [...now, ...ready.slice(0, room)]);
-    if (ready.length > room) notes.push(`Only the first ${room} rows were added.`);
-    if (ready.length) notes.unshift(`Added ${Math.min(room, ready.length)} ${ready.length === 1 ? 'entry' : 'entries'} from your list.`);
-    setDrafts(queue);
-    setImportNote(notes.join(' '));
-  }
+  }, [entries, dated, start, floor, today, rates, scenario]);
 
   const usd = rates?.USD;
+  const foreign = [...new Set(entries.filter(entry => entry.currency !== 'CAD').map(entry => entry.currency))];
+  const setMoney = (field: 'opening' | 'minimum', value: string) =>
+    update(now => ({ ...now, [field]: value, ...(field === 'opening' && { balanceDate: today }) }));
   return <Page>
     <header>
-      <h1>Which bill would leave you short?</h1>
-      <Intro>Enter your Canadian dollar balance, what you owe and what you are owed. See the first bill you could not cover, the date and the
-        amount. Then test a late customer or a rising exchange rate.</Intro>
-      <div style={{ marginTop: 16 }}>
+      <h1>Know before a foreign bill leaves you short</h1>
+      <Intro>For Canadian businesses that pay bills in US dollars, euros or pounds from a Canadian dollar account.</Intro>
+      <div style={{ marginTop: 12 }}>
         {usd ? <Label>Bank of Canada rates as of {longDay(usd.asOf)}</Label>
           : failed ? <Row><Problem>Bank of Canada rates could not be loaded. Canadian dollar entries still work.</Problem>
             <Button size="sm" variant="secondary" onClick={retry}>Try again</Button></Row>
           : <Label>Loading Bank of Canada rates…</Label>}
       </div>
     </header>
+    {problem ? <Verdict $state="none"><Problem role="alert">{problem}</Problem></Verdict> : <VerdictCard result={result} changed={changed} empty={!entries.length} period={period} />}
+    {result?.short && (result.short.entry
+      ? <WayOutPanel key={JSON.stringify([entries, book.documents, opening, minimum, scenario, period])} shortId={result.short.entry.id}
+          facts={{ entries: dated, documents: book.documents, today, through, run: items => run(scenario, items) }} />
+      : <Small>Moving a bill cannot fix this, because your balance today is already below your minimum.</Small>)}
     <Columns>
       <div>
         <Panel aria-labelledby="budget-title">
-          <h2 id="budget-title">Your Canadian dollar budget</h2>
+          <h2 id="budget-title">Your bank balance</h2>
           <Two>
-            <FieldLabel>In the bank today (CAD)<NumberInput inputMode="decimal" placeholder="0" value={opening} onChange={e => setOpening(e.target.value.trim())} /></FieldLabel>
-            <FieldLabel>Minimum to keep (CAD)<NumberInput inputMode="decimal" placeholder="0" value={minimum} onChange={e => setMinimum(e.target.value.trim())} />
+            <FieldLabel>In the bank today (CAD)<NumberInput inputMode="decimal" placeholder="0" value={opening} onChange={e => setMoney('opening', e.target.value.trim())} /></FieldLabel>
+            <FieldLabel>Minimum to keep (CAD)<NumberInput inputMode="decimal" placeholder="0" value={minimum} onChange={e => setMoney('minimum', e.target.value.trim())} />
               <Small as="span">Going below this counts as short.</Small></FieldLabel>
           </Two>
+          {book.balanceDate && book.balanceDate < today && <Problem>You last updated this balance on {longDay(book.balanceDate)}. Check that it is still right.</Problem>}
+          <Small>{unsaved ? 'Your browser did not allow saving, so this will be gone when you close the page.'
+            : sample ? 'These are made-up companies. The example is not saved.' : 'Saved in this browser only. Anyone who uses this browser can see it.'}</Small>
         </Panel>
-        <Panel aria-labelledby="entries-title">
-          <PanelHead><h2 id="entries-title">Bills and invoices</h2>
-            <Row>
-              <input ref={picker} hidden multiple type="file" accept=".jpg,.jpeg,.png,.pdf,.csv,.txt" onChange={event => {
-                const files = Array.from(event.target.files ?? []);
-                event.target.value = '';
-                if (files.length) void read(files);
-              }} />
-              <Button size="sm" variant="secondary" disabled={Boolean(reading)} onClick={() => picker.current?.click()}>Add photo or file</Button>
-              {entries.length > 0 && <Button size="sm" variant="ghost" onClick={clear}>Clear all</Button>}
-            </Row>
-          </PanelHead>
-          <Small>Photos, scans, PDFs or a CSV list. They are read on your device and never uploaded.</Small>
-          {reading && <div role="status"><Small>{reading.message}…</Small>{reading.share !== undefined && <Bar max={1} value={reading.share} aria-label="Download progress" />}</div>}
-          {importNote && <Problem role="status">{importNote}</Problem>}
-          <AddForm onSubmit={add} noValidate>
-            <Two>
-              <FieldLabel>Type<Picker value={form.type} onChange={e => setForm({ ...form, type: e.target.value as Entry['type'] })}>
-                <option value="bill">Bill to pay</option><option value="receipt">Customer pays you</option></Picker></FieldLabel>
-              <FieldLabel>{form.type === 'bill' ? 'Supplier' : 'Customer'}<TextInput maxLength={80} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></FieldLabel>
-              <FieldLabel>Amount<NumberInput inputMode="decimal" placeholder="0" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value.trim() })} /></FieldLabel>
-              <FieldLabel>Currency<Picker value={form.currency} onChange={e => setForm({ ...form, currency: e.target.value })}>
-                <option value="CAD">CAD Canadian dollar</option>{CURRENCY_CODES.map(code => <option key={code} value={code}>{code} {CURRENCY_NAMES[code]}</option>)}</Picker></FieldLabel>
-              <FieldLabel>Due date<TextInput type="date" value={form.due} onChange={e => setForm({ ...form, due: e.target.value })} /></FieldLabel>
-              <Button type="submit" style={{ alignSelf: 'end' }}>+ Add</Button>
-            </Two>
-            {formError && <Problem role="alert">{formError}</Problem>}
-          </AddForm>
-          {entries.length ? <List>{entries.map(entry => <li key={entry.id}>
-            <span><strong>{entry.name}</strong><small><Kind $in={entry.type === 'receipt'}>{entry.type === 'receipt' ? 'Customer pays you' : 'Bill'}</Kind> · due {shortDay(entry.due)}</small></span>
-            <Mono>{amount(entry)}</Mono>
-            <button type="button" aria-label={`Remove ${entry.name}`} onClick={() => remove(entry)}>×</button>
-          </li>)}</List> : <div><p>Nothing entered yet.</p><Small>Try it with made-up figures first.</Small>
-            <Button size="sm" variant="secondary" style={{ marginTop: 10 }} onClick={loadExample}>Load an example</Button></div>}
-        </Panel>
+        <EntriesPanel today={today} rates={rates} />
       </div>
       <div>
-        {problem ? <Verdict $state="none"><Problem role="alert">{problem}</Problem></Verdict> : <VerdictCard result={result} changed={changed} empty={!entries.length} />}
+        {result && <Panel aria-labelledby="chart-title"><PanelHead><h2 id="chart-title">Balance over time</h2>
+            <Picker aria-label="Period" style={{ width: 'auto' }} value={period} onChange={e => setPeriod(Number(e.target.value))}>
+              <option value={30}>Next 30 days</option><option value={60}>Next 60 days</option><option value={90}>Next 90 days</option></Picker></PanelHead>
+          <BalanceChart result={result} minimum={floor} today={today} />
+          <Small>Dashed line: your minimum.{later > 0 && ` ${later} ${later === 1 ? 'entry is' : 'entries are'} due after this period and not counted.`}</Small></Panel>}
         <Panel aria-labelledby="what-if-title">
           <PanelHead><h2 id="what-if-title">What if…</h2><Button size="sm" variant="ghost" disabled={!changed && !scenario.lateId} onClick={() => setScenario(BASE)}>Reset</Button></PanelHead>
           <Two style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 24 }}>
-            <div style={{ display: 'grid', gap: 12 }}>
+            <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
               <Label>A customer pays late</Label>
+              <Row>{[7, 14, 30].map(days => <Button key={days} size="sm" variant="secondary" aria-pressed={scenario.lateDays === days} onClick={() => setScenario({ ...scenario, lateDays: days })}>{days} days</Button>)}</Row>
               <div><label htmlFor="late-days" style={{ fontSize: 14, fontWeight: 500 }}>Days late</label>
                 <Slider><input type="range" min={0} max={90} aria-label="Days late slider" value={scenario.lateDays} onChange={e => setScenario({ ...scenario, lateDays: Number(e.target.value) })} />
                   <NumberInput id="late-days" type="number" min={0} max={90} value={scenario.lateDays}
                     onChange={e => setScenario({ ...scenario, lateDays: Math.min(90, Math.max(0, Math.round(Number(e.target.value) || 0))) })} /></Slider></div>
-              <FieldLabel>Who is late<Picker value={scenario.lateId} onChange={e => setScenario({ ...scenario, lateId: e.target.value })}>
+              <FieldLabel>Who is late<Picker value={customers.some(entry => entry.id === scenario.lateId) ? scenario.lateId : ''} onChange={e => setScenario({ ...scenario, lateId: e.target.value })}>
                 <option value="">Every customer</option>{customers.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</Picker></FieldLabel>
             </div>
             <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-              <Label>Exchange rates move against you</Label>
-              <FieldLabel>Rates<Picker value={scenario.ratesRise ? 'rise' : ''} onChange={e => setScenario({ ...scenario, ratesRise: e.target.value === 'rise' })}>
-                <option value="">Stay at the latest rate</option><option value="rise">Repeat the largest rise of the past year</option></Picker></FieldLabel>
-              <Small>{scenario.ratesRise ? 'Each foreign bill costs as much more as the worst same-length stretch of the past year. Customer payments use the latest rate.'
-                : 'Every entry is converted at the most recent Bank of Canada rate.'}</Small>
+              <Label>Exchange rates rise</Label>
+              <FieldLabel>Rates<Picker value={scenario.rates} onChange={e => setScenario({ ...scenario, rates: e.target.value as RateTest })}>
+                <option value="latest">Stay at the latest rate</option><option value="worst">Repeat the worst rise of the past year</option>
+                <option value="swing">A 1-in-20 rise</option><option value="custom">Rise by a percentage I choose</option></Picker></FieldLabel>
+              {scenario.rates === 'custom' && <FieldLabel>Rise (%)<NumberInput type="number" min={0} max={50} step={0.5} value={scenario.percent}
+                onChange={e => setScenario({ ...scenario, percent: Math.min(50, Math.max(0, Number(e.target.value) || 0)) })} /></FieldLabel>}
+              <Small>{RATE_NOTES[scenario.rates]}{scenario.rates !== 'latest' && ' Customer payments stay at the latest rate.'}</Small>
             </div>
           </Two>
         </Panel>
+        {rates && foreign.length > 0 && <RateChart rates={rates} codes={foreign}
+          preferred={foreign.find(code => code === result?.short?.entry?.currency) ?? entries.filter(entry => entry.type === 'bill' && entry.currency !== 'CAD').sort((a, b) => a.due.localeCompare(b.due))[0]?.currency} />}
         {result && <>
-          <Panel aria-labelledby="chart-title"><PanelHead><h2 id="chart-title">Balance over time</h2><Small>Dashed line: your minimum</Small></PanelHead>
-            <BalanceChart result={result} minimum={floor} today={today} /></Panel>
           <Panel aria-labelledby="days-title"><h2 id="days-title">Day by day</h2>
             <Scroll tabIndex={0} role="region" aria-label="Day by day"><table>
               <thead><tr><th>Date</th><th className="text">Item</th><th>Amount</th><th>Rate</th><th>In CAD</th><th>Balance</th></tr></thead>
               <tbody><tr><td>{shortDay(today)}</td><td className="text">In the bank today</td><td /><td /><td /><td>{cad(result.opening)}</td></tr>
-                {result.rows.map(row => <tr key={row.entry.id}><td>{shortDay(row.date)}</td><td className="text">{row.entry.name}{row.late && ' (late)'}</td><td>{amount(row.entry)}</td>
+                {result.rows.map(row => <tr key={row.entry.id}><td>{shortDay(row.date)}</td><td className="text">{row.entry.name}{row.late && ' (late)'}</td><td>{amountText(row.entry)}</td>
                   <td>{row.rate ?? '–'}</td><td><Kind $in={row.entry.type === 'receipt'}>{row.entry.type === 'receipt' ? '+' : '−'}{cad(row.cents)}</Kind></td>
                   <td>{row.balance < floor ? <strong><Kind $in={false}>{cad(row.balance)}</Kind></strong> : cad(row.balance)}</td></tr>)}</tbody>
             </table></Scroll>
@@ -252,11 +169,5 @@ export function CalculatorPage() {
         </>}
       </div>
     </Columns>
-    {drafts[0] && <ReviewDialog key={drafts[0].entry.id} draft={drafts[0]} left={drafts.length - 1}
-      onSkip={() => setDrafts(drafts.slice(1))} onAdd={entry => {
-        if (entries.length < maxInvoices) setEntries([...entries, entry]);
-        else setImportNote(`Use up to ${maxInvoices} entries.`);
-        setDrafts(drafts.slice(1));
-      }} />}
   </Page>;
 }
