@@ -62,6 +62,19 @@ The local read-only MCP tools share the same analytics implementation. A separat
 
 *Live site, December 25, 2026.*
 
+## Ask the AI agent
+
+On the example company, a visitor can type any question. The model chooses each step: list the items, search or read papers, test a plan, or run the calculator with a late customer and a rate rise. It ends with an answer. The four-choice question box it replaced is gone.
+
+Code rejects an answer, says why, and lets the model try again when:
+
+- it has not used any tool yet
+- it quotes a paper it did not read, or the quote is not word for word
+- a newer signed paper replaces the one it quotes
+- it contains a number that is not in the question, a paper it read, or a test it ran
+
+These checks do not prove that the wording is right, so the page shows the quote and the calculator's own figures beside the answer. The question is sent to the AI provider, and the page says so.
+
 ## Find a way out
 
 ```mermaid
@@ -77,7 +90,7 @@ flowchart TD
 - **The AI cannot approve its own plan.** Code checks that the quote is in the paper word for word, that no newer signed paper replaces it, that the fee and days match, and that every bill is then covered.
 - **The example includes a trap.** An older email offers 45 days free. A signed amendment replaced it with 14 days for a 2.5% fee.
 - **The AI works on made-up companies only.** The browser sends which steps were taken, never bills, balances or papers. On your own bills, fixed rules do the check on your device.
-- **It has limits:** 10 steps a run, 30 steps a day for each visitor and 100 a day in all. After that, fixed rules take over and the page says so.
+- **It has limits:** 10 steps a run, 40 steps a day for each visitor and 180 a day in all. After that, fixed rules take over and the page says so.
 - **It proposes one change at a time,** and never sends an email or moves money.
 
 [Agent, server side](../ai-service/app/way_out.py) · [Agent, browser side](../src/features/wayout/agent.ts) · [Plan checks](../src/features/wayout/plan.ts) · [Tests](../src/features/wayout/plan.test.ts)

@@ -1,6 +1,12 @@
-/** Runs "Find a way out" on the example company: the AI picks a step, this code carries it out. */
+/**
+ * Runs the agent on the example company. The AI picks each step and this code carries it out.
+ * With a question it ends in an answer. Without one it looks for a way out of a shortfall.
+ */
 import { z } from 'zod';
 import { API_BASE_URL } from '@/services/apiConfig';
+import { BASE, type Forecast } from '@/features/shortfall/forecast';
+import { formatMoney } from '@/utils/format';
+import { checkAnswer, type Answer, type AnswerOutcome } from './answer';
 import { best, checkPlan, type Accepted, type Facts, type Outcome } from './plan';
 
 const MAX_STEPS = 10;
@@ -10,6 +16,8 @@ const nextSchema = z.object({
     z.object({ tool: z.literal('search_documents'), query: z.string().max(60) }),
     z.object({ tool: z.literal('read_document'), document: z.string() }),
     z.object({ tool: z.literal('test_plan'), item: z.string(), action: z.enum(['delay', 'early']), days: z.number().int(), document: z.string(), quote: z.string().max(400) }),
+    z.object({ tool: z.literal('test_scenario'), late_customer: z.string(), late_days: z.number().int().min(0).max(90), rate_rise_percent: z.number().min(0).max(50) }),
+    z.object({ tool: z.literal('answer'), text: z.string().max(500), document: z.string(), quote: z.string().max(400) }),
     z.object({ tool: z.literal('finish') }),
   ]).nullable(),
   reason: z.enum(['ai_off', 'limit', 'ai_error']).nullable(),
@@ -33,10 +41,34 @@ export const OUTCOME_TEXT: Record<Outcome, string> = {
   outside_period: 'Rejected: the new date is outside the period being checked.',
 };
 
+const ANSWER_TEXT: Record<AnswerOutcome, string> = {
+  nothing_checked: 'Rejected: it had not checked anything yet.',
+  quote_needed: 'Rejected: it did not quote a paper.',
+  not_read: OUTCOME_TEXT.not_read,
+  newer_unread: OUTCOME_TEXT.newer_unread,
+  replaced: OUTCOME_TEXT.replaced,
+  quote_not_found: OUTCOME_TEXT.quote_not_found,
+  number_not_found: 'Rejected: it used a number that is not in the papers.',
+};
+
+const cad = (cents: number) => formatMoney(cents / 100, { currency: 'CAD' });
+/** What the calculator says, written by code. */
+export const outcomeOf = ({ short, lowest }: Forecast) => short
+  ? `Short by ${cad(short.by)} on ${short.date}${short.entry ? `, when paying ${short.entry.name}` : ''}.`
+  : `Every bill is covered. The lowest balance is ${cad(lowest.balance)} on ${lowest.date}.`;
+
 /** Example entry ids are the server's item keys. A repeating entry adds "@date". */
 const keyOf = (id: string) => id.split('@')[0];
 
-export async function runAgent(facts: Facts, shortId: string, onStep: (trail: Trail[]) => void, signal: AbortSignal) {
+export interface Calculation { title: string; result: string }
+export interface AgentResult { plan?: Accepted; answer?: Answer; calculations: Calculation[]; stopped?: StopReason }
+
+export async function runAgent(facts: Facts, goal: { shortId?: string; question?: string }, onStep: (trail: Trail[]) => void, signal: AbortSignal): Promise<AgentResult> {
+  const { shortId, question } = goal;
+  const calculations: Calculation[] = [];
+  const said = [question ?? '', ...facts.entries.map(entry => String(Math.round((Date.parse(entry.due) - Date.parse(facts.today)) / 86400000)))];
+  let answer: Answer | undefined;
+  let quoteAsked = false;
   const trail: Trail[] = [];
   const taken: object[] = [];
   const read = new Set<string>();
@@ -49,7 +81,7 @@ export async function runAgent(facts: Facts, shortId: string, onStep: (trail: Tr
     try {
       const response = await fetch(API_BASE_URL + '/api/insights/way-out', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-        body: JSON.stringify({ short: keyOf(shortId), open, steps: taken }),
+        body: JSON.stringify({ ...(shortId && { short: keyOf(shortId) }), ...(question && { question }), open, steps: taken }),
       });
       if (response.status === 429) { stopped = 'limit'; break; }
       if (!response.ok) throw new Error();
@@ -62,6 +94,26 @@ export async function runAgent(facts: Facts, shortId: string, onStep: (trail: Tr
     const { next } = step;
     if (!next) { stopped = step.reason ?? 'ai_error'; break; }
     if (next.tool === 'finish') break;
+    if (next.tool === 'answer') {
+      const checked = checkAnswer(next, { documents: facts.documents, read, steps: taken.length, quoteAsked, said });
+      if ('answer' in checked) { answer = checked.answer; break; }
+      quoteAsked ||= checked.outcome === 'quote_needed';
+      show({ text: 'Wrote an answer', result: ANSWER_TEXT[checked.outcome] });
+      taken.push({ tool: 'answer', outcome: checked.outcome });
+      continue;
+    }
+    if (next.tool === 'test_scenario') {
+      const { late_customer: late, late_days: days, rate_rise_percent: percent } = next;
+      const isLate = days > 0 && late !== 'none';
+      const result = facts.test({ ...BASE, lateDays: isLate ? days : 0, lateId: isLate && late !== 'all' ? late : '', rates: percent ? 'custom' : 'latest', percent });
+      const who = late === 'all' ? 'every customer' : facts.entries.find(item => keyOf(item.id) === late)?.name ?? late;
+      const title = [isLate && `${who} pays ${days} days late`, percent > 0 && `exchange rates rise ${percent}%`].filter(Boolean).join(' and ') || 'things as they stand';
+      said.push(String(days), String(percent));
+      calculations.push({ title, result: outcomeOf(result) });
+      show({ text: `Ran the calculator: ${title}`, result: outcomeOf(result), good: !result.short });
+      taken.push({ ...next, short: result.short?.entry ? keyOf(result.short.entry.id) : null });
+      continue;
+    }
     const paper = 'document' in next ? facts.documents.find(item => item.id === next.document) : undefined;
     if (next.tool === 'list_items') show({ text: 'Looked at your bills and customer payments' });
     else if (next.tool === 'search_documents') show({ text: `Searched the papers for “${next.query}”` });
@@ -75,6 +127,7 @@ export async function runAgent(facts: Facts, shortId: string, onStep: (trail: Tr
       const { outcome, accepted: plan } = checkPlan({ entryId: entry?.id ?? '', action: next.action, days: next.days,
         documentId: next.document, quote: next.quote }, read, facts);
       if (plan) accepted.push(plan);
+      said.push(String(next.days));
       show({ text: `Tested: ${next.action === 'delay' ? 'pay' : 'be paid by'} ${entry?.name ?? 'an unknown company'} ${next.days} days ${next.action === 'delay' ? 'later' : 'earlier'}, using “${paper?.title ?? 'an unknown paper'}”`,
         result: OUTCOME_TEXT[outcome], good: outcome === 'covered' });
       // The quote stays here. The server gets only what was tried and how it ended.
@@ -83,5 +136,5 @@ export async function runAgent(facts: Facts, shortId: string, onStep: (trail: Tr
     }
     taken.push(next);
   }
-  return { plan: best(accepted), stopped };
+  return { plan: best(accepted), answer, calculations, stopped };
 }
