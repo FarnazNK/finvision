@@ -221,7 +221,7 @@ with sync_playwright() as playwright:
 
         # A free question: the first answer has an invented number and is rejected.
         ask = [{"tool": "search_documents", "query": "pay later"}, {"tool": "read_document", "document": "hengda-amendment"},
-               {"tool": "answer", "text": "Hengda, for 99 dollars.", "document": "hengda-amendment", "quote": term},
+               {"tool": "answer", "text": "Hengda, for a 2.5% fee of 99 dollars.", "document": "hengda-amendment", "quote": term},
                {"tool": "test_scenario", "late_customer": "northwind", "late_days": 14, "rate_rise_percent": 0},
                {"tool": "answer", "text": "Hengda lets you pay up to 14 days late for a 2.5% fee.", "document": "hengda-amendment", "quote": term}]
         page.route("**/api/insights/way-out", lambda route: route.fulfill(
