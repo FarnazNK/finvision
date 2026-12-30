@@ -182,6 +182,11 @@ def test_guard_allows_normal_commands(repo, command):
     assert result.returncode == 0, result.stderr
 
 
+def test_guard_does_not_repeat_the_command(repo):
+    result = bash("TOKEN=hunter2 cat .env hunter2.pem", on_branch(repo))
+    assert result.returncode == 2 and "hunter2" not in result.stderr
+
+
 @pytest.mark.parametrize("payload", ["not json", "[]", "{}", '{"tool_input": {"command": 5}}', '{"tool_input": null}'])
 def test_guard_never_blocks_on_bad_input(tmp_path, payload):
     assert run_hook("guard_bash.py", payload, tmp_path).returncode == 0

@@ -22,7 +22,7 @@ from collections.abc import Callable
 from protect_paths import ALLOWED
 
 MAIN = {"main", "master"}
-SECRET = re.compile(r"(^|/)\.env(\.[\w-]+)*$|\.(pem|key|p12|pfx)$")
+PRIVATE_FILE = re.compile(r"(^|/)\.env(\.[\w-]+)*$|\.(pem|key|p12|pfx)$")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n.*?^\s*\2\s*$", re.S | re.M)
 # These name a file without showing or changing what is in it.
 NAMES_ONLY = {"ls", "test", "[", "echo", "printf"}
@@ -101,13 +101,14 @@ def check_gh(args: list[str]) -> str | None:
     return None
 
 
-def check_secrets(words: list[str]) -> str | None:
+def check_private_files(words: list[str]) -> str | None:
     if words[0] in NAMES_ONLY or (words[0] == "git" and len(words) > 1 and words[1] in GIT_NAMES_ONLY):
         # Only a redirect can write to the file here.
         words = [words[i + 1] for i, w in enumerate(words[:-1]) if set(w) <= {">", "&"} and ">" in w]
     for word in words:
-        if SECRET.search(word) and not ALLOWED.search(word):
-            return f"{word} holds secrets. Use .env.example, and tell the user what to set."
+        if PRIVATE_FILE.search(word) and not ALLOWED.search(word):
+            # Never repeat the command: it could contain a password.
+            return "Environment files and keys are private. Use .env.example, and tell the user what to set."
     return None
 
 
@@ -118,7 +119,7 @@ def check(command: str, cwd: str, branch: Callable[[str], str] = current_branch)
             words = words[1:]
         if not words:
             continue
-        reason = check_secrets(words)
+        reason = check_private_files(words)
         program, args = os.path.basename(words[0]), words[1:]
         if program == "cd" and args:
             cwd = os.path.join(cwd, args[0])
