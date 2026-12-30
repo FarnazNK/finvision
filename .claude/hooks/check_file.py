@@ -3,6 +3,7 @@
 
 - Python: compile it (syntax errors), then run ruff on it if ruff is installed.
 - TypeScript: run the project's ESLint on it if node_modules is installed.
+- Markdown: check that links to files and headings in this repository work.
 
 Problems are printed to stderr with exit status 2, which Claude Code hands back
 to the agent so it fixes them in the same turn. Missing tools, other file types
@@ -17,6 +18,8 @@ import py_compile
 import shutil
 import subprocess
 import sys
+
+from check_docs import broken_links
 
 
 def check_python(path: str, cwd: str | None) -> str | None:
@@ -60,9 +63,11 @@ def main() -> int:
             problems = check_python(path, cwd)
         elif path.endswith((".ts", ".tsx")):
             problems = check_typescript(path, cwd)
+        elif path.endswith(".md"):
+            problems = "\n".join(broken_links(path))
         else:
             return 0
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, ValueError, subprocess.SubprocessError):
         return 0
     if problems:
         print(f"Problems in {path}; fix them now:\n{problems}", file=sys.stderr)

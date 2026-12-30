@@ -1,7 +1,7 @@
 # Published market data and quantitative analytics
 
-The backend consumes the same validated daily dataset service behind the published rate and yield API.
-No UI, model or deployment configuration changes are required.
+These API routes use the same validated daily data as the published rate and yield API. The website does
+not call them.
 
 | Endpoint | Purpose |
 | --- | --- |
@@ -52,4 +52,4 @@ transaction costs, and worst observed constant-weight historical window with
 per-asset cumulative changes. No initial establishment cost; no dividends
 unless present in supplied adjusted prices. Historical stress is not a forward
 scenario forecast. No free equity-feed redistribution is claimed; callers supply
-authorized dated prices. No UI or model changes. No new dependencies or paid providers.
+authorized dated prices.

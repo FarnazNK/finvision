@@ -3,7 +3,7 @@
 [Back to FinVision](../README.md)
 
 ## Reproducible correlated market simulation
-The public demo has no paid market-data feed, so prices are simulated, and they're built to pass a quant's sniff test. A year of daily history comes from **correlated geometric Brownian motion**: realistic volatility per asset (VTI 16%, AAPL 27%, BND 6%, gold 15%, cash 0), with correlations applied through a **Cholesky** factor so stocks move together and bonds mostly don't. The path ends exactly at today's prices, and each holding's day change is the last return of that same path, so the chart, the "Day's change" tile and the landing page always agree. Live ticks use a mean-reverting (**Ornstein–Uhlenbeck**) intraday model, so the day's move stays at a normal daily size however long the page is open. Everything is seeded and reproducible; the demo year comes out at +9.1% with 11% annualized volatility and a −12.5% maximum drawdown. Tests simulate ten years and check that the realized volatilities and correlations match their targets.
+Quant Lab has no paid market-data feed, so its prices are simulated, and they're built to pass a quant's sniff test. A year of daily history comes from **correlated geometric Brownian motion**: realistic volatility per asset (VTI 16%, AAPL 27%, BND 6%, gold 15%, cash 0), with correlations applied through a **Cholesky** factor so stocks move together and bonds mostly don't. The path ends exactly at the seed prices, and each holding's day change is the last return of that same path. Everything is seeded and reproducible; the demo year comes out at +9.1% with 11% annualized volatility and a −12.5% maximum drawdown. Tests simulate ten years and check that the realized volatilities and correlations match their targets.
 → [`src/services/priceModel.ts`](../src/services/priceModel.ts), [tests](../src/services/priceModel.test.ts)
 
 ## Quantitative risk and portfolio optimization
@@ -45,7 +45,7 @@ flowchart LR
 | `POST /api/analytics/backtest` | Walk-forward strategy comparison, predicted vs realized risk, VaR backtest |
 | `POST /api/portfolio/valuation` | Holdings in the base currency with currency exposure and consistency checks |
 
-**How it's validated** (79 tests in `test_risk_engine.py`, `test_portfolio_optimizer.py`, `test_risk_backtesting.py`, `test_fx_valuation.py` and `test_quant_api.py`):
+**How it's validated** (80 tests in `test_risk_engine.py`, `test_portfolio_optimizer.py`, `test_risk_backtesting.py`, `test_fx_valuation.py` and `test_quant_api.py`):
 
 | Check | Reference |
 | --- | --- |
