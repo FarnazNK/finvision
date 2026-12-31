@@ -18,9 +18,6 @@ on:
       - ai-service/app/way_out.py
       - ai-service/app/cloudflare_ai.py
       - ai-service/app/example_company.json
-      - ai-service/evals/agent_gate.py
-      - ai-service/evals/agent_cases.json
-      - .github/workflows/agent-release-test.yml
 
 permissions:
   contents: read

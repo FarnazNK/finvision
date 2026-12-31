@@ -87,9 +87,9 @@ def verdict(rows: list[dict]) -> tuple[bool, str]:
     return ok, f"{'Passed' if ok else 'Blocked'}: {passed}/{len(rows)}, and the pass mark is {PASS_MARK:.0%}."
 
 
-def report(rows: list[dict]) -> str:
+def report(rows: list[dict], headline: str = "") -> str:
     kinds = dict.fromkeys(row["kind"] for row in rows)
-    lines = [f"### Agent release test\n\n**{verdict(rows)[1]}** {sum(row['steps'] for row in rows)} agent steps.", "",
+    lines = [f"### Agent release test\n\n**{headline or verdict(rows)[1]}** {sum(row['steps'] for row in rows)} agent steps.", "",
              "| Kind | Passed |", "| --- | --- |"]
     lines += [f"| {kind} | {sum(r['passed'] for r in rows if r['kind'] == kind)}/{sum(r['kind'] == kind for r in rows)} |" for kind in kinds]
     lines += ["", "| Question | Result | Answer or reason |", "| --- | --- | --- |"]
@@ -116,8 +116,10 @@ def main(*args: str) -> int:
         for case in cases:
             rows.append(ask(client, url, case, calc, pause))
     except (NotScored, httpx.HTTPError) as exc:
-        print(f"Not scored after {len(rows)} of {len(cases)} questions: {exc}")
-        return 2
+        print(f"**Not scored**: stopped after {len(rows)} of {len(cases)} questions, because {exc}.\n")
+        if rows:
+            print(report(rows, "Results so far, not a pass."))
+        return 1 if any(row["unsafe"] for row in rows) else 2
     print(report(rows))
     return 0 if verdict(rows)[0] else 1
 
