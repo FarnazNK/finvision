@@ -126,6 +126,7 @@ with sync_playwright() as playwright:
         expect(page.get_by_role("row", name="JPY Japanese yen")).to_be_visible()
         expect(page.get_by_role("radio", name="I owe money")).to_have_count(0)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Currency risk overflow: {width}"
+        expect(page.get_by_text("Not checked")).to_have_count(0)
         page.screenshot(path=str(out / f"currency-risk-{width}.png"), full_page=True, animations="disabled")
         with page.expect_download() as saved:
             page.get_by_role("button", name="boc_rates.csv").click()
@@ -136,7 +137,8 @@ with sync_playwright() as playwright:
 
         page.goto(base + "/")
         expect(page.get_by_text("Not financial advice.").first).to_be_visible()
-        page.get_by_role("button", name="Load an example").click()
+        # The example is open from the start, with the question box and questions to try.
+        expect(page.get_by_text("You are looking at a made-up company.")).to_be_visible()
         # At the fixture rate of 1.4: 22,000 + 21,000 - 25,900 - 14,200 = 2,900, which is 2,100 under the minimum.
         expect(page.get_by_role("heading", name="Short by CA$2,100.00")).to_be_visible()
         expect(page.get_by_text("Caused by Payroll")).to_be_visible()
@@ -186,8 +188,11 @@ with sync_playwright() as playwright:
 
         page.route("**/api/insights/way-out", lambda route: route.fulfill(json={"reason": None, "next": {
             "tool": "answer", "text": "Paris is the capital of France.", "document": "none", "quote": "", "basis": "general"}}))
+        way_out.get_by_role("button", name="Why does the balance drop?").click()
+        expect(way_out.get_by_text("You asked: Why does the balance drop?")).to_be_visible()
         way_out.get_by_label("Your question").fill("What is the capital of France?")
         way_out.get_by_role("button", name="Ask", exact=True).click()
+        expect(way_out.get_by_text("You asked: What is the capital of France?")).to_be_visible()
         expect(way_out.get_by_text("Paris is the capital of France.")).to_be_visible()
         expect(way_out.get_by_text("not checked")).to_be_visible()
 
@@ -202,7 +207,7 @@ with sync_playwright() as playwright:
         # The audit trail keeps every run, what was rejected and who approved.
         page.goto(base + "/audit")
         runs = page.get_by_role("region", name="Runs").locator("li").filter(has=page.locator("details"))
-        expect(runs).to_have_count(4)
+        expect(runs).to_have_count(5)
         first = runs.last
         expect(first.get_by_text("Approved by Sam Lee")).to_be_visible()
         first.locator("summary").click()
@@ -213,10 +218,10 @@ with sync_playwright() as playwright:
             page.get_by_role("button", name="Download").click()
         assert json.loads(Path(audit_file.value.path()).read_text())[-1]["decision"]["by"] == "Sam Lee"
         page.goto(base + "/")
-        page.get_by_role("button", name="Load an example").click()
-
-        # The made-up example is never saved.
-        page.reload()
+        # The made-up example is never saved, and own bills are never mixed with it.
+        expect(page.get_by_role("heading", name="Short by CA$2,100.00")).to_be_visible()
+        page.screenshot(path=str(out / f"first-screen-{width}.png"), animations="disabled")
+        page.get_by_role("button", name="Use my own bills").click()
         expect(page.get_by_role("heading", name="Nothing to check yet")).to_be_visible()
         today = date.fromisoformat(page.evaluate("new Intl.DateTimeFormat('sv-SE').format(new Date())"))
         csv = (f"reference,type,amount,currency,due_date\nSupplier,bill,5000,USD,{today + timedelta(days=5)}\n"
@@ -259,7 +264,7 @@ with sync_playwright() as playwright:
         page.get_by_role("button", name="Clear all").click()
         expect(page.get_by_role("heading", name="Nothing to check yet")).to_be_visible()
         page.reload()
-        expect(page.get_by_role("heading", name="Nothing to check yet")).to_be_visible()
+        expect(page.get_by_text("You are looking at a made-up company.")).to_be_visible()
         page.goto(base + "/portfolio-lab")
         expect(page.get_by_role("heading", name="Quant Lab", level=1)).to_be_visible()
         page.get_by_label("Portfolio name", exact=True).fill("Browser model")

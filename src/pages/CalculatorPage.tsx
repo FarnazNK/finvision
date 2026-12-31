@@ -65,7 +65,7 @@ function VerdictCard({ result, changed, empty, period }: { result?: Forecast; ch
 
 export function CalculatorPage() {
   const { today, rates, failed, retry } = useRates();
-  const { book, sample, unsaved, update } = useWorkbook();
+  const { book, sample, unsaved, update, clear } = useWorkbook();
   const { entries, opening, minimum } = book;
   const [scenario, setScenario] = useState<Scenario>(BASE);
   const [period, setPeriod] = useState(90);
@@ -88,7 +88,7 @@ export function CalculatorPage() {
 
   const usd = rates?.USD;
   const setMoney = (field: 'opening' | 'minimum', value: string) =>
-    update(now => ({ ...now, [field]: value, ...(field === 'opening' && { balanceDate: today }) }));
+    update(now => ({ ...now, [field]: value, ...(field === 'opening' && { balanceDate: today }) }), true);
   return <Page>
     <header>
       <h1>Know before a foreign bill leaves you short</h1>
@@ -99,6 +99,8 @@ export function CalculatorPage() {
             <Button size="sm" variant="secondary" onClick={retry}>Try again</Button></Row>
           : <Label>Loading Bank of Canada rates…</Label>}
       </div>
+      {sample && <Row style={{ marginTop: 12 }}><Small>You are looking at a made-up company.</Small>
+        <Button size="sm" variant="secondary" onClick={clear}>Use my own bills</Button></Row>}
     </header>
     {problem ? <Verdict $state="none"><Problem role="alert">{problem}</Problem></Verdict> : <VerdictCard result={result} changed={changed} empty={!entries.length} period={period} />}
     {result && (sample || result.short?.entry) && <WayOutPanel key={JSON.stringify([entries, book.documents, opening, minimum, scenario, period])} shortId={result.short?.entry?.id}

@@ -18,6 +18,7 @@ const Plan = styled.div`
   blockquote { margin: 0; padding: 10px 14px; border-left: 3px solid ${({ theme }) => theme.color.primary}; background: ${({ theme }) => theme.color.surfaceAlt}; font-size: 14px; }
   pre { margin: 0; padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14px; border: 1px solid ${({ theme }) => theme.color.border}; background: ${({ theme }) => theme.color.bg}; }
 `;
+const SAMPLES = ['Can I pay Hengda later?', 'What if every customer pays 30 days late?', 'Why does the balance drop?'];
 const STOPPED: Record<StopReason, string> = {
   ai_off: 'The AI is turned off right now.',
   limit: 'The AI has reached its limit for now.',
@@ -101,6 +102,8 @@ export function WayOutPanel({ facts, shortId }: { facts: Facts; shortId?: string
         <TextInput aria-label="Your question" maxLength={200} placeholder="Ask anything" value={question} onChange={e => setQuestion(e.target.value)} />
         <Button type="submit" isLoading={busy}>Ask</Button>
       </form>
+      <Row role="group" aria-label="Questions to try">{SAMPLES.map(text =>
+        <Button key={text} size="sm" variant="secondary" style={{ whiteSpace: 'normal', height: 'auto', minHeight: 32, paddingBlock: 6, textAlign: 'left' }} disabled={busy} onClick={() => ask(text)}>{text}</Button>)}</Row>
     </>}
     {trail.length > 0 && <Steps aria-label="Steps taken">{trail.map((step, i) => <li key={i}>{step.text}{step.result && <Result $good={step.good}>{step.result}</Result>}</li>)}</Steps>}
     <div role="status">
@@ -115,6 +118,7 @@ export function WayOutPanel({ facts, shortId }: { facts: Facts; shortId?: string
         {found.answer.fee && <p><strong>The same paper also says:</strong> “{found.answer.fee}”</p>}
         {found.calculations?.map((item, i) => <p key={i}><strong>Calculator, {item.title}:</strong> {item.result}</p>)}
       </Plan>}
+      {found?.question && !found.answer && found.calculations?.map((item, i) => <p key={i}><strong>Calculator, {item.title}:</strong> {item.result}</p>)}
     </div>
     {plan && <Plan>
       <Label>{found.question ? 'A plan it tested, accepted by the calculator' : found.by === 'ai' ? 'Recommended plan, found by the AI agent' : 'Recommended plan, found by fixed rules'}</Label>

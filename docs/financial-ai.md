@@ -72,9 +72,10 @@ Code rejects an answer, says why, and lets the model try again when:
 - it quotes a paper it did not read, or the quote is not word for word
 - a newer signed paper replaces the one it quotes
 - it gives a wrong date for the lowest point or the shortfall
+- it ran a what-if that ends short, and does not give that test's bill and figures
 - it contains a number that is not in the question, an earlier answer, a paper it read, the page, or a test it ran
 
-The model never sees a balance. It writes a placeholder such as `{lowest}`, and code fills in the amount. It gets the visitor's last two questions and answers, so "why?" works.
+The model never sees a balance. It writes a placeholder such as `{lowest}`, and code fills in the amount. Each what-if has its own, such as `{test1_short_by}`. It gets the visitor's last two questions and answers, so "why?" works.
 
 If an answer gives a number of days but leaves out the fee or discount, code adds that sentence from the paper.
 

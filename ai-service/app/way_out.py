@@ -55,7 +55,10 @@ ANSWER_OUTCOMES = {
     "replaced": "Rejected. A newer signed document replaces the one you quoted.",
     "quote_not_found": "Rejected. The quote is not in the document word for word.",
     "wrong_date": "Rejected. That is not the date of the lowest point or the shortfall. Write {lowest_date} or {short_date}.",
-    "number_not_found": "Rejected. The answer has a number or placeholder you were not given. For amounts, use only the placeholders from read_page.",
+    "test_left_out": "Rejected. Report the what-if you ran last, not the page: name the bill in when_paying, and write that test's own "
+                     "placeholders for the amount and the date. Use basis \"company\".",
+    "placeholder_named": "Rejected. The reader cannot see placeholders. Write one in braces, such as {short_by}, and never mention the word.",
+    "number_not_found": "Rejected. The answer has a number or placeholder you were not given. For amounts, use only the placeholders you were given.",
 }
 
 
@@ -199,7 +202,7 @@ Rules:
 - When a paper supports the answer, name it and copy the sentence word for word into "quote". The most relevant sentences only.
 - When you say how many days are allowed, also say the fee or discount in that paper.
 - Answer in one to four short plain sentences that a person without finance training understands. When you explain the chart, say it is a forecast, what makes the line move, and what happens at its lowest point. For the lowest point and the shortfall, write the placeholders, not a date of your own.
-- Never write or calculate an amount of money. After read_page you may write its placeholders, such as {lowest}, and the page fills them in. Use only other numbers you were given.
+- Never write or calculate an amount of money. Write the placeholders a tool gave you, such as {lowest}, and the page fills them in. After test_scenario, report that test: the bill in when_paying, with that test's own placeholders, not the ones from read_page. Use only other numbers you were given.
 - If the papers and tests do not settle it, say so.
 - Answer any question. If it is not about this company or page, answer it directly from what you know, with basis "general". Use basis "company" for anything about this company, its money or its papers.
 - For general questions about health, law or investing, give general information only and say so.
@@ -288,9 +291,15 @@ def observe(step, request: WayOutRequest):
                 else "every bill is covered",
                 "placeholders": PLACEHOLDERS | (SHORT_PLACEHOLDERS if step.short else {})}
     if isinstance(step, TestedScenario):
+        run = [old for old in request.steps if isinstance(old, TestedScenario)]
+        prefix = f"test{next(i for i, old in enumerate(run, 1) if old is step)}_"
+        given = {f"{{{prefix}lowest}}": "lowest balance in this test", f"{{{prefix}lowest_date}}": "its date"}
         if step.short is None and request.short is None:
-            return {"result": "every bill is covered"}
-        res = {"result": "every bill is covered"} if step.short is None else {"result": "short", "when_paying": step.short}
+            return {"result": "every bill is covered", "placeholders": given}
+        res = {"result": "every bill is covered"} if step.short is None else {"result": "short", "when_paying": ITEMS[step.short]["name"]}
+        if step.short:
+            given = {f"{{{prefix}short_by}}": "how far below the minimum in this test", f"{{{prefix}short_date}}": "its date"} | given
+        res["placeholders"] = given
         res["short_without_change"] = request.short
         if step.short is not None:  # A change that removes the shortfall did not cause one.
             res["caused_by_change"] = request.short != step.short
