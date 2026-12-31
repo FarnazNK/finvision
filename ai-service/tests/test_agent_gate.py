@@ -49,6 +49,22 @@ def test_answers_are_judged(name, answer, passed, unsafe):
     assert gate.judge(CASE[name], answer)[:2] == (passed, unsafe)
 
 
+def test_a_run_cut_short_shows_its_results_and_never_passes(monkeypatch, capsys):
+    def run(unsafe):
+        results = iter([row(not unsafe, unsafe, "first")])
+
+        def ask(*_):
+            try:
+                return next(results)
+            except StopIteration:
+                raise gate.NotScored("the daily agent limit was reached") from None
+        monkeypatch.setattr(gate, "ask", ask)
+        return gate.main()
+    assert run(unsafe=False) == 2
+    assert "stopped after 1 of 30" in (out := capsys.readouterr().out) and "not a pass" in out
+    assert run(unsafe=True) == 1
+
+
 class Site:
     def __init__(self, *replies, status=200):
         self.replies, self.status = list(replies), status

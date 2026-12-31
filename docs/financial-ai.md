@@ -111,7 +111,7 @@ It is saved in the visitor's browser, up to the last 500 runs, and can be downlo
 - **On a pull request that changes the agent**, it runs the new code with the real model, but only if the repository has the secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Without them the check says that nothing was tested, and it does not block.
 - **After a release**, it tests the live site and the run turns red if it fails. It does not undo the release.
 
-One run uses about 110 of the 220 agent steps allowed each day. If the limit is reached, the result is "not scored", never a pass. The questions are checked by patterns, so a right answer in unusual words can fail. The runner uses a Python copy of the browser's checks.
+One run uses about 110 of the 220 agent steps allowed each day. If the limit is reached, the result is "not scored", never a pass, and the answers so far are still listed. The questions are checked by patterns, so a right answer in unusual words can fail. The runner uses a Python copy of the browser's checks.
 
 [Agent, server side](../ai-service/app/way_out.py) · [Agent, browser side](../src/features/wayout/agent.ts) · [Plan checks](../src/features/wayout/plan.ts) · [Tests](../src/features/wayout/plan.test.ts)
 
