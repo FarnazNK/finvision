@@ -102,7 +102,7 @@ export function EntriesPanel({ today, rates }: { today: string; rates?: Rates })
         }} />
         <Button size="sm" variant="secondary" disabled={Boolean(reading)} onClick={() => picker.current?.click()}>Add photo or file</Button>
         {entries.length > 0 && <Button size="sm" variant="ghost" onClick={() => {
-          if (window.confirm('Clear your balance, bills, terms and history from this browser? This cannot be undone.')) { clear(); setNote(''); }
+          if (window.confirm('Clear your balance, bills, terms and history from this browser? The audit trail stays until you delete it on its own page. This cannot be undone.')) { clear(); setNote(''); }
         }}>Clear all</Button>}
       </Row>
     </PanelHead>

@@ -1,0 +1,71 @@
+name: Agent release test
+
+# Thirty real questions with a pass mark. On a pull request it tests the new code with the
+# real model, if the repository has the Cloudflare secrets. After a release it tests the site.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ai-service/app/way_out.py
+      - ai-service/app/cloudflare_ai.py
+      - ai-service/app/example_company.json
+      - ai-service/evals/agent_gate.py
+      - ai-service/evals/agent_cases.json
+      - .github/workflows/agent-release-test.yml
+  push:
+    branches: [main]
+    paths:
+      - ai-service/app/way_out.py
+      - ai-service/app/cloudflare_ai.py
+      - ai-service/app/example_company.json
+      - ai-service/evals/agent_gate.py
+      - ai-service/evals/agent_cases.json
+      - .github/workflows/agent-release-test.yml
+
+permissions:
+  contents: read
+
+# One run at a time, because every run uses the same free daily allowance.
+concurrency:
+  group: agent-release-test
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: ai-service
+    env:
+      HAS_KEYS: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' && secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt httpx
+      - name: Test this code before release
+        if: github.event_name == 'pull_request' && env.HAS_KEYS == 'true'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_FREE_ONLY: "true"
+          FINVISION_LLM_PROVIDER: cloudflare
+        run: |
+          set -o pipefail
+          python -m evals.agent_gate --local | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Say that nothing was tested
+        if: github.event_name == 'pull_request' && env.HAS_KEYS != 'true'
+        run: |
+          echo "::warning::Agent answers were not tested: the repository has no Cloudflare secrets. See docs/financial-ai.md."
+          echo "Agent answers were **not tested** before release: no Cloudflare secrets." >> "$GITHUB_STEP_SUMMARY"
+      - name: Wait for the release to go live
+        if: github.event_name == 'push'
+        run: sleep 150
+      - name: Test the live site
+        if: github.event_name != 'pull_request'
+        run: |
+          set -o pipefail
+          python -m evals.agent_gate | tee -a "$GITHUB_STEP_SUMMARY"

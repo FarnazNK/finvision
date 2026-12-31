@@ -54,12 +54,12 @@ Deep dive: [how the AI works](docs/financial-ai.md) · [agent reliability](docs/
 | --- | --- |
 | Live AI answers to currency questions | 31 of 35 (Dec 29, 2026) |
 | Invoice OCR fields (read correctly or left blank when unclear) | 48 of 48 (12 made-up invoices) |
-| Frontend tests | 119 passed |
-| Backend tests | 475 passed |
+| Frontend tests | 124 passed |
+| Backend tests | 497 passed |
 | Browser tests across six screen sizes | Passed |
 | Python vs. kdb+/q FX cross-check | 6 of 6 |
 
-The live AI score does not cover the multi-step agent yet. [CI runs](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml) · [Live AI scores](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml)
+The multi-step agent has its own release test: 30 real questions, including conflicting contracts and trick questions. It needs 80%, and one unsafe answer blocks it. [CI runs](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml) · [Live AI scores](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml)
 
 ## Key files
 
@@ -69,6 +69,8 @@ The live AI score does not cover the multi-step agent yet. [CI runs](https://git
 | Agent runner & answer checks | [`src/features/wayout/agent.ts`](src/features/wayout/agent.ts) · [`answer.ts`](src/features/wayout/answer.ts) |
 | Quote & plan verification | [`src/features/wayout/plan.ts`](src/features/wayout/plan.ts) · [tests](src/features/wayout/plan.test.ts) |
 | Guardrails & privacy | [`ai-service/app/guardrails.py`](ai-service/app/guardrails.py) · [`privacy.py`](ai-service/app/privacy.py) |
+| Agent release test | [`ai-service/evals/agent_gate.py`](ai-service/evals/agent_gate.py) · [questions](ai-service/evals/agent_cases.json) |
+| Audit trail | [`src/features/audit/audit.ts`](src/features/audit/audit.ts) |
 | Usage caps & circuit breaker | [`ai-service/app/usage_limits.py`](ai-service/app/usage_limits.py) · [`circuit_breaker.py`](ai-service/app/circuit_breaker.py) |
 | Risk engine & kdb+/q cross-check | [`ai-service/app/risk_engine.py`](ai-service/app/risk_engine.py) · [kdb+/q exercise](docs/kdb-fx-exercise.md) |
 
@@ -86,7 +88,6 @@ Open [localhost:8080](http://localhost:8080). Without Docker: [setup guide](docs
 
 ## Next
 
-- Scored live evaluation suite for the multi-step agent (conflicting contracts, prompt injection, off-topic questions)
 - Plans that combine two payment changes
 - Saved accounts across devices and daily shortfall alerts
 

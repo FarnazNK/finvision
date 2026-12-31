@@ -20,6 +20,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { to: '/', label: 'Calculator', icon: iconShield() },
       { to: '/bills', label: 'Bills & Terms', icon: iconList() },
+      { to: '/audit', label: 'Audit trail', icon: iconClock() },
       { to: '/how-it-works', label: 'How we check our numbers', icon: iconInfo() },
     ],
   },
@@ -225,6 +226,13 @@ function iconWaves() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M3 8c3-4 6 4 9 0s6 4 9 0" /><path d="M3 16c3-4 6 4 9 0s6 4 9 0" />
+    </svg>
+  );
+}
+function iconClock() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
     </svg>
   );
 }

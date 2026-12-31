@@ -81,6 +81,7 @@ function useCommands(close: () => void): Command[] {
       { id: 'nav-calculator', label: 'Calculator', group: 'Navigate', keywords: 'home bills invoices cash photo scan', run: go('/') },
       { id: 'nav-currency-risk', label: 'Currency risk', group: 'Navigate', keywords: 'drop volatility kdb q ai question loss limit', run: go('/currency-risk') },
       { id: 'nav-bills', label: 'Bills & Terms', group: 'Navigate', keywords: 'suppliers contracts paid recurring', run: go('/bills') },
+      { id: 'nav-audit', label: 'Audit trail', group: 'Navigate', keywords: 'approved rejected steps history agent record', run: go('/audit') },
       { id: 'nav-pricing', label: 'Pricing', group: 'Navigate', keywords: 'plans', run: go('/pricing') },
       { id: 'nav-how', label: 'How we check our numbers', group: 'Navigate', keywords: 'how it works privacy ai about', run: go('/how-it-works') },
       { id: 'nav-portfolio-lab', label: 'Quant Lab', group: 'Navigate', keywords: 'portfolio weights risk backtest', run: go('/portfolio-lab') },

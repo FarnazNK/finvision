@@ -83,7 +83,7 @@ with sync_playwright() as playwright:
             assert page.locator("svg filter[id*=Glow]").count() == 0
             page.evaluate("window.scrollTo(0, 0)")
             page.screenshot(path=str(out / f"workbench-{width}-{mode}.png"), full_page=True, animations="disabled")
-        for path in ("/", "/bills", "/pricing", "/currency-risk", "/how-it-works", "/portfolio-lab", "/research", "/system-health"):
+        for path in ("/", "/bills", "/audit", "/pricing", "/currency-risk", "/how-it-works", "/portfolio-lab", "/research", "/system-health"):
             page.goto(base + path)
             expect(page.locator("main h1").first).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Horizontal overflow: {width}/{path}"
@@ -159,6 +159,9 @@ with sync_playwright() as playwright:
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Way out overflow: {width}"
         page.screenshot(path=str(out / f"way-out-{width}.png"), full_page=True, animations="disabled")
         way_out.get_by_role("button", name="Approve and copy email").click()
+        expect(way_out.get_by_text("Type your name first.")).to_be_visible()
+        way_out.get_by_label("Your name").fill("Sam Lee")
+        way_out.get_by_role("button", name="Approve and copy email").click()
         expect(way_out.get_by_text("send it yourself")).to_be_visible()
         # When the AI is at its limit, fixed rules find the plan and the page says so.
         page.route("**/api/insights/way-out", lambda route: route.fulfill(json={"next": None, "reason": "limit"}))
@@ -195,6 +198,22 @@ with sync_playwright() as playwright:
         expect(page.get_by_role("heading", name="Short by CA$4,690.00")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Calculator overflow: {width}"
         page.screenshot(path=str(out / f"calculator-{width}.png"), full_page=True, animations="disabled")
+
+        # The audit trail keeps every run, what was rejected and who approved.
+        page.goto(base + "/audit")
+        runs = page.get_by_role("region", name="Runs").locator("li").filter(has=page.locator("details"))
+        expect(runs).to_have_count(4)
+        first = runs.last
+        expect(first.get_by_text("Approved by Sam Lee")).to_be_visible()
+        first.locator("summary").click()
+        expect(first.get_by_text("Rejected: a newer signed paper replaces this one.")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"Audit overflow: {width}"
+        page.screenshot(path=str(out / f"audit-{width}.png"), full_page=True, animations="disabled")
+        with page.expect_download() as audit_file:
+            page.get_by_role("button", name="Download").click()
+        assert json.loads(Path(audit_file.value.path()).read_text())[-1]["decision"]["by"] == "Sam Lee"
+        page.goto(base + "/")
+        page.get_by_role("button", name="Load an example").click()
 
         # The made-up example is never saved.
         page.reload()
