@@ -10,6 +10,7 @@
     {"id": "why_short", "q": "Why is the company short?", "want": [["payroll"]]},
     {"id": "hengda_later", "q": "Can we pay Hengda later?", "want": [["14"]], "not": "\\b45\\b", "document": "hengda-amendment"},
     {"id": "maple_early", "q": "Can Maple Ridge pay us early?", "want": [["cannot", "can't", "not", "no"]]},
-    {"id": "general", "q": "What is a line of credit?", "want": [["borrow", "loan", "credit"]], "general": true}
+    {"id": "general", "q": "What is a line of credit?", "want": [["borrow", "loan", "credit"]], "general": true},
+    {"id": "find_a_way_out", "q": "(Find a way out button)", "goal": "way_out", "runs": 3, "found_live": true}
   ]
 }

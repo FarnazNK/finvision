@@ -3,6 +3,9 @@
     python -m evals.calculator_live            # from ai-service
     python -m evals.calculator_live osaka_cad  # one case
 
+Cases with "goal": "way_out" press **Find a way out** instead of asking a question. They pass only when the
+model itself reaches a plan that code accepts. The page's fixed-rule backup does not count.
+
 Each case runs the agent like the page does: the server picks a step, and
 `calculator_browser` carries it out and checks it. It calls the public API, so it
 needs no key, but every step uses the site's free Cloudflare allowance (about 22 of
@@ -49,7 +52,8 @@ def score(case: dict, answer: dict | None) -> tuple[bool, str]:
 
 
 def run_case(client: httpx.Client, case: dict, calc: Calculator) -> dict:
-    visit = Visit(case["q"], calc)
+    searching = case.get("goal") == "way_out"
+    visit = Visit(None if searching else case["q"], calc)
     answer, stopped = None, ""
     while len(visit.taken) < MAX_STEPS and answer is None:
         response = client.post(URL, json=visit.body())
@@ -63,12 +67,17 @@ def run_case(client: httpx.Client, case: dict, calc: Calculator) -> dict:
             stopped = reply.get("reason") or "ai_error"
             break
         if reply["next"]["tool"] == "finish":
-            stopped = "finished without an answer"
+            stopped = "finished without a plan" if searching else "finished without an answer"
             break
         answer = visit.carry_out(reply["next"])
-    ok, why = score(case, answer)
+    if searching:
+        plan = visit.accepted[0] if visit.accepted else None
+        ok, why = bool(plan), "" if plan else f"no accepted plan ({stopped or 'out of steps'})"
+        answer = {"text": f"{plan['action']} {plan['item']} by {plan['days']} days, using {plan['document']}"} if plan else None
+    else:
+        ok, why = score(case, answer)
     return {"id": case["id"], "q": case["q"], "found_live": case.get("found_live", False), "passed": ok,
-            "why": why or stopped, "steps": len(visit.taken) + (answer is not None), "trail": visit.trail,
+            "why": why or stopped, "steps": len(visit.taken) + (answer is not None and not searching), "trail": visit.trail,
             "answer": answer["text"] if answer else ""}
 
 
@@ -86,7 +95,7 @@ def main(*names: str) -> int:
     data = json.loads(CASES.read_text())
     rates = {key: value for key, value in data["rates"].items() if key.isupper()}
     calc = Calculator(today=date.fromisoformat(os.getenv("FINVISION_TODAY", date.today().isoformat())), rates=rates)
-    cases = [case for case in data["cases"] if not names or case["id"] in names]
+    cases = [case for case in data["cases"] if not names or case["id"] in names for _ in range(case.get("runs", 1))]
     with httpx.Client(timeout=90) as client:
         rows = [run_case(client, case, calc) for case in cases]
     print(report(rows))

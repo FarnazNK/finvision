@@ -237,3 +237,66 @@ def test_any_question_goes_to_the_model(monkeypatch):
     seen = model(monkeypatch, '{"tool":"answer","text":"Paris.","basis":"general"}')
     step = way_out.next_step(ask("What is the capital of France?", PAGE_READ), "a").next
     assert step.basis == "general" and "I can only answer" not in seen[0]["system"]
+
+
+def test_a_search_with_no_match_lists_every_paper_instead_of_a_dead_end(monkeypatch):
+    seen = model(monkeypatch, '{"tool":"read_document","document":"hengda-amendment"}')
+    way_out.next_step(request({"tool": "search_documents", "query": "office rent"}), "a")
+    result = json.loads(seen[0]["user"])["steps_taken"][0]["result"]
+    assert "Do not search for them again" in result["result"]
+    assert [paper["id"] for paper in result["papers"]] == list(way_out.PAPERS)
+
+
+def test_a_repeated_step_is_named_and_does_not_end_the_run(monkeypatch):
+    """Live on December 30, 2026: the model repeated one search and the run stopped after a single step."""
+    again = '{"tool":"search_documents","query":"delay supplier"}'
+    seen = model(monkeypatch, again, again)
+    step = way_out.next_step(request({"tool": "search_documents", "query": "delay supplier"}), "a")
+    assert step.next.tool == "list_items" and step.reason is None
+    assert "You already took this step" in seen[1]["user"] and "hengda-amendment" in seen[1]["user"]
+    # Only once: a model that is still stuck after that has failed.
+    model(monkeypatch, again, again)
+    stuck = request({"tool": "search_documents", "query": "delay supplier"}, {"tool": "list_items"})
+    assert way_out.next_step(stuck, "a").reason == "ai_error"
+
+
+def test_the_retry_note_fits_the_input_limit(monkeypatch):
+    again = json.dumps({"tool": "search_documents", "query": "office rent"})
+    seen = model(monkeypatch, again, again)
+    steps = [{"tool": "list_items"}, *({"tool": "search_documents", "query": query} for query in ("office rent", "gym", "visa")),
+             *({"tool": "read_document", "document": key} for key in list(way_out.PAPERS)[:4])]
+    way_out.next_step(request(*steps), "a")
+    assert len(seen[1]["system"]) + len(seen[1]["user"]) + len(json.dumps(seen[1]["tools"])) < cloudflare_ai.MAX_INPUT_CHARS
+
+
+def test_search_scores_stay_above_the_gate():
+    from evals import search_eval
+    for name, least in search_eval.GATE.items():
+        result = search_eval.score(search_eval.CASES[name])
+        assert all(result[key] >= value for key, value in least.items()), (name, result)
+        assert not result["found_for_uncovered"]
+
+
+def test_a_live_way_out_run_passes_only_with_a_plan_the_model_found():
+    from datetime import date
+
+    from evals import calculator_live
+    from evals.calculator_browser import Calculator
+    data = json.loads(calculator_live.CASES.read_text())
+    calc = Calculator(today=date(2026, 12, 30), rates={k: v for k, v in data["rates"].items() if k.isupper()})
+    quote = "The buyer may pay an invoice up to 14 days after the due date. When the buyer does so, a fee of 2.5% of the invoice is added."
+    steps = [{"tool": "read_document", "document": "hengda-amendment"}, {**PLAN, "quote": quote}, {"tool": "finish"}]
+
+    def run(replies):
+        queue, bodies = [{"next": step, "reason": None} for step in replies] + [{"next": None, "reason": "ai_error"}], []
+
+        def handle(call):
+            bodies.append(json.loads(call.content))
+            return httpx.Response(200, json=queue.pop(0))
+        with httpx.Client(transport=httpx.MockTransport(handle)) as client:
+            return calculator_live.run_case(client, {"id": "x", "q": "", "goal": "way_out"}, calc), bodies
+    calculator_live.PAUSE_SECONDS = 0
+    result, bodies = run(steps)
+    assert result["passed"] and result["steps"] == 2 and all("question" not in body for body in bodies)
+    assert way_out.WayOutRequest(**bodies[-1]).short == "payroll"
+    assert not run(steps[:1])[0]["passed"]

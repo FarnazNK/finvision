@@ -194,22 +194,23 @@ def check_answer(step: dict, *, steps: int, read: set[str], quote_asked: bool, s
 
 @dataclass
 class Visit:
-    """One question, run step by step the way agent.ts runs it."""
-    question: str
+    """One question, or a search for a way out when there is none, run step by step the way agent.ts runs it."""
+    question: str | None
     calc: Calculator
     taken: list[dict] = field(default_factory=list)
     trail: list[str] = field(default_factory=list)
     read: set[str] = field(default_factory=set)
     fill: dict[str, str] = field(default_factory=dict)
     quote_asked: bool = False
+    accepted: list[dict] = field(default_factory=list)
 
     def __post_init__(self):
-        self.said = [self.question, *(str(item["days"]) for item in ITEMS.values())]
+        self.said = [self.question or "", *(str(item["days"]) for item in ITEMS.values())]
         now = self.calc.run()
         self.short = now.short.key if now.short else None
 
     def body(self) -> dict:
-        return {**({"short": self.short} if self.short else {}), "question": self.question, "earlier": [],
+        return {**({"short": self.short} if self.short else {}), **({"question": self.question, "earlier": []} if self.question else {}),
                 "open": list(ITEMS), "steps": self.taken}
 
     def carry_out(self, step: dict):
@@ -251,6 +252,8 @@ class Visit:
             self.taken.append({**step, "short": result.short.key if result.short else None})
         elif tool == "test_plan":
             outcome = check_plan(step, self.read, self.calc)
+            if outcome == "covered":
+                self.accepted.append(step)
             self.said.append(str(step["days"]))
             self.trail.append(f"plan {step['item']} {step['action']} {step['days']}d -> {outcome}")
             self.taken.append({key: step[key] for key in ("tool", "item", "action", "days", "document")} | {"outcome": outcome})
