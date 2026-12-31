@@ -25,7 +25,6 @@ from collections.abc import Mapping, Sequence
 from statistics import NormalDist
 
 import numpy as np
-from scipy.stats import binom, chi2
 
 from .portfolio_optimizer import (
     DEFAULT_CONSTRAINTS,
@@ -175,6 +174,12 @@ def _forecast_quality(pairs: list[tuple[float, np.ndarray]], periods_per_year: i
 # VaR backtest
 # --------------------------------------------------------------------------
 
+def _stats():
+    """Slow to import, so only a backtest pays for it."""
+    from scipy import stats
+    return stats
+
+
 def _xlogy(x: float, y: float) -> float:
     return 0.0 if x == 0 else x * math.log(y)
 
@@ -186,7 +191,7 @@ def kupiec_pof(exceptions: int, observations: int, confidence: float) -> dict:
     phat = x / n
     lr = -2 * (_xlogy(n - x, 1 - p) + _xlogy(x, p) - _xlogy(n - x, 1 - phat) - _xlogy(x, phat))
     lr = max(lr, 0.0)
-    return {"statistic": lr, "pValue": float(chi2.sf(lr, 1))}
+    return {"statistic": lr, "pValue": float(_stats().chi2.sf(lr, 1))}
 
 
 def christoffersen_independence(hits: np.ndarray) -> dict:
@@ -204,13 +209,13 @@ def christoffersen_independence(hits: np.ndarray) -> dict:
     unrestricted = (_xlogy(n00, 1 - pi0) + _xlogy(n01, pi0)
                     + _xlogy(n10, 1 - pi1) + _xlogy(n11, pi1))
     lr = max(-2 * (restricted - unrestricted), 0.0)
-    return {"statistic": lr, "pValue": float(chi2.sf(lr, 1)),
+    return {"statistic": lr, "pValue": float(_stats().chi2.sf(lr, 1)),
             "transitions": {"n00": n00, "n01": n01, "n10": n10, "n11": n11}}
 
 
 def traffic_light(exceptions: int, observations: int, confidence: float) -> str:
     """Basel-style zone from the binomial probability of at most x exceptions."""
-    cdf = float(binom.cdf(exceptions, observations, 1 - confidence))
+    cdf = float(_stats().binom.cdf(exceptions, observations, 1 - confidence))
     return "green" if cdf < 0.95 else "yellow" if cdf < 0.9999 else "red"
 
 
@@ -254,7 +259,7 @@ def var_backtest(returns: Sequence[float], window: int = 250, confidence: float 
         "exceptionRate": x / n,
         "kupiec": pof,
         "christoffersen": ind,
-        "conditionalCoverage": {"statistic": cc_stat, "pValue": float(chi2.sf(cc_stat, 2))},
+        "conditionalCoverage": {"statistic": cc_stat, "pValue": float(_stats().chi2.sf(cc_stat, 2))},
         "trafficLight": traffic_light(x, n, confidence),
         "averageForecast": float(forecasts.mean()),
     }

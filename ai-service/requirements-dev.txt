@@ -1,5 +1,6 @@
 -r requirements.txt
 -r requirements-mcp.txt
+-r requirements-local-ai.txt
 pytest>=8.0
 httpx>=0.27
 scikit-learn>=1.4,<2  # test-only: cross-checks the Ledoit-Wolf estimator

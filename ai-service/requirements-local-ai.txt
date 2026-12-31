@@ -1,0 +1,3 @@
+# Optional: the assistant with a model on your own computer (Ollama), and its tests.
+# Kept out of requirements.txt because the live site never uses it.
+anthropic>=0.39

@@ -83,7 +83,7 @@ The Slack buttons open your n8n address, so set `WEBHOOK_URL` in n8n to one the 
 | --- | --- | --- |
 | `none` (default) | Free | Nothing; code chooses every step |
 | `cloudflare` | Free allowance, shared with the site if you use the same account | The site's `CLOUDFLARE_*` settings |
-| `anthropic` | **Paid** | `ANTHROPIC_API_KEY`; optional `AUTOMATION_CLAUDE_MODEL` |
+| `anthropic` | **Paid** | `pip install -r ai-service/requirements-local-ai.txt`, `ANTHROPIC_API_KEY`; optional `AUTOMATION_CLAUDE_MODEL` |
 
 A review makes at most seven model calls.
 
