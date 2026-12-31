@@ -23,6 +23,7 @@ const nextSchema = z.object({
     z.object({ tool: z.literal('finish') }),
   ]).nullable(),
   reason: z.enum(['ai_off', 'limit', 'ai_error']).nullable(),
+  refused: z.number().int().default(0),
 });
 export type StopReason = 'ai_off' | 'limit' | 'ai_error';
 export interface Trail { text: string; result?: string; good?: boolean }
@@ -97,6 +98,7 @@ export async function runAgent(facts: Facts, goal: { shortId?: string; question?
       break;
     }
     const { next } = step;
+    for (let i = 0; i < step.refused; i++) show({ text: 'The AI chose a step', result: 'Rejected: it was not one valid step, or it repeated an earlier one.', good: false });
     if (!next) { stopped = step.reason ?? 'ai_error'; break; }
     if (next.tool === 'finish') break;
     if (next.tool === 'answer') {

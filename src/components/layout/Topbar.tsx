@@ -183,6 +183,7 @@ function pageName(path: string): string {
     '/': 'Calculator',
     '/currency-risk': 'Currency risk',
     '/bills': 'Bills & Terms',
+    '/audit': 'Audit trail',
     '/pricing': 'Pricing',
     '/how-it-works': 'How we check our numbers',
     '/portfolio-lab': 'Quant Lab',

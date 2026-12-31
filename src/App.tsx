@@ -5,6 +5,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage';
 import { PortfolioLabPage } from '@/pages/PortfolioLabPage';
 import { CalculatorPage } from '@/pages/CalculatorPage';
 import { CurrencyRiskPage } from '@/pages/CurrencyRiskPage';
+import { AuditPage } from '@/pages/AuditPage';
 import { LedgerPage } from '@/pages/LedgerPage';
 import { PricingPage } from '@/pages/PricingPage';
 import { WorkbookProvider } from '@/features/ledger/WorkbookContext';
@@ -20,6 +21,7 @@ export function App() {
       '/': 'Calculator',
       '/currency-risk': 'Currency risk',
       '/bills': 'Bills & Terms',
+      '/audit': 'Audit trail',
       '/pricing': 'Pricing',
       '/how-it-works': 'How we check our numbers',
       '/portfolio-lab': 'Quant Lab',
@@ -32,6 +34,7 @@ export function App() {
         <Route path="/" element={<CalculatorPage />} />
         <Route path="/currency-risk" element={<CurrencyRiskPage />} />
         <Route path="/bills" element={<LedgerPage />} />
+        <Route path="/audit" element={<AuditPage />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/how-it-works" element={<HowItWorksPage />} />
         <Route path="/markets" element={<Navigate to="/" replace />} />

@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import styled from 'styled-components';
 import { Button } from '@/components/primitives';
 import { useWorkbook } from '@/features/ledger/WorkbookContext';
-import { Label, Panel, PanelHead, Problem, Row, Small, TextInput } from '@/features/shortfall/ui';
+import { FieldLabel, Label, Panel, PanelHead, Problem, Row, Small, TextInput } from '@/features/shortfall/ui';
 import { formatMoney } from '@/utils/format';
+import { browserAudit, type AuditRun } from '@/features/audit/audit';
 import { runAgent, type AgentResult, type StopReason, type Trail, type Turn } from './agent';
 import { draftEmail, longDay } from './email';
 import { findByRules, type Accepted, type Facts } from './plan';
@@ -28,42 +29,63 @@ interface Found extends Partial<AgentResult> { by: 'ai' | 'rules'; note?: string
 /** On the example it is the AI agent. On the visitor's own bills it is fixed rules, shown when a bill is short.
  *  Remount it (key) when the entries or the what-if change. */
 export function WayOutPanel({ facts, shortId }: { facts: Facts; shortId?: string }) {
-  const { sample, update } = useWorkbook();
+  const { sample } = useWorkbook();
   const [trail, setTrail] = useState<Trail[]>([]);
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<Found>();
   const [decision, setDecision] = useState('');
+  const [name, setName] = useState('');
+  const [problem, setProblem] = useState('');
+  const [logged, setLogged] = useState<string>();
   const [question, setQuestion] = useState('');
   const [earlier, setEarlier] = useState<Turn[]>([]);
   const controller = useRef<AbortController>();
   useEffect(() => () => controller.current?.abort(), []);
 
   async function find(asked?: string) {
-    setTrail([]); setFound(undefined); setDecision('');
-    if (!sample) return setFound({ plan: findByRules(facts), by: 'rules' });
+    setTrail([]); setFound(undefined); setDecision(''); setProblem('');
+    const run: AuditRun = { id: crypto.randomUUID(), at: new Date().toISOString(), by: sample ? 'ai' : 'rules', company: sample ? 'example' : 'own',
+      question: asked, steps: [], ended: 'It did not finish.' };
+    const finish = (result: Found) => { setLogged(browserAudit.save({ ...run, ...recordOf(result) }) ? run.id : undefined); setFound(result); };
+    if (!sample) return finish({ plan: findByRules(facts), by: 'rules' });
+    browserAudit.save(run);
     setBusy(true);
     const stop = new AbortController();
     controller.current = stop;
     try {
-      const result = await runAgent(facts, { shortId, question: asked, earlier }, setTrail, stop.signal);
+      const result = await runAgent(facts, { shortId, question: asked, earlier }, steps => {
+        run.steps = steps; // Saved at every step, so a closed page still leaves a record.
+        browserAudit.save(run);
+        setTrail(steps);
+      }, stop.signal);
       const said = result.answer?.text;
       if (asked && said) setEarlier(turns => [...turns, { question: asked, answer: said.slice(0, 600) }].slice(-2));
-      if (asked) return setFound({ ...result, by: 'ai', question: asked, note: result.answer ? undefined
+      if (asked) return finish({ ...result, by: 'ai', question: asked, note: result.answer ? undefined
         : result.plan ? 'The AI stopped before writing an answer, but it found a plan that passed the checks.'
         : `${result.stopped ? STOPPED[result.stopped] : 'The AI ran out of steps before it had an answer that passed the checks.'} No answer is shown.` });
       const { plan, stopped } = result;
-      if (plan) return setFound({ plan, by: 'ai' });
-      setFound({ plan: findByRules(facts), by: 'rules', note: stopped ? STOPPED[stopped] : 'The AI found no plan that passed the checks.' });
+      if (plan) return finish({ plan, by: 'ai' });
+      finish({ plan: findByRules(facts), by: 'rules', note: stopped ? STOPPED[stopped] : 'The AI found no plan that passed the checks.' });
     } catch { /* The panel was closed. */ } finally { if (!stop.signal.aborted) setBusy(false); }
   }
 
+  function decide(choice: 'approved' | 'rejected'): boolean {
+    if (name.trim().length < 2) { setProblem('Type your name first. It goes in the audit trail.'); return false; }
+    if (!logged || !browserAudit.decide(logged, { choice, by: name.trim(), at: new Date().toISOString() })) {
+      setProblem('This browser could not save the audit trail, so the decision was not recorded.');
+      return false;
+    }
+    setProblem('');
+    return true;
+  }
+
   async function approve(plan: Accepted) {
+    if (!decide('approved')) return;
     const text = draftEmail(plan);
-    update(book => ({ ...book, decisions: [{ id: crypto.randomUUID(), date: facts.today, text: summary(plan) }, ...book.decisions].slice(0, 100) }), true);
     try {
       await navigator.clipboard.writeText(text);
-      setDecision('Approved. The email is copied, so you can paste it and send it yourself. Change the due date only once they agree.');
-    } catch { setDecision('Approved. Copy the email below and send it yourself. Change the due date only once they agree.'); }
+      setDecision('Approved and saved in the audit trail. The email is copied, so you can paste it and send it yourself. Change the due date only once they agree.');
+    } catch { setDecision('Approved and saved in the audit trail. Copy the email below and send it yourself. Change the due date only once they agree.'); }
   }
 
   const plan = found?.plan;
@@ -102,9 +124,11 @@ export function WayOutPanel({ facts, shortId }: { facts: Facts; shortId?: string
       <div><Small>{plan.paper.title}, {plan.paper.company}, {longDay(plan.paper.date)}</Small><blockquote>“{plan.plan.quote}”</blockquote></div>
       <Label>Draft email</Label>
       <pre>{draftEmail(plan)}</pre>
-      {decision ? <p role="status">{decision}</p> : <Row>
-        <Button onClick={() => void approve(plan)}>Approve and copy email</Button>
-        <Button variant="secondary" onClick={() => { setFound(undefined); setTrail([]); }}>Reject</Button></Row>}
+      {decision ? <p role="status">{decision}</p> : <>
+        <FieldLabel>Your name<TextInput autoComplete="name" maxLength={80} value={name} onChange={e => setName(e.target.value)} /></FieldLabel>
+        <Row><Button onClick={() => void approve(plan)}>Approve and copy email</Button>
+          <Button variant="secondary" onClick={() => { if (decide('rejected')) setDecision('Rejected and saved in the audit trail.'); }}>Reject</Button></Row>
+        {problem && <Problem role="alert">{problem}</Problem>}</>}
     </Plan>}
   </Panel>;
 }
@@ -112,3 +136,9 @@ export function WayOutPanel({ facts, shortId }: { facts: Facts; shortId?: string
 const summary = ({ plan, entry, newDate }: Accepted) => plan.action === 'delay'
   ? `Pay ${entry.name} ${plan.days} days later, on ${longDay(newDate)}`
   : `Offer ${entry.name} a discount to pay ${plan.days} days early, by ${longDay(newDate)}`;
+
+const recordOf = ({ by, note, answer, plan }: Found): Partial<AuditRun> => ({
+  by, ended: note ?? (answer ? answer.general ? 'It answered from general knowledge.' : 'The answer passed the checks.' : plan ? 'A plan passed the checks.' : 'No single change covers every bill.'),
+  ...(answer && { answer: { text: answer.text, checked: !answer.general, ...(answer.paper && { paper: `${answer.paper.title}, ${answer.paper.company}`, quote: answer.quote }) } }),
+  ...(plan && { plan: { text: summary(plan), costCents: plan.costCents, paper: `${plan.paper.title}, ${plan.paper.company}`, quote: plan.plan.quote } }),
+});

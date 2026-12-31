@@ -89,7 +89,7 @@ export function LedgerPage() {
             <Button size="sm" variant="ghost" aria-label={`Undo ${item.entry.name}`} onClick={() => undo(item.id)}>Undo</Button></li>)}</Log>
             : <Small>Mark a bill as paid and it appears here.</Small>}
         </Panel>
-        {book.decisions.length > 0 && <Panel aria-labelledby="decisions-title"><h2 id="decisions-title">Plans you approved</h2>
+        {book.decisions.length > 0 && <Panel aria-labelledby="decisions-title"><h2 id="decisions-title">Plans approved before the audit trail</h2>
           <Log>{book.decisions.map(item => <li key={item.id}><span>{item.text}</span><Small as="span">{longDay(item.date)}</Small></li>)}</Log></Panel>}
       </div>
     </Columns>

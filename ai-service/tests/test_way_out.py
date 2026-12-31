@@ -69,6 +69,12 @@ def test_bad_or_repeated_replies_get_one_retry(monkeypatch):
     assert way_out.next_step(request({**PLAN, "outcome": "fee_missing"}), "a").next.quote == "exact"
 
 
+def test_unusable_replies_are_counted_for_the_audit_trail(monkeypatch):
+    model(monkeypatch, "not a tool call", '{"tool": "list_items"}')
+    step = way_out.next_step(request(), "a")
+    assert step.next.tool == "list_items" and step.refused == 1
+
+
 def test_limits_apply_per_visitor_and_per_day(monkeypatch):
     monkeypatch.setattr(way_out, "VISITOR_STEPS", 2)
     monkeypatch.setattr(way_out, "DAILY_STEPS", 3)
@@ -92,7 +98,7 @@ def test_api(monkeypatch):
     model(monkeypatch, '{"tool":"list_items"}')
     client = TestClient(app)
     body = {"short": "payroll", "open": ["payroll", "hengda"], "steps": []}
-    assert client.post("/api/insights/way-out", json=body).json() == {"next": {"tool": "list_items"}, "reason": None}
+    assert client.post("/api/insights/way-out", json=body).json() == {"next": {"tool": "list_items"}, "reason": None, "refused": 0}
     assert client.post("/api/insights/way-out", json={**body, "balance": 5}).status_code == 422
 
 

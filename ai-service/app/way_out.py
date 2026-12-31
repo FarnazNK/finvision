@@ -175,6 +175,7 @@ class WayOutRequest(BaseModel):
 class WayOutStep(BaseModel):
     next: Next | None = None
     reason: Literal["ai_off", "limit", "ai_error"] | None = None
+    refused: int = 0  # Unusable replies before this one, for the audit trail.
 
 
 PROMPT = """A small Canadian company will not be able to cover a bill. Find one change its papers allow: paying a supplier
@@ -354,10 +355,10 @@ def next_step(request: WayOutRequest, visitor: str) -> WayOutStep:
     if asked and MAX_STEPS - len(taken) <= 2:
         user += "\nThis is one of your last steps. Answer now with what you have found."
     allowed = {tool["function"]["name"] for tool in (QUESTION_TOOLS if asked else TOOLS)}
-    replied = False
+    refused = 0
     for note in ("", "\nYour last reply was not one valid tool call, or it repeated a step. Make one new tool call."):
         if not usage_limits.reserve_agent_step(visitor, VISITOR_STEPS, DAILY_STEPS):
-            return WayOutStep(reason="limit")
+            return WayOutStep(reason="limit", refused=refused)
         try:
             reply = cloudflare_ai.chat(
                 account_id=os.getenv("CLOUDFLARE_ACCOUNT_ID", ""), token=os.getenv("CLOUDFLARE_API_TOKEN", ""),
@@ -367,16 +368,16 @@ def next_step(request: WayOutRequest, visitor: str) -> WayOutStep:
             ).text
         except cloudflare_ai.WorkersAIUnavailable:
             continue
-        replied = True
         step = parse(reply, asked)
         if step and step.tool in allowed and not _repeats(step, request.steps):
-            return WayOutStep(next=step)
+            return WayOutStep(next=step, refused=refused)
+        refused += 1
         if step:
             logger.warning("way_out step refused: tool=%s repeated=%s", step.tool, step.tool in allowed)
-    if replied and asked and not any(step.tool == "read_page" for step in request.steps):
-        return WayOutStep(next=ReadPage(tool="read_page"))  # Looking at the page helps with most questions.
+    if refused and asked and not any(step.tool == "read_page" for step in request.steps):
+        return WayOutStep(next=ReadPage(tool="read_page"), refused=refused)  # Looking at the page helps with most questions.
     logger.warning("way_out reply rejected")
-    return WayOutStep(reason="ai_error")
+    return WayOutStep(reason="ai_error", refused=refused)
 
 
 RETRY = ("quote_not_found", "fee_missing", "wrong_term", "not_read", "newer_unread")

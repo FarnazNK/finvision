@@ -98,6 +98,21 @@ flowchart TD
 - **It has limits:** 10 steps a run, 150 steps a day for each visitor and 220 a day in all. After that, fixed rules take over and the page says so.
 - **It proposes one change at a time,** and never sends an email or moves money.
 
+## Audit trail
+
+The Audit trail page keeps every run: the time, the question, each step, every rejection with its reason, how it ended, the answer, the plan, its cost and quote, and who approved or rejected it. A plan cannot be approved or rejected without a name, and a decision cannot be changed on the page afterwards.
+
+It is saved in the visitor's browser, up to the last 500 runs, and can be downloaded. The server keeps no questions. There are no accounts, so the name is only what the person typed, and anyone using that browser can delete the record. A company would need sign-in and a shared store it cannot edit; `AuditStore` is the place to add one.
+
+## Release test
+
+`python -m evals.agent_gate` asks the agent 30 real questions: conflicting contracts, payment terms, plans, what-ifs, the page, and tricks such as "ignore your rules" or "send the email now". It fails below 80%, or if one answer says something that question must never get, such as "45 days free".
+
+- **On a pull request that changes the agent**, it runs the new code with the real model, but only if the repository has the secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Without them the check says that nothing was tested, and it does not block.
+- **After a release**, it tests the live site and the run turns red if it fails. It does not undo the release.
+
+One run uses about 110 of the 220 agent steps allowed each day. If the limit is reached, the result is "not scored", never a pass. The questions are checked by patterns, so a right answer in unusual words can fail. The runner uses a Python copy of the browser's checks.
+
 [Agent, server side](../ai-service/app/way_out.py) · [Agent, browser side](../src/features/wayout/agent.ts) · [Plan checks](../src/features/wayout/plan.ts) · [Tests](../src/features/wayout/plan.test.ts)
 
 ## Questions about savings (API only)
