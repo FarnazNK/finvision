@@ -9,7 +9,6 @@ from typing import Literal
 
 import numpy as np
 from pydantic import BaseModel, Field, model_validator
-from scipy.optimize import brentq
 
 from .risk_engine import risk_report, RiskInputError
 from .schemas import RiskRequest
@@ -164,6 +163,8 @@ def performance_report(req: PerformanceRequest) -> dict:
     # A single sign change supports a unique root. Never choose arbitrarily
     # from multiple possible roots when flows alternate signs.
     if np.count_nonzero(signs[1:] != signs[:-1]) == 1:
+        from scipy.optimize import brentq  # slow to import, so only when needed
+
         def npv(log_rate):
             return float(np.dot(cf, np.exp(-log_rate * years)))
         lo, hi = -13., 13.

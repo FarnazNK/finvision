@@ -30,7 +30,7 @@ export function ApiMonitoringCard({observability,infrastructure}:{observability?
         <Stat label="95% answered within" value={ms(data.p95Ms)}/>
         <Stat label="Server error rate" value={data.errorRatePct===null?'—':data.errorRatePct.toFixed(2)+'%'}/>
       </Stats>
-      <Muted>{data.serverErrors} server errors and {data.clientErrors} rejected requests since {dateTime(data.firstObservation)}. Times do not include the trip over the internet.</Muted>
+      <Muted>{data.serverErrors} server errors and {data.clientErrors} rejected requests since {dateTime(data.firstObservation)}. Times do not include the trip over the internet or starting a server, which adds a few seconds after a quiet spell.</Muted>
       {data.requests>0?<TableScroll><table><thead><tr><th>24 hours ending</th><th>Requests</th><th>Average time</th><th>Server errors</th></tr></thead><tbody>
         {data.daily.map(day=><tr key={day.start}><td>{dateTime(day.end)}</td><td>{day.requests}</td><td>{ms(day.averageMs)}</td><td>{day.serverErrors}</td></tr>)}
       </tbody></table></TableScroll>:<Muted>No requests recorded yet.</Muted>}
@@ -53,7 +53,7 @@ export function GoalsCard({goals}:{goals?:Goals|null}){
     {goals?<TableScroll tabIndex={0} role="region" aria-label="Service goals"><table><thead><tr><th>Goal</th><th>Target</th><th>Now</th><th>Result</th></tr></thead><tbody>
       {goals.goals.map(goal=><tr key={goal.key}><td>{goal.name}</td><td>{goal.target}</td><td>{goal.now??'—'}</td><td><strong>{GOAL_STATUS[goal.status]}</strong></td></tr>)}
     </tbody></table></TableScroll>:<Muted>{goals===null?'Goals are not available right now.':'Loading goals…'}</Muted>}
-    <Muted>Checked every hour. A missed goal alerts the site owner. <a href="https://github.com/FarnazNK/finvision/blob/main/docs/on-call.md" target="_blank" rel="noopener noreferrer">How alerts work</a></Muted>
+    <Muted>The speed goal does not include the time to start a server after a quiet spell. Checked every hour. A missed goal alerts the site owner. <a href="https://github.com/FarnazNK/finvision/blob/main/docs/on-call.md" target="_blank" rel="noopener noreferrer">How alerts work</a></Muted>
   </Card>;
 }
 export function AiUsageCard({usage}:{usage?:AiUsage}){

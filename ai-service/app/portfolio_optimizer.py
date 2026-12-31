@@ -24,7 +24,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
-from scipy.optimize import linprog, minimize
 
 from .risk_engine import (
     TRADING_DAYS,
@@ -36,6 +35,12 @@ from .risk_engine import (
 )
 
 _TOL = 1e-7
+
+
+def _scipy():
+    """Slow to import, so only a request that optimizes pays for it."""
+    from scipy import optimize
+    return optimize
 
 
 class OptimizationError(RuntimeError):
@@ -128,7 +133,7 @@ def _feasible_start(symbols: Sequence[str], cons: PortfolioConstraints) -> np.nd
     for mask, lo, hi in cons.group_rows(symbols):
         a_ub += [mask, -mask]
         b_ub += [hi, -lo]
-    res = linprog(np.zeros(n), A_ub=np.array(a_ub) if a_ub else None,
+    res = _scipy().linprog(np.zeros(n), A_ub=np.array(a_ub) if a_ub else None,
                   b_ub=np.array(b_ub) if b_ub else None,
                   A_eq=np.ones((1, n)), b_eq=[1.0], bounds=cons.bounds(symbols), method="highs")
     if not res.success:
@@ -152,7 +157,7 @@ def _is_feasible(w: np.ndarray, symbols: Sequence[str], cons: PortfolioConstrain
 
 def _solve(fun, jac, start: np.ndarray, symbols: Sequence[str], cons: PortfolioConstraints,
            extra: Sequence[dict] = ()) -> np.ndarray:
-    res = minimize(fun, start, jac=jac, method="SLSQP", bounds=cons.bounds(symbols),
+    res = _scipy().minimize(fun, start, jac=jac, method="SLSQP", bounds=cons.bounds(symbols),
                    constraints=_linear_constraints(symbols, cons) + list(extra),
                    options={"ftol": 1e-15, "maxiter": 2000})
     w = np.asarray(res.x, dtype=float)
@@ -193,7 +198,7 @@ def max_return(mu: np.ndarray, symbols: Sequence[str],
     for mask, lo, hi in cons.group_rows(symbols):
         a_ub += [mask, -mask]
         b_ub += [hi, -lo]
-    res = linprog(-np.asarray(mu, dtype=float), A_ub=np.array(a_ub) if a_ub else None,
+    res = _scipy().linprog(-np.asarray(mu, dtype=float), A_ub=np.array(a_ub) if a_ub else None,
                   b_ub=np.array(b_ub) if b_ub else None, A_eq=np.ones((1, n)), b_eq=[1.0],
                   bounds=cons.bounds(symbols), method="highs")
     if not res.success:

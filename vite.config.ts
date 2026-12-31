@@ -32,7 +32,6 @@ export default defineConfig({
         manualChunks: {
           react: ['react', 'react-dom', 'react-router-dom'],
           state: ['zustand', 'immer', 'zod'],
-          charts: ['recharts'],
         },
       },
     },
