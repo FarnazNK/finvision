@@ -408,7 +408,9 @@ def next_step(request: WayOutRequest, visitor: str) -> WayOutStep:
                 repeated = True
                 note = f"\nYou already took this step, and its result is above: {step.model_dump_json()} Choose a different step."
                 unread = [key for key in PAPERS if not any(old.tool == "read_document" and old.document == key for old in request.steps)]
-                if unread:
+                if asked and request.steps:
+                    note += " If you have read what settles the question, answer now."
+                elif unread:
                     note += f" You have not read: {', '.join(unread)}."
     if replied and asked and not any(step.tool == "read_page" for step in request.steps):
         return WayOutStep(next=ReadPage(tool="read_page"))  # Looking at the page helps with most questions.

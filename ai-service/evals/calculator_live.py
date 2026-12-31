@@ -77,7 +77,7 @@ def run_case(client: httpx.Client, case: dict, calc: Calculator) -> dict:
     else:
         ok, why = score(case, answer)
     return {"id": case["id"], "q": case["q"], "found_live": case.get("found_live", False), "passed": ok,
-            "why": why or stopped, "steps": len(visit.taken) + (answer is not None and not searching), "trail": visit.trail,
+            "why": "" if ok else why or stopped, "steps": len(visit.taken) + (answer is not None and not searching), "trail": visit.trail,
             "answer": answer["text"] if answer else ""}
 
 

@@ -254,6 +254,12 @@ def test_a_repeated_step_is_named_and_does_not_end_the_run(monkeypatch):
     step = way_out.next_step(request({"tool": "search_documents", "query": "delay supplier"}), "a")
     assert step.next.tool == "list_items" and step.reason is None
     assert "You already took this step" in seen[1]["user"] and "hengda-amendment" in seen[1]["user"]
+    # A question that is already settled gets answered instead of searched again.
+    maple = '{"tool":"search_documents","query":"Maple Ridge"}'
+    seen = model(monkeypatch, maple, '{"tool":"answer","text":"No."}')
+    asked = ask("Can Maple Ridge pay us early?", {"tool": "read_document", "document": "maple-email"}, {"tool": "search_documents", "query": "Maple Ridge"})
+    assert way_out.next_step(asked, "a").next.tool == "answer"
+    assert "answer now" in seen[1]["user"] and "You have not read" not in seen[1]["user"]
     # Only once: a model that is still stuck after that has failed.
     model(monkeypatch, again, again)
     stuck = request({"tool": "search_documents", "query": "delay supplier"}, {"tool": "list_items"})
