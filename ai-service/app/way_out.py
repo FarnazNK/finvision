@@ -47,7 +47,8 @@ OUTCOMES = {
     "outside_period": "Rejected. The new date is in the past or after the period being checked.",
 }
 ANSWER_OUTCOMES = {
-    "nothing_checked": "Rejected. Use the tools before you answer about this company. A general answer may not name its companies.",
+    "nothing_checked": "Rejected. Use the tools before you answer about this company, and answer with basis \"company\". "
+                       "You cannot see amounts: the page's day-by-day table shows each one in Canadian dollars.",
     "quote_needed": "Rejected. You read papers, so quote the sentence that supports the answer.",
     "not_read": "Rejected. Read that document first.",
     "newer_unread": "Rejected. A newer signed document of that company exists. Read it first.",
@@ -265,7 +266,7 @@ def search(query: str) -> list[dict]:
 def observe(step, request: WayOutRequest):
     if isinstance(step, ListItems):
         return [{"item": key, "company": ITEMS[key]["name"], "type": "bill" if ITEMS[key]["type"] == "bill" else "customer payment",
-                 "due_in_days": ITEMS[key]["days"], **({"repeats": ITEMS[key]["repeat"]} if "repeat" in ITEMS[key] else {}),
+                 "due_in_days": ITEMS[key]["days"], "currency": ITEMS[key]["currency"], **({"repeats": ITEMS[key]["repeat"]} if "repeat" in ITEMS[key] else {}),
                  "papers": [paper["id"] for paper in PAPERS.values() if paper["item"] == key],
                  **({"problem": "the company is short when this bill is paid"} if key == request.short else {})}
                 for key in ITEMS if key in request.open]
@@ -286,7 +287,17 @@ def observe(step, request: WayOutRequest):
                 else "every bill is covered",
                 "placeholders": PLACEHOLDERS | (SHORT_PLACEHOLDERS if step.short else {})}
     if isinstance(step, TestedScenario):
-        return {"result": "every bill is covered"} if step.short is None else {"result": "short", "when_paying": step.short}
+        if step.short is None and request.short is None:
+            return {"result": "every bill is covered"}
+        res = {"result": "every bill is covered"} if step.short is None else {"result": "short", "when_paying": step.short}
+        res["short_without_change"] = request.short
+        if step.short is not None:  # A change that removes the shortfall did not cause one.
+            res["caused_by_change"] = request.short != step.short
+        if step.late_customer in ITEMS:
+            short_item = request.short or step.short
+            if short_item:
+                res["late_customer_pays_after_shortfall"] = ITEMS[step.late_customer]["days"] > ITEMS[short_item]["days"]
+        return res
     if request.question and isinstance(step, TestedPlan) and step.outcome == "covered":
         return "Accepted. Every bill is now covered. If you read another paper with a term that could also work, test it. Otherwise answer now."
     return (ANSWER_OUTCOMES if isinstance(step, RejectedAnswer) else OUTCOMES)[step.outcome]

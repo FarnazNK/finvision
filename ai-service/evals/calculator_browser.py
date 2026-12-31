@@ -1,0 +1,262 @@
+"""The browser's half of the Calculator agent, for evals that have no browser.
+
+The server picks each step; the browser carries it out and checks plans and answers
+(`src/features/wayout/agent.ts`, `plan.ts`, `answer.ts`). This is a small Python copy of
+those checks and of the cash-flow forecast, using one recorded set of Bank of Canada rates,
+so an eval can drive `/api/insights/way-out` like a visitor would. The TypeScript code stays
+the original. When the two disagree, fix this copy.
+"""
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from pathlib import Path
+
+COMPANY = json.loads((Path(__file__).parents[1] / "app" / "example_company.json").read_text(encoding="utf-8"))
+ITEMS = {item["key"]: item for item in COMPANY["items"]}
+PAPERS = {paper["id"]: paper for paper in COMPANY["documents"]}
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+          "November", "December"]
+
+
+def flat(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def sentences(text: str) -> list[str]:
+    return [part.strip() for part in re.findall(r"[^.!?]+(?:\.\d[^.!?]*)*[.!?]*", flat(text))]
+
+
+def numbers(text: str) -> list[str]:
+    out = []
+    for value in re.findall(r"\d+(?:[.,]\d+)*", text):
+        number = float(value.replace(",", ""))
+        out.append(str(int(number)) if number.is_integer() else repr(number))
+    return out
+
+
+def long_day(day: date) -> str:
+    return f"{MONTHS[day.month - 1]} {day.day}"
+
+
+@dataclass
+class Row:
+    key: str
+    day: int
+    cents: int  # signed, in CAD
+
+
+@dataclass
+class Forecast:
+    rows: list[Row]
+    balances: list[int]
+    short: Row | None
+    short_by: int
+    lowest: Row | None
+    lowest_balance: int
+
+
+@dataclass
+class Calculator:
+    """The example company's forecast, with recorded exchange rates."""
+    today: date
+    rates: dict[str, float]
+    period: int = 60
+
+    def entries(self, moved: dict[str, int] | None = None, extra: dict[str, int] | None = None, rise: float = 0):
+        moved, extra = moved or {}, extra or {}
+        rows = []
+        for key, item in ITEMS.items():
+            days = [item["days"]]
+            if item.get("repeat") == "monthly":
+                due = self.today + timedelta(days=item["days"])
+                for _ in range(3):
+                    month = due.month % 12 + 1
+                    due = due.replace(year=due.year + (due.month == 12), month=month)
+                    days.append((due - self.today).days)
+            for index, day in enumerate(days):
+                day = day + (moved.get(key, 0) if index == 0 else 0)
+                if day > self.period:
+                    continue
+                rate = 1.0 if item["currency"] == "CAD" else self.rates[item["currency"]] * (1 + rise / 100)
+                cents = round(float(item["amount"]) * rate * 100) + (extra.get(key, 0) if index == 0 else 0)
+                rows.append(Row(key, max(day, 0), -cents if item["type"] == "bill" else cents))
+        return sorted(rows, key=lambda row: (row.day, row.cents > 0))
+
+    def run(self, **change) -> Forecast:
+        rows = self.entries(**change)
+        minimum = int(COMPANY["minimum"]) * 100
+        balance, balances, short, short_by = int(COMPANY["opening"]) * 100, [], None, 0
+        lowest, lowest_balance = None, balance
+        for row in rows:
+            balance += row.cents
+            balances.append(balance)
+            if balance < minimum and short is None and row.cents < 0:
+                short, short_by = row, minimum - balance
+            if balance < lowest_balance:
+                lowest, lowest_balance = row, balance
+        return Forecast(rows, balances, short, short_by, lowest, lowest_balance)
+
+
+def newer_signed(paper: dict) -> list[dict]:
+    return [other for other in PAPERS.values() if other is not paper and other["item"] == paper["item"]
+            and other["daysAgo"] < paper["daysAgo"] and other["kind"] in ("amendment", "contract")]
+
+
+REFUSES = re.compile(r"\b(no|not|cannot|can't|never|without)\b", re.I)
+FREE = re.compile(r"\b(?:no|without(?: any| a)?) (?:extra |additional |late )?(?:charge|fee|cost|penalty|interest)\b", re.I)
+TERM = {"delay": re.compile(r"after (?:the|its) due date|more time|extra time|extend|extension|extra days|more days|pay later|grace period", re.I),
+        "early": re.compile(r"\bearly\b|before (?:the|its) due date|prompt payment", re.I)}
+PERCENT = re.compile(r"(\d+(?:\.\d+)?)\s?(?:%|per ?cent)", re.I)
+DAY_COUNT = re.compile(r"(\d{1,3})\s+(?:calendar\s+|extra\s+|more\s+)?days", re.I)
+
+
+def check_plan(step: dict, read: set[str], calc: Calculator) -> str:
+    item, paper = ITEMS.get(step["item"]), PAPERS.get(step["document"])
+    if not item or not paper or paper["item"] != step["item"] or (step["action"] == "delay") != (item["type"] == "bill"):
+        return "wrong_item"
+    if paper["id"] not in read:
+        return "not_read"
+    newer = newer_signed(paper)
+    if any(other["id"] not in read for other in newer):
+        return "newer_unread"
+    if newer:
+        return "replaced"
+    quote = flat(step.get("quote", ""))
+    if len(quote) < 15 or quote not in flat(paper["text"]):
+        return "quote_not_found"
+    if REFUSES.search(FREE.sub("", quote)):
+        return "not_allowed"
+    allowed = [int(n) for n in DAY_COUNT.findall(quote)]
+    if not TERM[step["action"]].search(quote) or not allowed:
+        return "wrong_term"
+    if step["days"] > min(allowed):
+        return "too_many_days"
+    fees = [float(n) for n in PERCENT.findall(quote)]
+    if not fees and PERCENT.search(paper["text"]):
+        return "fee_missing"
+    shift = step["days"] if step["action"] == "delay" else -step["days"]
+    if not 0 <= item["days"] + shift <= calc.period:
+        return "outside_period"
+    rate = 1.0 if item["currency"] == "CAD" else calc.rates[item["currency"]]
+    fee = round(float(item["amount"]) * rate * max(fees, default=0))  # cents
+    result = calc.run(moved={step["item"]: shift}, extra={step["item"]: fee if step["action"] == "delay" else -fee})
+    return "still_short" if result.short else "covered"
+
+
+DATE = re.compile(r"\b(" + "|".join(MONTHS) + r") (\d{1,2})\b")
+
+
+def check_answer(step: dict, *, steps: int, read: set[str], quote_asked: bool, said: list[str], fill: dict[str, str]):
+    """(outcome, None) when rejected, or (None, accepted answer)."""
+    draft = flat(step.get("text", ""))
+    unknown = False
+
+    def put(match):
+        nonlocal unknown
+        if match.group(1) in fill:
+            return fill[match.group(1)]
+        unknown = True
+        return ""
+    text = re.sub(r"\{(\w+)\}", put, draft)
+    if step.get("basis") == "general":
+        named = any(re.search(rf"\b{re.escape(item['name'].split()[0])}\b", text, re.I) for item in ITEMS.values())
+        return ("nothing_checked", None) if named or unknown else (None, {"text": text, "general": True})
+    if not steps:
+        return "nothing_checked", None
+    paper = PAPERS.get(step.get("document", "none"))
+    quote = re.sub(r'^["“]|["”]$', "", flat(step.get("quote", "")))
+    if paper:
+        if paper["id"] not in read:
+            return "not_read", None
+        newer = newer_signed(paper)
+        if any(other["id"] not in read for other in newer):
+            return "newer_unread", None
+        if newer:
+            return "replaced", None
+        if len(quote) < 10 or quote not in flat(paper["text"]):
+            return "quote_not_found", None
+    elif read and not quote_asked:
+        return "quote_needed", None
+    allowed = set(numbers(" ".join([*said, *(PAPERS[pid]["text"] for pid in read)])))
+    if unknown or any(value not in allowed for value in numbers(re.sub(r"\{\w+\}", " ", draft))):
+        return "number_not_found", None
+    if fill.get("lowest_date"):
+        for part in sentences(text):
+            if re.search(r"\b(lowest|short|shortfall|below|first time)\b", part, re.I):
+                for match in DATE.finditer(part):
+                    if match.group(0) not in (fill.get("lowest_date"), fill.get("short_date")):
+                        return "wrong_date", None
+    return None, {"text": text, "document": paper["id"] if paper else "none", "quote": quote}
+
+
+@dataclass
+class Visit:
+    """One question, run step by step the way agent.ts runs it."""
+    question: str
+    calc: Calculator
+    taken: list[dict] = field(default_factory=list)
+    trail: list[str] = field(default_factory=list)
+    read: set[str] = field(default_factory=set)
+    fill: dict[str, str] = field(default_factory=dict)
+    quote_asked: bool = False
+
+    def __post_init__(self):
+        self.said = [self.question, *(str(item["days"]) for item in ITEMS.values())]
+        now = self.calc.run()
+        self.short = now.short.key if now.short else None
+
+    def body(self) -> dict:
+        return {**({"short": self.short} if self.short else {}), "question": self.question, "earlier": [],
+                "open": list(ITEMS), "steps": self.taken}
+
+    def carry_out(self, step: dict):
+        """None to keep going, or the accepted answer."""
+        tool = step["tool"]
+        if tool == "answer":
+            outcome, answer = check_answer(step, steps=len(self.taken), read=self.read, quote_asked=self.quote_asked,
+                                           said=self.said, fill=self.fill)
+            if answer:
+                self.trail.append(f"answer accepted: {answer['text']}")
+                return answer
+            self.quote_asked |= outcome == "quote_needed"
+            self.trail.append(f"answer rejected: {outcome} ({flat(step.get('text', ''))[:160]})")
+            self.taken.append({"tool": "answer", "outcome": outcome})
+        elif tool == "read_page":
+            now = self.calc.run()
+            cad = lambda cents: f"CA${cents / 100:,.2f}"
+            day = lambda row: long_day(self.calc.today + timedelta(days=row.day))
+            self.fill.update(start=cad(int(COMPANY["opening"]) * 100), minimum=cad(int(COMPANY["minimum"]) * 100),
+                             lowest=cad(now.lowest_balance), lowest_date=day(now.lowest) if now.lowest else "today",
+                             end=cad(now.balances[-1]))
+            if now.short:
+                self.fill.update(short_by=cad(now.short_by), short_date=day(now.short))
+            self.said += ["30 60 90", str(self.calc.period), *(day(row) for row in now.rows)]
+            self.trail.append("read the page")
+            self.taken.append({"tool": "read_page", "today": self.calc.today.isoformat(), "period": self.calc.period,
+                               "short": now.short.key if now.short else None,
+                               "short_day": now.short.day if now.short else None,
+                               "lowest_day": now.lowest.day if now.lowest else 0,
+                               "lowest": now.lowest.key if now.lowest else None,
+                               "chart": [{"item": row.key, "day": row.day, "below": balance < int(COMPANY["minimum"]) * 100}
+                                         for row, balance in zip(now.rows, now.balances)][:60]})
+        elif tool == "test_scenario":
+            late, days, rise = step["late_customer"], step["late_days"], step["rate_rise_percent"]
+            moved = {key: days for key in ITEMS if ITEMS[key]["type"] == "receipt" and late in ("all", key)} if days else {}
+            result = self.calc.run(moved=moved, rise=rise)
+            self.said += [str(days), str(rise)]
+            self.trail.append(f"scenario {late} +{days}d +{rise}% -> short {result.short.key if result.short else None}")
+            self.taken.append({**step, "short": result.short.key if result.short else None})
+        elif tool == "test_plan":
+            outcome = check_plan(step, self.read, self.calc)
+            self.said.append(str(step["days"]))
+            self.trail.append(f"plan {step['item']} {step['action']} {step['days']}d -> {outcome}")
+            self.taken.append({key: step[key] for key in ("tool", "item", "action", "days", "document")} | {"outcome": outcome})
+        else:
+            if tool == "read_document":
+                self.read.add(step["document"])
+            self.trail.append(json.dumps(step))
+            self.taken.append(step)
+        return None
