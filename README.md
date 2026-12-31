@@ -21,12 +21,13 @@ Most LLM demos display whatever the model writes. FinVision treats the model as 
 - **Enforced document precedence.** A newer signed contract overrides an older email in code — the model cannot argue around it.
 - **Tested action plans.** Candidate payment changes are run through the calculator; any plan that still leaves a bill uncovered is rejected.
 - **Privacy by architecture.** Invoice photos are read locally in the browser with no uploads, and user-entered bills are never sent to the AI.
-- **Safe failure modes.** Daily caps, input guardrails, a circuit breaker, and a kill switch protect the backend. When AI is unavailable, fixed rules take over and tell the user.
+- **Safe failure modes.** Daily caps, input guardrails, a circuit breaker, and a kill switch protect the backend. When AI is unavailable, the page says so, and fixed rules take over the search for a way out.
 
 ## What it does
 
 - **Multi-step AI agent:** answers questions about the page, chart, or example company by searching documents, reading amendments, and running the calculator.
 - **Find a way out:** when a bill leaves a shortfall, searches conflicting contracts and emails for an allowed payment change, verifies the new balance in code, and drafts an email for human approval (never sends anything).
+- **Audit trail:** records every agent step, every rejection with its reason, and who approved or rejected the plan. Saved in the visitor's browser and downloadable.
 - **On-device invoice reader:** extracts invoice fields from photos and scans directly in the browser.
 - **Cash-flow calculator & currency risk:** checks foreign bills against a CAD budget across 18 currencies, with Python and kdb+/q cross-checks.
 
@@ -44,7 +45,7 @@ flowchart LR
 2. **Calculate** in deterministic code using Bank of Canada rates to find the first shortfall.
 3. **Investigate** on the example company with the AI agent searching papers, reading contracts, and testing candidate plans.
 4. **Verify** exact quotes, numbers, document order, and the resulting balance in code. Anything that fails is rejected.
-5. **Approve** the plan, cost, quote, and draft email yourself. Nothing is sent or moved automatically.
+5. **Approve or reject** the plan, cost, quote, and draft email under your name. Nothing is sent or moved automatically.
 
 Deep dive: [how the AI works](docs/financial-ai.md) · [agent reliability](docs/financial-agent-reliability.md).
 
@@ -59,7 +60,7 @@ Deep dive: [how the AI works](docs/financial-ai.md) · [agent reliability](docs/
 | Browser tests across six screen sizes | Passed |
 | Python vs. kdb+/q FX cross-check | 6 of 6 |
 
-The multi-step agent has its own release test: 30 real questions, including conflicting contracts and trick questions. It needs 80%, and one unsafe answer blocks it. [CI runs](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml) · [Live AI scores](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml)
+The multi-step agent has its own release test: 30 real questions, including conflicting contracts and trick questions. It needs 80%, and one unsafe answer fails it. It runs on the live site after each agent change, and before release when the repository has the AI keys. No full score yet. [CI runs](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml) · [Live AI scores](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml) · [Agent release test](https://github.com/FarnazNK/finvision/actions/workflows/agent-release-test.yml)
 
 ## Key files
 
