@@ -60,9 +60,9 @@ export function CurrencyRiskPage() {
       {failed ? <Row><Problem>Bank of Canada rates could not be loaded.</Problem><Button size="sm" variant="secondary" onClick={retry}>Try again</Button></Row>
         : !table.length ? <Small role="status">Loading rates…</Small>
         : <Scroll tabIndex={0} role="region" aria-label="Currency risk figures"><table>
-          <thead><tr><th>Currency</th><th>Latest rate</th><th>Over the period</th><th>Largest drop</th><th>Largest rise</th><th>Volatility / yr</th><th className="text">kdb+/q</th></tr></thead>
+          <thead><tr><th>Currency</th><th>Latest rate</th><th>Over the period</th><th>Largest drop</th><th>Largest rise</th><th>Volatility / yr</th>{checked && <th className="text">kdb+/q</th>}</tr></thead>
           <tbody>{table.map(({ code, figures }) => <tr key={code}><td><strong>{code}</strong> {CURRENCY_NAMES[code]}</td><td>{figures.latest}</td><td>{signed(figures.change)}</td>
-            <td>{percent(figures.drop)}</td><td>{percent(figures.rise)}</td><td>{percent(figures.vol)}</td><td className="text">{status(code)}</td></tr>)}</tbody>
+            <td>{percent(figures.drop)}</td><td>{percent(figures.rise)}</td><td>{percent(figures.vol)}</td>{checked && <td className="text">{status(code)}</td>}</tr>)}</tbody>
         </table></Scroll>}
       <Small>Volatility is the sample deviation of daily returns, scaled to 252 trading days. The past does not predict what rates will do.</Small>
     </Panel>

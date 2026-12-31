@@ -23,3 +23,7 @@ def test_a_visit_records_steps_like_the_browser():
     visit = Visit("What if Northwind pays 14 days late?", Calculator(date(2026, 12, 29), RATES))
     visit.carry_out({"tool": "test_scenario", "late_customer": "northwind", "late_days": 14, "rate_rise_percent": 0})
     assert visit.taken[-1]["short"] == "payroll" and visit.body()["short"] == "payroll"
+    old = {"tool": "answer", "text": "You are short when paying Payroll.", "basis": "company"}
+    assert visit.carry_out(old) is None and visit.taken[-1]["outcome"] == "test_left_out"
+    new = {**old, "text": "You are {test1_short_by} short on {test1_short_date}, when paying Payroll."}
+    assert visit.carry_out(new)["text"] == "You are CA$2,828.90 short on January 14, when paying Payroll."

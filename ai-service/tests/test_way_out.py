@@ -155,7 +155,7 @@ def test_a_question_gets_its_own_tools_and_a_final_answer(monkeypatch):
     sent = json.loads(seen[0]["user"])
     assert sent["question"] == "Which supplier lets me pay later?"
     # Scenario results also say whether the change caused the shortfall (tests/test_way_out_eval_cases.py).
-    assert {"result": "short", "when_paying": "payroll"}.items() <= sent["steps_taken"][0]["result"].items()
+    assert {"result": "short", "when_paying": "Payroll"}.items() <= sent["steps_taken"][0]["result"].items()
     assert sent["steps_taken"][1]["result"].startswith("Rejected")
     names = [tool["function"]["name"] for tool in seen[0]["tools"]]
     assert "test_scenario" in names and "answer" in names and "finish" not in names

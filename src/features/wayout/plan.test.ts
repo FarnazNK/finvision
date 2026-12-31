@@ -125,11 +125,25 @@ it('answers a free question with a checked quote, after its wrong answers are re
 
 it('combines what-ifs, and code writes the figures', async () => {
   const sent = replyWith({ tool: 'test_scenario', late_customer: 'northwind', late_days: 14, rate_rise_percent: 5 },
-    { tool: 'answer', text: 'You would be short when paying payroll, even before Northwind pays.', document: 'none', quote: '' });
+    { tool: 'answer', text: 'You would be short when paying payroll, by {test1_short_by} on {test1_short_date}, even before Northwind pays.', document: 'none', quote: '' });
   const { answer, calculations } = await ask('What if Northwind pays 2 weeks late and rates rise 5%?');
-  expect(answer?.text).toContain('short');
+  expect(answer?.text).toContain('short when paying payroll, by CA$4,053.51 on January 13, 2027');
   expect(calculations).toEqual([{ title: 'Northwind Retail pays 14 days late and exchange rates rise 5%', result: 'Short by CA$4,053.51 on January 13, 2027, when paying Payroll.' }]);
   expect(sent[1].steps[0]).toMatchObject({ tool: 'test_scenario', short: 'payroll' });
+});
+
+it('rejects an answer that skips the what-if result or blames the wrong bill', async () => {
+  const say = (text: string, basis = 'company') => ({ tool: 'answer', text, document: 'none', quote: '', basis });
+  const sent = replyWith({ tool: 'read_page' }, { tool: 'test_scenario', late_customer: 'all', late_days: 30, rate_rise_percent: 0 },
+    say('You would be short when paying Payroll, by {short_by} on {short_date}.'),
+    say("You would be short by the amount shown in the chart's placeholder when paying Hengda."),
+    say('You would run short.', 'general'),
+    say('You would be {test1_short_by} short on {test1_short_date}, when paying Hengda.'));
+  const { answer, calculations } = await ask('What if every customer pays 30 days late?');
+  expect(sent[5].steps.slice(2).map(step => step.outcome)).toEqual(['test_left_out', 'placeholder_named', 'test_left_out']);
+  const [, by, day] = /^Short by (\S+) on (.+), when paying Hengda/.exec(calculations[1].result) ?? [];
+  expect(answer?.text).toBe(`You would be ${by} short on ${day}, when paying Hengda.`);
+  expect(JSON.stringify(sent)).not.toContain(by.slice(3));
 });
 
 it('shows no answer when the AI stops early', async () => {

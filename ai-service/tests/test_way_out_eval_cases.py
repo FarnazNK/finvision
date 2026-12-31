@@ -21,7 +21,7 @@ def observed(req):
 # northwind_late: the answer blamed Northwind for a shortfall that happens anyway.
 def test_a_scenario_says_when_the_shortfall_happens_without_the_change():
     result = observed(request(scenario()))
-    assert result["result"] == "short" and result["when_paying"] == "payroll"
+    assert result["result"] == "short" and result["when_paying"] == "Payroll"
     assert result["short_without_change"] == "payroll"
     assert result["caused_by_change"] is False
 
@@ -39,7 +39,16 @@ def test_a_scenario_that_creates_a_shortfall_says_so():
     result = observed(request(scenario("northwind", short="brandt"), short=None))
     assert result["short_without_change"] is None and result["caused_by_change"] is True
     covered = observed(request(scenario("northwind", short=None), short=None))
-    assert covered == {"result": "every bill is covered"}
+    assert covered["result"] == "every bill is covered" and list(covered["placeholders"]) == ["{test1_lowest}", "{test1_lowest_date}"]
+
+
+# all_late: the answer blamed Payroll and gave no amount, because a what-if came back without its own figures.
+def test_each_what_if_offers_its_own_figures_and_names_the_bill():
+    req = request(scenario("northwind"), scenario("all", 30, short="hengda"), question="What if everyone pays 30 days late?")
+    assert "{test1_short_by}" in way_out.observe(req.steps[0], req)["placeholders"]
+    last = observed(req)
+    assert last["when_paying"] == "Hengda Components (Shenzhen)" and last["caused_by_change"] is True
+    assert list(last["placeholders"])[:2] == ["{test2_short_by}", "{test2_short_date}"]
 
 
 # osaka_cad: the model saw no currency, answered "general" while naming Osaka, and was rejected three times.

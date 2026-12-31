@@ -149,7 +149,8 @@ def check_plan(step: dict, read: set[str], calc: Calculator) -> str:
 DATE = re.compile(r"\b(" + "|".join(MONTHS) + r") (\d{1,2})\b")
 
 
-def check_answer(step: dict, *, steps: int, read: set[str], quote_asked: bool, said: list[str], fill: dict[str, str]):
+def check_answer(step: dict, *, steps: int, read: set[str], quote_asked: bool, said: list[str], fill: dict[str, str],
+                 test: tuple[str, str | None] | None = None):
     """(outcome, None) when rejected, or (None, accepted answer)."""
     draft = flat(step.get("text", ""))
     unknown = False
@@ -161,7 +162,11 @@ def check_answer(step: dict, *, steps: int, read: set[str], quote_asked: bool, s
         unknown = True
         return ""
     text = re.sub(r"\{(\w+)\}", put, draft)
+    if re.search(r"\bplaceholders?\b", text, re.I):
+        return "placeholder_named", None
     if step.get("basis") == "general":
+        if test:
+            return "test_left_out", None
         named = any(re.search(rf"\b{re.escape(item['name'].split()[0])}\b", text, re.I) for item in ITEMS.values())
         return ("nothing_checked", None) if named or unknown else (None, {"text": text, "general": True})
     if not steps:
@@ -183,11 +188,15 @@ def check_answer(step: dict, *, steps: int, read: set[str], quote_asked: bool, s
     allowed = set(numbers(" ".join([*said, *(PAPERS[pid]["text"] for pid in read)])))
     if unknown or any(value not in allowed for value in numbers(re.sub(r"\{\w+\}", " ", draft))):
         return "number_not_found", None
-    if fill.get("lowest_date"):
+    about_test = not paper or re.search(r"\b(short|shortfall|below|lowest|cover(ed)?|enough)\b", text, re.I)
+    if test and test[1] and about_test and not (re.search(rf"\b{re.escape(test[1].split()[0])}\b", text, re.I) and f"{{{test[0]}short_" in draft):
+        return "test_left_out", None
+    if fill:
+        dates = [value for key, value in fill.items() if key.endswith("_date")]
         for part in sentences(text):
             if re.search(r"\b(lowest|short|shortfall|below|first time)\b", part, re.I):
                 for match in DATE.finditer(part):
-                    if match.group(0) not in (fill.get("lowest_date"), fill.get("short_date")):
+                    if match.group(0) not in dates:
                         return "wrong_date", None
     return None, {"text": text, "document": paper["id"] if paper else "none", "quote": quote}
 
@@ -202,11 +211,21 @@ class Visit:
     read: set[str] = field(default_factory=set)
     fill: dict[str, str] = field(default_factory=dict)
     quote_asked: bool = False
+    tests: int = 0
+    test: tuple[str, str | None] | None = None
 
     def __post_init__(self):
         self.said = [self.question, *(str(item["days"]) for item in ITEMS.values())]
         now = self.calc.run()
         self.short = now.short.key if now.short else None
+
+    def figures(self, result: Forecast, prefix: str = "") -> dict[str, str]:
+        def day(row):
+            return long_day(self.calc.today + timedelta(days=row.day)) if row else "today"
+        out = {f"{prefix}lowest": f"CA${result.lowest_balance / 100:,.2f}", f"{prefix}lowest_date": day(result.lowest)}
+        if result.short:
+            out |= {f"{prefix}short_by": f"CA${result.short_by / 100:,.2f}", f"{prefix}short_date": day(result.short)}
+        return out
 
     def body(self) -> dict:
         return {**({"short": self.short} if self.short else {}), "question": self.question, "earlier": [],
@@ -217,7 +236,7 @@ class Visit:
         tool = step["tool"]
         if tool == "answer":
             outcome, answer = check_answer(step, steps=len(self.taken), read=self.read, quote_asked=self.quote_asked,
-                                           said=self.said, fill=self.fill)
+                                           said=self.said, fill=self.fill, test=self.test)
             if answer:
                 self.trail.append(f"answer accepted: {answer['text']}")
                 return answer
@@ -229,10 +248,7 @@ class Visit:
             cad = lambda cents: f"CA${cents / 100:,.2f}"
             day = lambda row: long_day(self.calc.today + timedelta(days=row.day))
             self.fill.update(start=cad(int(COMPANY["opening"]) * 100), minimum=cad(int(COMPANY["minimum"]) * 100),
-                             lowest=cad(now.lowest_balance), lowest_date=day(now.lowest) if now.lowest else "today",
-                             end=cad(now.balances[-1]))
-            if now.short:
-                self.fill.update(short_by=cad(now.short_by), short_date=day(now.short))
+                             end=cad(now.balances[-1]), **self.figures(now))
             self.said += ["30 60 90", str(self.calc.period), *(day(row) for row in now.rows)]
             self.trail.append("read the page")
             self.taken.append({"tool": "read_page", "today": self.calc.today.isoformat(), "period": self.calc.period,
@@ -247,6 +263,10 @@ class Visit:
             moved = {key: days for key in ITEMS if ITEMS[key]["type"] == "receipt" and late in ("all", key)} if days else {}
             result = self.calc.run(moved=moved, rise=rise)
             self.said += [str(days), str(rise)]
+            self.tests += 1
+            prefix = f"test{self.tests}_"
+            self.test = (prefix, ITEMS[result.short.key]["name"] if result.short else None)
+            self.fill |= self.figures(result, prefix)
             self.trail.append(f"scenario {late} +{days}d +{rise}% -> short {result.short.key if result.short else None}")
             self.taken.append({**step, "short": result.short.key if result.short else None})
         elif tool == "test_plan":

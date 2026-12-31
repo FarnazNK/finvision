@@ -52,6 +52,8 @@ const ANSWER_TEXT: Record<AnswerOutcome, string> = {
   replaced: OUTCOME_TEXT.replaced,
   quote_not_found: OUTCOME_TEXT.quote_not_found,
   wrong_date: 'Rejected: it gave the wrong date for the lowest point or the shortfall.',
+  test_left_out: 'Rejected: it did not report what the what-if showed.',
+  placeholder_named: 'Rejected: it did not write the amount.',
   number_not_found: 'Rejected: it used a number it was not given.',
 };
 
@@ -75,6 +77,8 @@ export async function runAgent(facts: Facts, goal: { shortId?: string; question?
   const said = [question ?? '', ...earlier.flatMap(turn => [turn.question, turn.answer]), ...facts.entries.map(entry => String(Math.round((Date.parse(entry.due) - Date.parse(facts.today)) / 86400000)))];
   let answer: Answer | undefined;
   let quoteAsked = false;
+  let tests = 0;
+  let test: { prefix: string; bill?: string } | undefined;
   const trail: Trail[] = [];
   const taken: object[] = [];
   const read = new Set<string>();
@@ -102,7 +106,7 @@ export async function runAgent(facts: Facts, goal: { shortId?: string; question?
     if (!next) { stopped = step.reason ?? 'ai_error'; break; }
     if (next.tool === 'finish') break;
     if (next.tool === 'answer') {
-      const checked = checkAnswer(next, { companies: facts.entries.map(entry => entry.name), documents: facts.documents, read, steps: taken.length, quoteAsked, said, fill });
+      const checked = checkAnswer(next, { companies: facts.entries.map(entry => entry.name), documents: facts.documents, read, steps: taken.length, quoteAsked, said, fill, test });
       if ('answer' in checked) { answer = checked.answer; break; }
       quoteAsked ||= checked.outcome === 'quote_needed';
       show({ text: 'Wrote an answer', result: ANSWER_TEXT[checked.outcome] });
@@ -131,9 +135,13 @@ export async function runAgent(facts: Facts, goal: { shortId?: string; question?
       const who = late === 'all' ? 'every customer' : facts.entries.find(item => keyOf(item.id) === late)?.name ?? late;
       const title = [isLate && `${who} pays ${days} days late`, percent > 0 && `exchange rates rise ${percent}%`].filter(Boolean).join(' and ') || 'things as they stand';
       said.push(String(days), String(percent));
+      const { short, lowest } = result;
+      test = { prefix: `test${++tests}_`, bill: short?.entry?.name };
+      Object.assign(fill, { [`${test.prefix}lowest`]: cad(lowest.balance), [`${test.prefix}lowest_date`]: longDay(lowest.date),
+        ...(short?.entry && { [`${test.prefix}short_by`]: cad(short.by), [`${test.prefix}short_date`]: longDay(short.date) }) });
       calculations.push({ title, result: outcomeOf(result) });
       show({ text: `Ran the calculator: ${title}`, result: outcomeOf(result), good: !result.short });
-      taken.push({ ...next, short: result.short?.entry ? keyOf(result.short.entry.id) : null });
+      taken.push({ ...next, short: short?.entry ? keyOf(short.entry.id) : null });
       continue;
     }
     const paper = 'document' in next ? facts.documents.find(item => item.id === next.document) : undefined;
