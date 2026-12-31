@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import re
 from datetime import date, timedelta
@@ -249,18 +250,45 @@ QUESTION_TOOLS = TOOLS[:-1] + [
 ]
 
 
+# Words that mean the same thing here, so "delay supplier" finds "pay after the due date".
+SAME = {word: group for group, words in {
+    "later": "after late later delay delayed defer deferral deferred extend extended extension longer postpone postponed",
+    "early": "early earlier sooner before advance prepay prepayment",
+    "fee": "fee charge surcharge penalty",
+    "discount": "discount rebate",
+    "bill": "bill supplier vendor",
+    "receipt": "customer client",
+    "agreement": "agreement contract terms",
+}.items() for word in words.split()}
+COMMON = {"the", "and", "for", "any", "are", "can", "does", "how", "our", "that", "this", "what", "when", "who", "with", "you", "your"}
+
+
 def _words(text: str) -> set[str]:
-    return {word.rstrip("s") for word in re.findall(r"[a-z]{3,}", text.lower())}
+    words = set(re.findall(r"[a-z]{3,}", text.lower())) - COMMON
+    return {SAME.get(word) or SAME.get(word.rstrip("s")) or word.rstrip("s") for word in words}
+
+
+# The name and title say what a paper is about, so a match there counts twice.
+_HEADS = {key: _words(f"{ITEMS[paper['item']]['name']} {ITEMS[paper['item']]['type']} {paper['title']} {paper['kind']}") for key, paper in PAPERS.items()}
+_BODIES = {key: _HEADS[key] | _words(paper["text"]) for key, paper in PAPERS.items()}
+
+
+def _listed(paper: dict) -> dict:
+    return {"id": paper["id"], "company": ITEMS[paper["item"]]["name"], "kind": paper["kind"],
+            "title": paper["title"], "days_old": paper["daysAgo"]}
 
 
 def search(query: str) -> list[dict]:
-    """Up to four papers, best match first. Titles only, so the model has to read before it quotes."""
+    """Up to four papers, best match first. Titles only, so the model has to read before it quotes.
+
+    A word that few papers share counts for more. On a tie the newest paper comes first, because it can replace the others.
+    """
     wanted = _words(query)
-    scored = [(len(wanted & _words(f"{ITEMS[paper['item']]['name']} {paper['title']} {paper['kind']} {paper['text']}")), paper)
-              for paper in PAPERS.values()]
-    hits = sorted((pair for pair in scored if pair[0]), key=lambda pair: -pair[0])[:4]
-    return [{"id": paper["id"], "company": ITEMS[paper["item"]]["name"], "kind": paper["kind"],
-             "title": paper["title"], "days_old": paper["daysAgo"]} for _, paper in hits]
+    rarity = {word: math.log((len(PAPERS) + 1) / (sum(word in body for body in _BODIES.values()) + 0.5)) for word in wanted}
+    scored = [(sum(weight * (2 if word in _HEADS[key] else 1) for word, weight in rarity.items() if word in _BODIES[key]), paper)
+              for key, paper in PAPERS.items()]
+    hits = sorted((pair for pair in scored if pair[0] > 0), key=lambda pair: (-round(pair[0], 6), pair[1]["daysAgo"]))[:4]
+    return [_listed(paper) for _, paper in hits]
 
 
 def observe(step, request: WayOutRequest):
@@ -271,7 +299,9 @@ def observe(step, request: WayOutRequest):
                  **({"problem": "the company is short when this bill is paid"} if key == request.short else {})}
                 for key in ITEMS if key in request.open]
     if isinstance(step, SearchDocuments):
-        return search(step.query) or "Nothing found."
+        # An empty result only made the model search again, so it gets the short list of what there is.
+        return search(step.query) or {"result": "No paper has those words. Do not search for them again. These are all the papers.",
+                                      "papers": [_listed(paper) for paper in PAPERS.values()]}
     if isinstance(step, ReadDocument):
         paper = PAPERS[step.document]
         return {"kind": paper["kind"], "days_old": paper["daysAgo"], "text": paper["text"]}
@@ -354,8 +384,8 @@ def next_step(request: WayOutRequest, visitor: str) -> WayOutStep:
     if asked and MAX_STEPS - len(taken) <= 2:
         user += "\nThis is one of your last steps. Answer now with what you have found."
     allowed = {tool["function"]["name"] for tool in (QUESTION_TOOLS if asked else TOOLS)}
-    replied = False
-    for note in ("", "\nYour last reply was not one valid tool call, or it repeated a step. Make one new tool call."):
+    replied, repeated, note = False, False, ""
+    for _ in range(2):
         if not usage_limits.reserve_agent_step(visitor, VISITOR_STEPS, DAILY_STEPS):
             return WayOutStep(reason="limit")
         try:
@@ -371,10 +401,21 @@ def next_step(request: WayOutRequest, visitor: str) -> WayOutStep:
         step = parse(reply, asked)
         if step and step.tool in allowed and not _repeats(step, request.steps):
             return WayOutStep(next=step)
+        note = "\nYour last reply was not one valid tool call. Make one new tool call."
         if step:
             logger.warning("way_out step refused: tool=%s repeated=%s", step.tool, step.tool in allowed)
+            if step.tool in allowed:
+                repeated = True
+                note = f"\nYou already took this step, and its result is above: {step.model_dump_json()} Choose a different step."
+                unread = [key for key in PAPERS if not any(old.tool == "read_document" and old.document == key for old in request.steps)]
+                if asked and request.steps:
+                    note += " If you have read what settles the question, answer now."
+                elif unread:
+                    note += f" You have not read: {', '.join(unread)}."
     if replied and asked and not any(step.tool == "read_page" for step in request.steps):
         return WayOutStep(next=ReadPage(tool="read_page"))  # Looking at the page helps with most questions.
+    if repeated and not asked and not any(step.tool == "list_items" for step in request.steps):
+        return WayOutStep(next=ListItems(tool="list_items"))  # It names every bill, payment and paper, so the model can go on.
     logger.warning("way_out reply rejected")
     return WayOutStep(reason="ai_error")
 

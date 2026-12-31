@@ -1,0 +1,31 @@
+{
+  "note": "Does the agent's search find the right paper? Written before the search was changed. Fix the search against 'tuning' only. 'holdout' shows whether a fix also works for other wordings, so never tune against it. 'best' is the paper that settles the question; 'none' means that no paper covers it.",
+  "tuning": [
+    {"q": "delay supplier", "best": "hengda-amendment", "found_live": true},
+    {"q": "pay Hengda later", "best": "hengda-amendment"},
+    {"q": "extend payment deadline Hengda", "best": "hengda-amendment"},
+    {"q": "late payment fee", "best": "hengda-amendment"},
+    {"q": "early payment discount", "best": "northwind-terms"},
+    {"q": "Northwind pay sooner", "best": "northwind-terms"},
+    {"q": "Maple Ridge early payment", "best": "maple-email"},
+    {"q": "Brandt extension", "best": "brandt-contract"},
+    {"q": "latest Hengda agreement", "best": "hengda-amendment"},
+    {"q": "Li Wei", "best": "hengda-email"},
+    {"q": "bank charges on transfers", "best": "hengda-contract"},
+    {"q": "office rent", "best": "none"}
+  ],
+  "holdout": [
+    {"q": "postpone vendor bill", "best": "hengda-amendment"},
+    {"q": "more time to pay Shenzhen", "best": "hengda-amendment"},
+    {"q": "deferral surcharge", "best": "hengda-amendment"},
+    {"q": "customer prepayment rebate", "best": "northwind-terms"},
+    {"q": "get Northwind money in advance", "best": "northwind-terms"},
+    {"q": "can Maple pay before due date", "best": "maple-email"},
+    {"q": "move Atelier Brandt due date", "best": "brandt-contract"},
+    {"q": "who owns goods until paid", "best": "brandt-contract"},
+    {"q": "signed change to supply agreement", "best": "hengda-amendment"},
+    {"q": "Hengda 45 days free", "best": "hengda-email"},
+    {"q": "payment runs fixed", "best": "maple-email"},
+    {"q": "employee vacation policy", "best": "none"}
+  ]
+}

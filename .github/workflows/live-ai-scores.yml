@@ -6,13 +6,14 @@ on:
     inputs:
       questions:
         type: choice
-        options: [unseen followup_unseen, unseen, practice, followup_unseen, followup_practice]
+        options: [unseen followup_unseen, calculator, unseen, practice, followup_unseen, followup_practice]
         default: unseen followup_unseen
   # After an AI change is released, not only once a week.
   push:
     branches: [main]
     paths:
       - ai-service/app/currency_risk_agent.py
+      - ai-service/app/way_out.py
       - ai-service/app/cloudflare_ai.py
       - ai-service/app/guardrails.py
   schedule:
@@ -24,7 +25,7 @@ permissions:
 jobs:
   score:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
         with:
@@ -37,9 +38,20 @@ jobs:
         if: github.event_name == 'push'
         run: sleep 240
       - name: Ask the live site
+        if: inputs.questions != 'calculator'
         working-directory: ai-service
         env:
           QUESTIONS: ${{ inputs.questions || 'unseen followup_unseen' }}
         run: |
           set -o pipefail
           python -m evals.live $QUESTIONS | tee -a "$GITHUB_STEP_SUMMARY"
+      # About 40 of the site's 280 daily AI calls.
+      - name: Run the Calculator agent on the live site
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.questions == 'calculator')
+        working-directory: ai-service
+        run: |
+          set -o pipefail
+          python -m evals.calculator_live | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Show each step
+        if: always()
+        run: cat ai-service/evals/results-calculator-live.json || true

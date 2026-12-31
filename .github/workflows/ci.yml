@@ -67,6 +67,9 @@ jobs:
       - name: AI assistant eval set (offline)
         run: python -m evals.run
 
+      - name: Agent document search scores
+        run: python -m evals.search_eval
+
       - name: Release gate
         run: python -m evals.release_gate
 
