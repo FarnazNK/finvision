@@ -2,7 +2,9 @@
 
 [Back to FinVision](../README.md)
 
-## AI assistant with validated financial calculations
+There are three separate AI paths. The [Calculator agent](#ask-the-ai-agent) is the only one the website uses. The portfolio assistant and currency questions are available through the API.
+
+## Portfolio assistant with validated calculations
 
 Deterministic Python tools calculate financial results. By default the assistant routes a question to those calculations and returns a cited answer without any external inference. An explicitly configured Cloudflare Workers AI provider can explain the masked results in one bounded request; numerical verification and deterministic fallback are enforced in code. Advice, off-topic and injection checks use pattern-based screening before inference and output checks.
 
@@ -14,11 +16,14 @@ The older bounded Anthropic-compatible tool loop remains for explicit local eval
 
 ### Currency risk answers
 
-On the live Currency risk page, `@cf/openai/gpt-oss-20b` chooses facts and does not write text. It receives the names of the facts code can state and the masked question, and returns the names that answer it, or declines. Code checks the choice and writes the sentences. Unusable choices are replaced by code's own. See the [agent](../ai-service/app/currency_risk_agent.py).
+For currency questions sent to the API, `@cf/openai/gpt-oss-20b` chooses facts and does not write text. It receives the names of the facts code can state and the masked question, and returns the names that answer it, or declines. Code checks the choice and writes the sentences. Unusable choices are replaced by code's own. See the [agent](../ai-service/app/currency_risk_agent.py).
 
-`python -m evals.live unseen` asks the live site 24 questions that were not used to write the prompt and scores the choices. It runs weekly in [Live AI scores](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml).
+`python -m evals.live unseen` asks the live API 24 questions that were not used to write the prompt and scores the choices. It runs weekly in [Live AI scores](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml).
 
 ## Privacy masking for customer financial figures
+
+This section covers the portfolio assistant and, for figures typed into a question, the currency agent. The Calculator agent does not mask questions; see [what it sees](financial-agent-reliability.md#what-the-model-sees).
+
 Sending a customer's balances and transactions to a third-party model provider is what usually stops financial AI projects in compliance and vendor-risk review. Because the model never calculates here, it doesn't need the numbers either. By default, every customer-derived value (amounts, weights, percentages, transaction dates) is swapped for a placeholder like `{{F3}}` before anything is sent. The model sees only public ticker symbols, asset classes, ranks, gain/loss direction and size words ("large", "majority"), writes its answer with the placeholders, and the server inserts the real values afterwards. A draft with any number of its own is rejected, since the model had none to copy, and the rendered answer still goes through the normal figure check. Figures the user types into the question (amounts, percentages, dates, account-like numbers) are masked the same way, as `{{Q1}}`. A test runs every tool and asserts that none of the portfolio's values appear in any request: the old path sent 38 of them, the new one sends 0. **What still reaches the model:** ticker symbols, asset classes, ranks, size words and the words of the question. Masking covers figures, not free text, so a name or description a user types is sent as written. The historical full-data comparison is an explicit tool-loop test mode, not the default Workers AI path. Masking is not anonymization.
 → [`ai-service/app/privacy.py`](../ai-service/app/privacy.py), [tests](../ai-service/tests/test_privacy.py)
 
@@ -34,13 +39,13 @@ Sending a customer's balances and transactions to a third-party model provider i
 | Emails, phone numbers, SSN/SIN, card, IBAN and account numbers in the question | ❌ removed | ❌ removed |
 
 ## MCP server for coding agents
-The same 5 analytics functions are also available to external AI agents through a **Model Context Protocol (MCP) server**. Clone the repo, open it in Claude Code, and ask "Use FinVision to check how concentrated the sample portfolio is". The agent discovers the tools from [`.mcp.json`](../.mcp.json) and runs the real calculations. There is one implementation behind two interfaces: the in-app assistant and the MCP server call the same code, and a test checks they return identical numbers.
+The same 5 analytics functions are also available to external AI agents through a **Model Context Protocol (MCP) server**. Clone the repo, open it in Claude Code, and ask "Use FinVision to check how concentrated the sample portfolio is". The agent discovers the tools from [`.mcp.json`](../.mcp.json) and runs the real calculations. There is one implementation behind two interfaces: the API assistant and the MCP server call the same code, and a test checks they return identical numbers.
 It's written for agents: every tool says when to use it, inputs are typed and bounded, invalid input returns an error naming the bad field, optional fields have defaults so an agent doesn't have to invent IDs, and a sample portfolio resource lets an agent try the tools with no setup. Tools are marked read-only. Version 1 is **stateless**: the agent passes the portfolio in each call, so the server needs no credentials and can't expose anyone's saved data.
 → [`ai-service/app/mcp_server.py`](../ai-service/app/mcp_server.py), [tests](../ai-service/tests/test_mcp_server.py), [setup](setup.md#use-finvision-from-a-coding-agent-mcp)
 
-## How the AI assistant works
+## How the portfolio assistant works
 
-The website uses AI in one place, [Currency risk](https://farnaznk.github.io/finvision/currency-risk), through [`currency_risk_agent.py`](../ai-service/app/currency_risk_agent.py). The portfolio assistant described below remains available through the API and MCP server.
+The website does not use this path. It is available through the API, and its calculations through the MCP server.
 
 ```mermaid
 flowchart TD
@@ -58,13 +63,9 @@ Numeric verification is not semantic verification; pattern-based guardrails do n
 
 The local read-only MCP tools share the same analytics implementation.
 
-![Currency risk browser capture](screenshots/workbench-risk-check.png)
-
-*Live site, December 25, 2026.*
-
 ## Ask the AI agent
 
-With the example open, a visitor can type any question. General questions are answered from the model's own knowledge and labelled as not checked. The model chooses each step: read the page and its chart, list the items, search or read papers, test a plan, or run the calculator with a late customer and a rate rise. It ends with an answer. The four-choice question box it replaced is gone.
+The website uses AI here, on the [Calculator](https://farnaznk.github.io/finvision/). With the example open, a visitor can type any question. General questions are answered from the model's own knowledge and labelled as not checked. The model chooses each step: read the page and its chart, list the items, search or read papers, test a plan, or run the calculator with a late customer and a rate rise. It ends with an answer. The four-choice question box it replaced is gone.
 
 Code rejects an answer, says why, and lets the model try again when:
 
@@ -74,11 +75,11 @@ Code rejects an answer, says why, and lets the model try again when:
 - it gives a wrong date for the lowest point or the shortfall
 - it contains a number that is not in the question, an earlier answer, a paper it read, the page, or a test it ran
 
-The model never sees a balance. It writes a placeholder such as `{lowest}`, and code fills in the amount. It gets the visitor's last two questions and answers, so "why?" works.
+The page never sends the model its balances. The model writes a placeholder such as `{lowest}`, and code fills in the amount. It gets the visitor's last two questions and answers, so "why?" works.
 
 If an answer gives a number of days but leaves out the fee or discount, code adds that sentence from the paper.
 
-These checks do not prove that the wording is right, so the page shows the quote and the calculator's own figures beside the answer. The question is sent to the AI provider, and the page says so.
+These checks do not prove that the wording is right, so the page shows the quote and the calculator's own figures beside the answer. The question is sent to the AI provider as typed, and the page says so. An earlier answer can include amounts from the example that code filled in.
 
 ## Find a way out
 
@@ -94,8 +95,8 @@ flowchart TD
 
 - **The AI cannot approve its own plan.** Code checks that the quote is in the paper word for word, that no newer signed paper replaces it, that the fee and days match, and that every bill is then covered.
 - **The example includes a trap.** An older email offers 45 days free. A signed amendment replaced it with 14 days for a 2.5% fee.
-- **The AI works on made-up companies only.** The browser sends which steps were taken, never bills, balances or papers. On your own bills, fixed rules do the check on your device.
-- **It has limits:** 10 steps a run, 150 steps a day for each visitor and 220 a day in all. After that, fixed rules take over and the page says so.
+- **The AI works on made-up companies only.** The browser sends the question, if there is one, and which steps were taken, never bills or papers. On your own bills, fixed rules do the check on your device.
+- **It has limits:** 9 steps a run on the page, 150 model calls a day for each visitor and 220 a day in all. After that, fixed rules take over and the page says so.
 - **It proposes one change at a time,** and never sends an email or moves money.
 
 [Agent, server side](../ai-service/app/way_out.py) · [Agent, browser side](../src/features/wayout/agent.ts) · [Plan checks](../src/features/wayout/plan.ts) · [Tests](../src/features/wayout/plan.test.ts)

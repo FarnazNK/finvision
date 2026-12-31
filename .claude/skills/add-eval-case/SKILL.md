@@ -1,6 +1,6 @@
 ---
 name: add-eval-case
-description: Add a question to the FinVision assistant eval set (ai-service/evals/cases.json), either a grounded question that must use a specific tool or an advice, off-topic or injection question that must be refused. Use when fixing an assistant bug or adding a tool.
+description: Add a question to the FinVision portfolio assistant eval set (ai-service/evals/cases.json), either a grounded question that must use a specific tool or an advice, off-topic or injection question that must be refused. Use when fixing an assistant bug or adding a tool.
 ---
 
 # Add an assistant eval case
@@ -40,4 +40,7 @@ cd ai-service && python -m evals.run
 
 Add `--only <id>,<id>` to run just your cases while iterating. The run prints a per-case table
 and exits non-zero if any case fails, and writes `evals/results-offline.md` and
-`evals/results-offline.json`. Commit both with the change.
+`evals/results-offline.json`. Commit the `.md`; the `.json` is ignored by git.
+
+This set covers the portfolio assistant. Currency questions for the live API are in
+`evals/live_cases.json`. The agent on the Calculator page is tested in `tests/test_way_out.py`.

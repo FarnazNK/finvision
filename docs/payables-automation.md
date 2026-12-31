@@ -21,7 +21,7 @@ flowchart LR
 
 ## The agent
 
-On the website, the AI picks one of four checks. This agent runs a loop: it picks a check, reads the outcome and decides what to do next, for up to eight steps.
+This agent runs a loop: it picks a check, reads the outcome and decides what to do next, for up to eight steps. It is separate from the [agent on the website](financial-ai.md#ask-the-ai-agent), which only works on a made-up company.
 
 | It can | Example |
 | --- | --- |

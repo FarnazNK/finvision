@@ -12,7 +12,7 @@ Registered in [.mcp.json](.mcp.json). Install the documented dependencies ([setu
 python ai-service/run_mcp.py
 ```
 
-Use synthetic resource `finvision://sample-portfolio` for development. Every tool takes a caller-supplied portfolio; no saved-account lookup or model API key is needed.
+Use synthetic resource `finvision://sample-portfolio` for development. Every tool takes a caller-supplied portfolio; no saved data or model API key is needed.
 
 | Tool | Additional arguments | Result |
 | --- | --- | --- |
@@ -24,12 +24,28 @@ Use synthetic resource `finvision://sample-portfolio` for development. Every too
 
 Inputs support up to 500 holdings and 2,000 transactions. Fractions represent weights and percentage changes (0.25 means 25%). See [exact schemas](ai-service/app/mcp_server.py) and [shared calculations](ai-service/app/analytics.py).
 
+## Agent tools (website only)
+
+The agent on the Calculator page can call these, one at a time. They work on the made-up example company and are not MCP tools. See [way_out.py](ai-service/app/way_out.py) and [agent reliability](docs/financial-agent-reliability.md).
+
+| Tool | Result | Used for |
+| --- | --- | --- |
+| list_items | Bills and customer payments with days until due | Both goals |
+| search_documents | Up to four matching paper titles | Both goals |
+| read_document | One paper in full | Both goals |
+| test_plan | Whether code accepts one payment change | Both goals |
+| test_scenario | Whether a late customer or a rate rise leaves a bill short | Questions |
+| read_page | The page and chart, without balances | Questions |
+| answer | Ends a question, if code accepts it | Questions |
+| finish | Stops the search | Finding a way out |
+
 ## Internal capabilities (not additional MCP tools)
 
 | Capability | Source |
 | --- | --- |
 | Risk | [risk_engine.py](ai-service/app/risk_engine.py) |
 | Optimization | [portfolio_optimizer.py](ai-service/app/portfolio_optimizer.py) |
+| Agent on the example company | [way_out.py](ai-service/app/way_out.py), [browser side](src/features/wayout/agent.ts) |
 | Currency risk questions | [currency_risk_agent.py](ai-service/app/currency_risk_agent.py) |
 | Backtesting | [risk_backtesting.py](ai-service/app/risk_backtesting.py) |
 | FX valuation | [fx_valuation.py](ai-service/app/fx_valuation.py) |
@@ -38,7 +54,7 @@ Inputs support up to 500 holdings and 2,000 transactions. Fractions represent we
 | Assistant | [llm.py](ai-service/app/llm.py), [privacy.py](ai-service/app/privacy.py), [guardrails.py](ai-service/app/guardrails.py) |
 | Optional payables agent (self-hosted, with n8n) | [automation/](automation/agent.py), [guide](docs/payables-automation.md) |
 
-Preserve authentication, entitlement and tenant isolation. No model-generated direct database queries.
+There are no accounts. Keep the API key check on protected routes, the rate limits and the AI limits. No model-generated direct database queries.
 
 ## Operational evidence
 
@@ -46,8 +62,10 @@ Preserve authentication, entitlement and tenant isolation. No model-generated di
 | --- | --- |
 | GET /health | Basic API response, not database readiness |
 | GET /api/system/observability | Retained anonymous request aggregates |
+| GET /api/system/slo | Goals for errors, speed and data age |
+| GET /api/system/ai-usage | Daily AI calls and tokens |
 | GitHub Actions | CI, deployment, ingestion and sampled availability |
-| PostgreSQL/Neon | Existing persistence; no agent access to private production rows |
+| PostgreSQL/Neon | Published rates and usage counts; no agent access to production data |
 | Local Prometheus/Grafana | Optional development monitoring, not production evidence |
 
 See [system monitoring](docs/system-monitoring.md).

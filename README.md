@@ -55,7 +55,7 @@ Deep dive: [how the AI works](docs/financial-ai.md) · [agent reliability](docs/
 | Live AI answers to currency questions | 31 of 35 (Dec 29, 2026) |
 | Invoice OCR fields (read correctly or left blank when unclear) | 48 of 48 (12 made-up invoices) |
 | Frontend tests | 119 passed |
-| Backend tests | 475 passed |
+| Backend tests | 571 passed |
 | Browser tests across six screen sizes | Passed |
 | Python vs. kdb+/q FX cross-check | 6 of 6 |
 
@@ -69,6 +69,7 @@ The live AI score does not cover the multi-step agent yet. [CI runs](https://git
 | Agent runner & answer checks | [`src/features/wayout/agent.ts`](src/features/wayout/agent.ts) · [`answer.ts`](src/features/wayout/answer.ts) |
 | Quote & plan verification | [`src/features/wayout/plan.ts`](src/features/wayout/plan.ts) · [tests](src/features/wayout/plan.test.ts) |
 | Guardrails & privacy | [`ai-service/app/guardrails.py`](ai-service/app/guardrails.py) · [`privacy.py`](ai-service/app/privacy.py) |
+| Coding-agent rules, skills & hooks | [`CLAUDE.md`](CLAUDE.md) · [`SKILLS.md`](SKILLS.md) · [hooks](docs/agents/hooks.md) |
 | Usage caps & circuit breaker | [`ai-service/app/usage_limits.py`](ai-service/app/usage_limits.py) · [`circuit_breaker.py`](ai-service/app/circuit_breaker.py) |
 | Risk engine & kdb+/q cross-check | [`ai-service/app/risk_engine.py`](ai-service/app/risk_engine.py) · [kdb+/q exercise](docs/kdb-fx-exercise.md) |
 
@@ -92,7 +93,7 @@ Open [localhost:8080](http://localhost:8080). Without Docker: [setup guide](docs
 
 ## Docs
 
-[How the AI works](docs/financial-ai.md) · [Agent reliability](docs/financial-agent-reliability.md) · [Monitoring](docs/system-monitoring.md) · [Setup](docs/setup.md) · [Limitations](docs/limitations.md) · [MIT license](LICENSE)
+[How the AI works](docs/financial-ai.md) · [Agent reliability](docs/financial-agent-reliability.md) · [Monitoring](docs/system-monitoring.md) · [Setup](docs/setup.md) · [Limitations](docs/limitations.md) · [Rules for coding agents](CLAUDE.md) · [MIT license](LICENSE)
 
 ---
 

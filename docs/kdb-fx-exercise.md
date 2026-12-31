@@ -42,7 +42,7 @@ Compare with the answer key, then with [the solution](../market_lab/q/fx_solutio
 
 ## 4. Show it on the site
 
-`python3 -m market_lab.kdb_report` downloads fresh rates, runs `market_lab/q/fx_check.q`, and saves the result for Quant Lab only if q and Python agree. Commit `src/data/kdbCheck.json` on a branch to publish it.
+`python3 -m market_lab.kdb_report` downloads fresh rates, runs `market_lab/q/fx_check.q`, and saves the result for Currency risk and Quant Lab only if q and Python agree. Commit `src/data/kdbCheck.json` on a branch to publish it.
 
 ## 5. Explain it out loud
 

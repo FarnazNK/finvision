@@ -1,5 +1,7 @@
 # Figma workspace redesign
 
+> **Historical record.** This describes work from December 2026 before the site became a cash-flow calculator. Market Explorer, Research, holdings and accounts have since been removed, and unchecked items are not planned. For what comes next, see the [README](../README.md#next).
+
 Source: [four approved reference frames](https://www.figma.com/design/975TPmMKJdQbuKP6e5nR7i/Untitled?node-id=0-1).
 Scope: frontend only, existing landing page and public routes unchanged; market data contracts and ingestion belong to PR #99. All model and financial calculation safeguards remain in the existing backend.
 

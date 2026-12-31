@@ -10,6 +10,8 @@
       "Bash(python -m pytest:*)",
       "Bash(pytest:*)",
       "Bash(python -m evals.run:*)",
+      "Bash(python -m evals.release_gate)",
+      "Bash(python3 .claude/hooks/check_docs.py)",
       "Bash(git status)",
       "Bash(git diff:*)",
       "Bash(git log:*)"
@@ -33,6 +35,16 @@
           {
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect_paths.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_bash.py\"",
             "timeout": 10
           }
         ]

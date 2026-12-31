@@ -36,7 +36,7 @@ CLOUDFLARE_FREE_ONLY=true
 FINVISION_LLM_PROVIDER=cloudflare
 ```
 
-To disable remote inference, set `FINVISION_LLM_PROVIDER=deterministic` and remove the token. Cloudflare inference uses a fixed model, one bounded masked request and deterministic fallback; see [financial AI](financial-ai.md). For an explicit local Ollama evaluation, use `python -m evals.run --local` from `ai-service` with the local model running.
+To disable remote inference, set `FINVISION_LLM_PROVIDER=deterministic` and remove the token. Cloudflare inference uses a fixed model, bounded requests and deterministic fallback; see [financial AI](financial-ai.md). All other settings are listed in the [service README](../ai-service/README.md#settings). For an explicit local Ollama evaluation, use `python -m evals.run --local` from `ai-service` with the local model running.
 
 ### Validation commands
 
@@ -50,6 +50,11 @@ npm run build
 cd ai-service
 pytest
 python -m evals.run
+python -m evals.release_gate
+# Repository root
+cd ..
+python -m pytest -q automation
+python3 .claude/hooks/check_docs.py
 ```
 
 Do not enable optional market providers unless needed. See the [deployment guide](vercel-deployment.md) for hosting configuration.

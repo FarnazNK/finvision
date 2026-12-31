@@ -1,9 +1,10 @@
 # Free public market data
 
-FinVision separates published official data, simulated portfolio prices, third-party
-embedded charts and user-supplied CSV data. None is silently substituted for another.
+FinVision separates published official data, simulated portfolio prices and prices that an
+operator imports. None is silently substituted for another.
 
-- Bank of Canada Valet: FX (CAD per USD/EUR/GBP). Daily published data, not live
+- Bank of Canada Valet: the API publishes CAD per USD, EUR and GBP. The website's calculator
+  reads 18 currencies directly from the Bank of Canada in the browser. Daily published data, not live
   executable quotes. [Source](https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/).
 - Statistics Canada table 10-10-0139-01: Government of Canada benchmark bond yields,
   vectors V39051/V39053/V39055 (2/5/10 years, percentage points), via the keyless WDS API.
@@ -17,11 +18,6 @@ embedded charts and user-supplied CSV data. None is silently substituted for ano
   The latest filing for a period is selected; restatements may revise prior periods,
   so this is not a point-in-time backtest dataset. Filing dates and accessions are retained.
   [API](https://www.sec.gov/search-filings/edgar-application-programming-interfaces).
-- TradingView: opt-in provider-hosted stock/ETF chart. Branding retained; market
-  delays and access depend on exchange. No extraction into analytics.
-- CSV: local browser-only date,close file (unquoted, ISO date, positive closing
-  price, maximum 5,000 unique dates and 512 KiB). User must have permission to use
-  the data; no upload to the backend or external provider.
 
 ## Archive and schedule
 
@@ -52,14 +48,14 @@ calendar days for daily and 550 for annual), not an exchange calendar guarantee.
 
 Data health reports archive configuration, last recorded attempt/status,
 observation dates and counts. A missing row means not recorded, not healthy.
-The API caches provider data per process for 15 minutes; distributed rate limiting
-and an append-only ingestion history are not implemented. The archive is not
-connected to the portfolio risk engine yet. Verify against synthetic fixtures,
+The API caches provider data per process for 15 minutes. An append-only ingestion
+history is not implemented. The [published FX and yield analytics](market-quant-integration.md)
+read the same data. Verify against synthetic fixtures,
 then perform live checks after approved configuration and deployment.
 
 ## Daily closing prices (removed)
 
-The former Tiingo adapter, its `/api/markets/closing-prices` endpoint and the frontend code that applied its prices have been removed. Tiingo's free plan does not permit persistent storage or public display. The sample dashboard and Portfolio Lab use clearly labeled synthetic data. Scheduled ingestion deletes any legacy `EOD_` archive rows on each run (`MarketArchive.delete_prefix`). Remove unused `TIINGO_API_KEY` values from Vercel and GitHub Actions. See [Tiingo terms](https://www.tiingo.com/tos/).
+The former Tiingo adapter, its closing-prices endpoint and the frontend code that applied its prices have been removed. Tiingo's free plan does not permit persistent storage or public display. Quant Lab uses clearly labeled synthetic data. Scheduled ingestion deletes any legacy `EOD_` archive rows on each run (`MarketArchive.delete_prefix`). Remove unused `TIINGO_API_KEY` values from Vercel and GitHub Actions. See [Tiingo terms](https://www.tiingo.com/tos/).
 
 ## Read-through archive and native historical equities
 
@@ -102,6 +98,6 @@ From ai-service, with an explicitly configured archive URL:
 CSV header: date,open,high,low,close,volume. No test fixture is published as
 market data. No credentials, production import, or frontend changes are included
 in this implementation. The public endpoint does not call Finnhub or scrape
-TradingView. Automated equity ingestion remains blocked until an authorized
+other sites. Automated equity ingestion remains blocked until an authorized
 source is available; do not claim production equity availability until a real
 import and a public endpoint smoke test succeed.

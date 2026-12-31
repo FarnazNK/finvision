@@ -31,8 +31,8 @@ Every change is reviewed for responsible AI, privacy, security, architecture and
 
 | Review | Question | Automatic check |
 | --- | --- | --- |
-| **Responsible AI** | Could the AI mislead, give advice or be tricked? | [Offline evals](../ai-service/evals/run.py) before merging; the [live AI test](../.github/workflows/live-ai-scores.yml) after an AI change is released, and weekly |
-| **Privacy** | Does it collect, send or keep anything new? | [Privacy test](../ai-service/tests/test_privacy.py): no customer figure reaches the AI |
+| **Responsible AI** | Could the AI mislead, give advice or be tricked? | [Offline evals](../ai-service/evals/run.py) before merging; the [live AI test](../.github/workflows/live-ai-scores.yml) after a currency agent or guardrail change is released, and weekly. It does not cover the Calculator agent |
+| **Privacy** | Does it collect, send or keep anything new? | [Portfolio test](../ai-service/tests/test_privacy.py): no holding's figure reaches the AI. [Agent test](../ai-service/tests/test_way_out.py): no example amount is sent with its steps |
 | **Security** | Does it open a new way in? | CodeQL, Bandit and package audits in [security.yml](../.github/workflows/security.yml) |
 | **Architecture** | Does it fit the decisions below, or change one? | Tests and type checks in [ci.yml](../.github/workflows/ci.yml) |
 | **Risk** | What could go wrong, and how is it undone? | [Goals and alerts](on-call.md) after release |
@@ -53,16 +53,16 @@ The live AI test cannot run before release, because only the live server has the
 
 **Not saved by FinVision:** questions, amounts, limits and answers. Bills, papers, saved portfolios and settings stay in the visitor's browser, unencrypted, so anyone who uses that browser can read them.
 
-**Sent to others:** Cloudflare gets the last few questions with the figures replaced. Vercel and GitHub host the site, so they see visitors' connections. TradingView does too, but only if a visitor turns on live prices.
+**Sent to others:** Cloudflare gets questions. On the Calculator, it gets the question and the last two questions and answers exactly as written, and the page warns visitors to leave out private details. For currency and portfolio questions sent to the API, figures are replaced first. Vercel and GitHub host the site, so they see visitors' connections. The Bank of Canada does too, because the browser reads exchange rates from it.
 
 ## Main risks
 
 | Risk | What limits it | What remains |
 | --- | --- | --- |
-| The AI invents a number or a claim | It picks from proven facts; code writes the answer | It can pick the wrong facts |
+| The AI invents a number or a claim | Currency answers are written by code from proven facts. The agent's numbers, dates and quotes about the company are checked | It can pick the wrong facts or word a true fact badly. General answers are not checked, and are labelled |
 | The agent proposes a change the papers do not allow | Code checks the quote, newer signed papers, days, fee and balance | Unusual wording can be misread, so the visitor sees the quote and decides |
-| Someone tricks the AI | Question screening, fixed replies, no tools that change anything | New wording can pass, but only proven facts come out |
-| Private figures leak to the AI | Figures are replaced first, and a test checks it | Words typed into a question do reach the AI |
+| Someone tricks the AI | Question screening, fixed replies, no tools that change anything | New wording can pass, and the agent answers general questions too. It has no tool that sends, pays or saves |
+| Private figures leak to the AI | Bills and papers stay in the browser. Portfolio and currency figures are replaced first, and tests check it | Anything typed into a Calculator question reaches the AI, including amounts |
 | The free AI allowance is used up | Daily limit, visitor limit, circuit breaker | One busy day can switch everyone to answers without AI |
 | Wrong or old market data | Checks on every import, a data age goal, no invented data | A provider can publish a mistake |
 | Table changes are not recorded step by step (no migrations) | The app only adds missing tables, never edits old ones | Changing a table needs manual work |
@@ -74,8 +74,8 @@ The live AI test cannot run before release, because only the live server has the
 | Decision | Why | Cost |
 | --- | --- | --- |
 | Code calculates; the AI never does | Wrong numbers are the worst failure for a finance tool | Less flexible answers |
-| The AI picks facts instead of writing sentences | A test got 6 of 16 misleading sentences past word checks | Answers sound more fixed |
-| Agents return names, never text to each other | One agent cannot mislead another | No free discussion between agents |
+| For currency questions, the AI picks facts instead of writing sentences | A test got 6 of 16 misleading sentences past word checks | Answers sound more fixed |
+| The Calculator agent writes its own answer, and code checks it | It can answer any question | Meaning is not checked, so the page shows the quote and figures beside it |
 | Limits and counts live in PostgreSQL | Every server copy shares them without a new service | One more database visit per request |
 | Free services only | The owner pays nothing | Limits, slower first requests and short logs |
 
