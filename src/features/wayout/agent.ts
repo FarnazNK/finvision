@@ -67,6 +67,15 @@ export const outcomeOf = ({ short, lowest }: Forecast) => short
   ? `Short by ${cad(short.by)} on ${longDay(short.date)}${short.entry ? `, when paying ${short.entry.name}` : ''}.`
   : `Every bill is covered. The lowest balance is ${cad(lowest.balance)} on ${longDay(lowest.date)}.`;
 
+const EVEN_WITHOUT = /\b(?:already|even without|either way|regardless|anyway)\b/i;
+/** One line for every change the calculator accepted, cheapest first. */
+const plansText = (plans: Accepted[]) => {
+  const perEntry = [...new Set(plans.map(plan => plan.entry))].map(entry => best(plans.filter(plan => plan.entry === entry))).sort((a, b) => a.costCents - b.costCents);
+  return `Every bill is covered ${perEntry.map(({ plan, entry, feePercent }) => plan.action === 'delay'
+    ? `if you pay ${entry.name} ${plan.days} days later${feePercent ? ` for a ${feePercent}% fee` : ''}`
+    : `if ${entry.name} pays ${plan.days} days early${feePercent ? ` for a ${feePercent}% discount` : ''}`).join(', or ')}.`;
+};
+
 /** Example entry ids are the server's item keys. A repeating entry adds "@date". */
 const keyOf = (id: string) => id.split('@')[0];
 
@@ -81,6 +90,8 @@ export async function runAgent(facts: Facts, goal: { shortId?: string; question?
   const said = [question ?? '', ...earlier.flatMap(turn => [turn.question, turn.answer]), ...facts.entries.map(entry => String(Math.round((Date.parse(entry.due) - Date.parse(facts.today)) / 86400000)))];
   let answer: Answer | undefined;
   let quoteAsked = false;
+  let sameShort = ''; // Set when the last what-if ends short on a bill that is short anyway.
+  let lastTest = '';
   let tests = 0;
   let test: { prefix: string; bill?: string } | undefined;
   const trail: Trail[] = [];
@@ -112,7 +123,10 @@ export async function runAgent(facts: Facts, goal: { shortId?: string; question?
     if (next.tool === 'answer') {
       const checked = checkAnswer(next, { companies: facts.entries.map(entry => entry.name), documents: facts.documents, read, steps: taken.length, quoteAsked, said, fill, test,
         question: question ?? '', plans: accepted.map(plan => plan.entry.name) });
-      if ('answer' in checked) { answer = checked.answer; break; }
+      if ('answer' in checked) {
+        answer = { ...checked.answer, text: checked.answer.text + (sameShort && !EVEN_WITHOUT.test(checked.answer.text) ? ` ${sameShort}` : '') };
+        break;
+      }
       quoteAsked ||= checked.outcome === 'quote_needed';
       show({ text: 'Wrote an answer', result: ANSWER_TEXT[checked.outcome] });
       taken.push({ tool: 'answer', outcome: checked.outcome });
@@ -144,6 +158,9 @@ export async function runAgent(facts: Facts, goal: { shortId?: string; question?
       test = { prefix: `test${++tests}_`, bill: short?.entry?.name };
       Object.assign(fill, { [`${test.prefix}lowest`]: cad(lowest.balance), [`${test.prefix}lowest_date`]: longDay(lowest.date),
         ...(short?.entry && { [`${test.prefix}short_by`]: cad(short.by), [`${test.prefix}short_date`]: longDay(short.date) }) });
+      const base = facts.test(BASE).short?.entry;
+      sameShort = (isLate || percent > 0) && base && short?.entry?.id === base.id ? `${base.name} leaves you short even without this change.` : '';
+      lastTest = `${isLate || percent > 0 ? `If ${title}` : 'As things stand'}: ${outcomeOf(result)}${sameShort && ` ${sameShort}`}`;
       calculations.push({ title, result: outcomeOf(result) });
       show({ text: `Ran the calculator: ${title}`, result: outcomeOf(result), good: !result.short });
       taken.push({ ...next, short: short?.entry ? keyOf(short.entry.id) : null });
@@ -174,6 +191,10 @@ export async function runAgent(facts: Facts, goal: { shortId?: string; question?
       continue;
     }
     taken.push(next);
+  }
+  if (question && !answer) {
+    const text = accepted.length ? plansText(accepted) : lastTest;
+    if (text) answer = { text, byCode: true };
   }
   return { plan: best(accepted), answer, calculations, stopped };
 }

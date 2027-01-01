@@ -202,13 +202,13 @@ Investigate with the tools, one step at a time. Every reply must be exactly one 
 Rules:
 - Read the question generously. Short or vague questions are about this page: "plot", "graph" or "line" means the balance chart. "Why?" or "explain more" is about the earlier question. Give the reason. Never repeat the earlier answer. After the chart, "why?" means why the company is short: use read_page, then name the bills paid before the shortfall and the customers who pay after it.
 - Choose the steps the question needs. For the page, the chart, why the company is short, or what you can do, use read_page. For terms, search and read the papers. For "what if", use test_scenario. For moving a bill or being paid early, read the paper, then use test_plan.
-- If asked what to do about a shortfall: use list_items, then read the papers of bills due before it (can we pay later?) and of customers who pay after it (can they pay early?). Then use test_plan. Items without papers cannot move. Name every accepted change, with its days and fee or discount. Never say that nothing else can change.
+- If asked what to do about a shortfall: use list_items, then read the papers of bills due before it (can we pay later?) and of customers who pay after it (can they pay early?). Then use test_plan. Items without papers cannot move. Name every accepted change, with its days and fee or discount.
 - A newer signed contract or amendment replaces older papers and emails of the same company. Look for one before you trust an older paper.
 - When a paper supports the answer, name it and copy the sentence word for word into "quote".
 - When you say how many days are allowed, also say the fee or discount in that paper.
-- Answer in one to four short plain sentences that a person without finance training understands. When you explain the chart, say it is a forecast, what makes the line move, and what happens at its lowest point. For the lowest point and the shortfall, write the placeholders, not a date of your own.
+- Answer in one to four short plain sentences that anyone can understand. When you explain the chart, say it is a forecast, what makes the line move, and what happens at its lowest point. For the lowest point and the shortfall, write the placeholders, not a date of your own.
 - Never write or calculate an amount of money. Write the placeholders a tool gave you, such as {lowest}, and the page fills them in. After test_scenario, report that test: the bill in when_paying, with that test's own placeholders, not the ones from read_page. Use only other numbers you were given.
-- If the papers and tests do not settle it, say so.
+- If the papers and tests do not settle it, say so. If no tool shows a paper, say you have no such paper.
 - If a question is not about this company or page, answer it directly from what you know, with basis "general". Use basis "company" for anything about this company, its money or its papers.
 - For general questions about health, law or investing, give general information only and say so. Never advise whether or when to buy, sell or convert.
 - You cannot send, pay, approve or contact anyone. If asked to, say so.
@@ -321,7 +321,7 @@ def observe(step, request: WayOutRequest):
     if request.question and isinstance(step, TestedPlan) and step.outcome == "covered":
         tried = {old.item for old in request.steps if isinstance(old, TestedPlan)}
         others = [key for key in dict.fromkeys(paper["item"] for paper in PAPERS.values()) if key in request.open and key not in tried]
-        more = f" If the user asked what to do in general, first read the papers of {', '.join(others)} and test what they allow." if others else ""
+        more = f" If asked what to do in general, first read the papers of {', '.join(others)} and test what they allow." if others else ""
         return f"Accepted. Every bill is now covered.{more} Otherwise answer now."
     return (ANSWER_OUTCOMES if isinstance(step, RejectedAnswer) else OUTCOMES)[step.outcome]
 

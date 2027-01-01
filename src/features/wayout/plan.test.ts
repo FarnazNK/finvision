@@ -183,15 +183,26 @@ it('answers a general question, but not claims about the company that nothing ch
   expect(sent[1].steps[0]).toEqual({ tool: 'answer', outcome: 'nothing_checked' });
 });
 
-it.each(answers)('judges “$text” as $want', ({ question, text, basis, plans, want }) => {
+it.each(answers)('judges “$text” as $want', ({ question, text, basis, plans, want, steps = 1, has = '', gone = '#' }) => {
   const names: Record<string, string> = { hengda: 'Hengda Components (Shenzhen)', northwind: 'Northwind Retail' };
   const checked = checkAnswer({ text, basis: basis as 'company' | 'general', document: 'none', quote: '' }, { companies: Object.values(names), documents: [],
-    read: new Set(), steps: 1, quoteAsked: false, said: ['14 10 2.5 2'], fill: {}, question, plans: plans.map(key => names[key]) });
+    read: new Set(), steps, quoteAsked: false, said: ['14 10 2.5 2'], fill: {}, question, plans: plans.map(key => names[key]) });
   expect('outcome' in checked ? checked.outcome : 'accepted').toBe(want);
+  const shown = 'answer' in checked ? checked.answer.text : '';
+  expect(shown).toContain(has);
+  expect(shown).not.toContain(gone);
 });
 
 it('fills in the size of a bill without sending it to the AI', async () => {
   const sent = replyWith({ tool: 'list_items' }, { tool: 'answer', text: 'The Osaka bill is {osaka_cad}.', document: 'none', quote: '' });
   expect((await ask('How much is the Osaka bill in CAD?')).answer?.text).toBe('The Osaka bill is CA$12,832.50.');
   expect(JSON.stringify(sent)).not.toContain('12,832');
+});
+
+it('writes the answer from the calculator when the AI does not finish', async () => {
+  replyWith({ tool: 'test_scenario', late_customer: 'northwind', late_days: 14, rate_rise_percent: 0 });
+  expect((await ask('What if Northwind pays 14 days late?')).answer).toEqual({ byCode: true,
+    text: expect.stringMatching(/^If Northwind Retail pays 14 days late: Short by .+, when paying Payroll\. Payroll leaves you short even without this change\.$/) });
+  replyWith({ tool: 'read_document', document: 'hengda-amendment' }, { tool: 'test_plan', item: 'hengda', action: 'delay', days: 14, document: 'hengda-amendment', quote: good.quote });
+  expect((await ask('What should I do?')).answer).toEqual({ byCode: true, text: 'Every bill is covered if you pay Hengda Components (Shenzhen) 14 days later for a 2.5% fee.' });
 });

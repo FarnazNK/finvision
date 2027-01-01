@@ -76,7 +76,6 @@ Code rejects an answer, says why, and lets the model try again when:
 - it gives advice on buying, selling or converting
 - the visitor asked it to send, pay or approve something, and it does not say that it cannot
 - it says a change fixes the shortfall, but the calculator has not accepted that change
-- it says nothing else can change
 - it contains a number that is not in the question, an earlier answer, a paper it read, the page, or a test it ran
 
 The model never sees a balance. It writes a placeholder such as `{lowest}`, and code fills in the amount. Each what-if has its own, such as `{test1_short_by}`. It gets the visitor's last two questions and answers, so "why?" works.
@@ -102,6 +101,8 @@ flowchart TD
 - **The AI works on made-up companies only.** The browser sends which steps were taken, never bills, balances or papers. On your own bills, fixed rules do the check on your device.
 - **It has limits:** 10 steps a run, 150 steps a day for each visitor and 220 a day in all. After that, fixed rules take over and the page says so.
 - **It proposes one change at a time,** and never sends an email or moves money.
+
+Code also steps in without a rejection. It removes a claim that nothing else can change, says when a shortfall happens even without the what-if, and adds that FinVision gives no advice on buying or selling. If the AI stops without an answer, code writes one from the changes and what-ifs the calculator already ran, and the page says so.
 
 ## Audit trail
 
