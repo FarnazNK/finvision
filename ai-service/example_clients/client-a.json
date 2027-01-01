@@ -1,0 +1,41 @@
+{
+  "baseCurrency": "CAD",
+  "holdings": [
+    {
+      "symbol": "XIC",
+      "assetClass": "equity",
+      "quantity": 410,
+      "costBasis": 31.2,
+      "price": 38.65,
+      "dayChangePct": 0.0062
+    },
+    {
+      "symbol": "ZAG",
+      "assetClass": "fixed_income",
+      "quantity": 900,
+      "costBasis": 14.9,
+      "price": 13.72,
+      "dayChangePct": -0.0011
+    },
+    {
+      "symbol": "CASH",
+      "assetClass": "cash",
+      "quantity": 6150,
+      "costBasis": 1,
+      "price": 1
+    }
+  ],
+  "transactions": [
+    {
+      "date": "2026-12-15",
+      "type": "buy",
+      "symbol": "XIC",
+      "amount": -3865.0
+    },
+    {
+      "date": "2026-12-01",
+      "type": "deposit",
+      "amount": 4000.0
+    }
+  ]
+}

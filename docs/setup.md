@@ -72,6 +72,14 @@ claude mcp add --transport stdio finvision -- python3 /path/to/finvision/ai-serv
 { "mcpServers": { "finvision": { "command": "python3", "args": ["/path/to/finvision/ai-service/run_mcp.py"] } } }
 ```
 
+**Client sessions.** Put one file per client, such as `client-a.json`, in a folder outside your projects, in the format of [`example_clients`](../ai-service/example_clients), and set `FINVISION_CLIENTS_DIR` to that folder for the MCP server. Without it, the two made-up example clients are used. Use codes, not names. Then ask "Use FinVision to open client-a and tell me the largest position". The session stays with that client, and the AI gets placeholders such as `{{F3}}`. To see the real figures, paste the answer into:
+
+```bash
+python ai-service/run_mcp.py fill client-a
+```
+
+It also warns about any figure the AI made up.
+
 If your dependencies are in a virtual environment, use that environment's `python` as the command.
 
 **Try these prompts:**

@@ -9,7 +9,7 @@ from mcp import Client, StdioServerParameters
 from app import analytics
 from app.mcp_server import SAMPLE_PORTFOLIO, PortfolioInput, mcp
 
-EXPECTED_TOOLS = set(analytics.TOOLS)
+EXPECTED_TOOLS = set(analytics.TOOLS) | {"open_client"}
 
 
 @pytest.fixture
@@ -30,7 +30,8 @@ async def test_exposes_every_analytics_tool_read_only():
     for tool in tools:
         assert tool.description and len(tool.description) > 40, tool.name
         assert tool.annotations.read_only_hint is True
-        assert "portfolio" in tool.input_schema["required"]
+        assert ("client" if tool.name == "open_client" else "portfolio") in tool.input_schema["properties"]
+        assert "ctx" not in tool.input_schema["properties"]
 
 
 @pytest.mark.anyio

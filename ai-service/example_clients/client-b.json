@@ -1,0 +1,29 @@
+{
+  "baseCurrency": "USD",
+  "holdings": [
+    {
+      "symbol": "VTI",
+      "assetClass": "equity",
+      "quantity": 77,
+      "costBasis": 201.3,
+      "price": 246.1,
+      "dayChangePct": -0.0043
+    },
+    {
+      "symbol": "NVDA",
+      "assetClass": "equity",
+      "quantity": 260,
+      "costBasis": 61.4,
+      "price": 171.85,
+      "dayChangePct": 0.0187
+    }
+  ],
+  "transactions": [
+    {
+      "date": "2026-12-18",
+      "type": "sell",
+      "symbol": "NVDA",
+      "amount": 5155.5
+    }
+  ]
+}

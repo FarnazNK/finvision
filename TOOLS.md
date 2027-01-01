@@ -22,6 +22,8 @@ Use synthetic resource `finvision://sample-portfolio` for development. Every too
 | get_top_movers | n: 1–20, default 3 | Daily gainers and losers |
 | get_recent_activity | limit: 1–100, default 10 | Recent supplied transactions |
 
+`open_client` loads one client's portfolio from a local folder. The session remembers it, can never open a second client, and returns placeholders instead of figures. After it, call the other tools without `portfolio`. See [client sessions](docs/setup.md#use-finvision-from-a-coding-agent-mcp).
+
 Inputs support up to 500 holdings and 2,000 transactions. Fractions represent weights and percentage changes (0.25 means 25%). See [exact schemas](ai-service/app/mcp_server.py) and [shared calculations](ai-service/app/analytics.py).
 
 ## Internal capabilities (not additional MCP tools)
