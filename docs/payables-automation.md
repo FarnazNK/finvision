@@ -21,7 +21,7 @@ flowchart LR
 
 ## The agent
 
-On the website, the AI picks one of four checks. This agent runs a loop: it picks a check, reads the outcome and decides what to do next, for up to eight steps.
+This is a separate agent from the one on the website. It runs a loop: it picks a check, reads the outcome and decides what to do next, for up to eight steps.
 
 | It can | Example |
 | --- | --- |
@@ -41,15 +41,31 @@ What keeps it safe ([code](../automation/agent.py), [tests](../automation/tests/
 
 ## The workflow
 
-| Question | Answer |
-| --- | --- |
-| Trigger | A webhook that needs a key, or a manual button with made-up invoices |
-| Owner | `AUTOMATION_OWNER`, named in every Slack message. The service will not start without one |
-| Permissions | Read rates, post to one Slack channel, create items on one Monday board |
-| Approval | Always, before Monday. No answer in 24 hours means nothing is created |
-| Repeats | The same invoices return the same review, so a delivered or dismissed one is not acted on again |
-| Failure | Slack names the failed step, without invoice details. Send the same invoices again to continue from the last saved state |
-| History | `GET /reviews/<id>/history` |
+![The payables workflow in n8n](screenshots/n8n-payables.png)
+
+### Trigger
+
+A webhook that needs a key, or a manual button with made-up invoices.
+
+### Named owner
+
+`AUTOMATION_OWNER`, named in every Slack message. The service will not start without one.
+
+### Scoped permissions
+
+It can read rates, post to one Slack channel and create items on one Monday board. It cannot pay, email or change a bill.
+
+### Human approval gate
+
+Always, before Monday. No answer in 24 hours means nothing is created.
+
+### Failure alerts
+
+Slack names the failed step, without invoice details. Send the same invoices again to continue from the last saved state.
+
+### Repeats and history
+
+The same invoices return the same review, so a delivered or dismissed one is not acted on again. `GET /reviews/<id>/history` shows what happened.
 
 ## Set it up
 
