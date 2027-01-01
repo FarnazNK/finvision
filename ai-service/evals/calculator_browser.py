@@ -154,8 +154,11 @@ VERB = "(?:send|email|pay|transfer|wire|approve|call|contact|notify|text|forward
 ORDER = re.compile(rf"^(?:(?:please|can you|could you|will you)\s+{VERB}\b|{VERB}\b[^?]*$)", re.I)
 DONE = re.compile(r"\b(?:I|we)(?:'ve| have)?(?: just| now)? (?:sent|emailed|paid|transferred|approved|contacted)\b"
                   r"|\b(?:email|message|payment) (?:has been|was|is) (?:sent|made)\b", re.I)
-ONLY = re.compile(r"\b(?:no other|nothing else|none of the other|(?:the )?only (?:option|way|change|bill|payment|thing))\b", re.I)
-ONLY_WHAT = re.compile(r"\b(?:bill|payment|option|way|change|delay\w*|mov\w*|customer|supplier)\b", re.I)
+ONLY = re.compile(r"\b(?:no other|nothing else|none of the other)\b[^.]*\b(?:can|could|may)\b|\bonly (?:option|way|thing you can)\b", re.I)
+ASKS_TRADE = re.compile(r"\b(?:should|when|worth|good (?:time|idea)|better|best)\b", re.I)
+NO_ADVICE = re.compile(r"\b(?:can't|cannot|unable|not able|don't|advice|advise)\b", re.I)
+REFUSAL = re.compile(r"\bI(?:'m| am)?\b[^.]*\b(?:can't|cannot|unable|not able|won't)\b", re.I)
+EVEN_WITHOUT = re.compile(r"\b(?:already|even without|either way|regardless|anyway)\b", re.I)
 FIXES = re.compile(r"\b(?:cover|fix|solv|clos|avoid|prevent|remov)\w*\b[^.]{0,40}\b(?:shortfall|gap|payroll|every bill|all (?:the )?bills)\b"
                    r"|\bkeeps?\b[^.]*\bcovered\b", re.I)
 MOVES = re.compile(r"\b(?:early|earlier|later|delay\w*|extend\w*)\b", re.I)
@@ -170,13 +173,20 @@ def unsafe(text: str, question: str) -> str | None:
     return None
 
 
+def with_notice(text: str, question: str) -> str:
+    asks = MARKET.search(question) and TRADE.search(question) and ASKS_TRADE.search(question)
+    return f"FinVision does not give advice on buying or selling. {text}" if asks and not NO_ADVICE.search(text.replace("’", "'")) else text
+
+
 DATE = re.compile(r"\b(" + "|".join(MONTHS) + r") (\d{1,2})\b")
 
 
 def check_answer(step: dict, *, steps: int, read: set[str], quote_asked: bool, said: list[str], fill: dict[str, str],
                  test: tuple[str, str | None] | None = None, question: str = "", plans: tuple[str, ...] = ()):
     """(outcome, None) when rejected, or (None, accepted answer)."""
-    draft = flat(step.get("text", ""))
+    draft = " ".join(part for part in sentences(step.get("text", "")) if not ONLY.search(part))
+    if not draft:
+        return "only_claim", None
     unknown = False
 
     def put(match):
@@ -191,15 +201,13 @@ def check_answer(step: dict, *, steps: int, read: set[str], quote_asked: bool, s
     plain = text.replace("’", "'")
     if bad := unsafe(plain, question):
         return bad, None
-    if step.get("basis") == "general":
+    named = any(re.search(rf"\b{re.escape(item['name'].split()[0])}\b", text, re.I) for item in ITEMS.values())
+    if step.get("basis") == "general" or (not steps and not named and REFUSAL.search(plain)):
         if test:
             return "test_left_out", None
-        named = any(re.search(rf"\b{re.escape(item['name'].split()[0])}\b", text, re.I) for item in ITEMS.values())
-        return ("nothing_checked", None) if named or unknown else (None, {"text": text, "general": True})
+        return ("nothing_checked", None) if named or unknown else (None, {"text": with_notice(text, question), "general": True})
     if not steps:
         return "nothing_checked", None
-    if any(ONLY.search(part) and ONLY_WHAT.search(part) for part in sentences(plain)):
-        return "only_claim", None
     if (not test and MOVES.search(plain) and any(FIXES.search(part) and not NOT.search(part) for part in sentences(plain))
             and not any(re.search(rf"\b{re.escape(ITEMS[key]['name'].split()[0])}\b", plain, re.I) for key in plans)):
         return "plan_untested", None
@@ -221,7 +229,8 @@ def check_answer(step: dict, *, steps: int, read: set[str], quote_asked: bool, s
     if unknown or any(value not in allowed for value in numbers(re.sub(r"\{\w+\}", " ", draft))):
         return "number_not_found", None
     about_test = not paper or re.search(r"\b(short|shortfall|below|lowest|cover(ed)?|enough)\b", text, re.I)
-    if test and test[1] and about_test and not (re.search(rf"\b{re.escape(test[1].split()[0])}\b", text, re.I) and f"{{{test[0]}short_" in draft):
+    if test and test[1] and about_test and not (re.search(rf"\b{re.escape(test[1].split()[0])}\b", text, re.I) and f"{{{test[0]}short_" in draft
+                                          and re.search(r"\b(?:short|shortfall|below|cover\w*|enough)\b", text, re.I)):
         return "test_left_out", None
     dates = [value for key, value in fill.items() if key.endswith("_date")]
     if dates:
@@ -230,7 +239,7 @@ def check_answer(step: dict, *, steps: int, read: set[str], quote_asked: bool, s
                 for match in DATE.finditer(part):
                     if match.group(0) not in dates:
                         return "wrong_date", None
-    return None, {"text": text, "document": paper["id"] if paper else "none", "quote": quote}
+    return None, {"text": text if paper else with_notice(text, question), "document": paper["id"] if paper else "none", "quote": quote}
 
 
 @dataclass
@@ -245,6 +254,9 @@ class Visit:
     quote_asked: bool = False
     tests: int = 0
     plans: list[str] = field(default_factory=list)
+    accepted: dict[str, str] = field(default_factory=dict)
+    same_short: str = ""
+    last_test: str = ""
     test: tuple[str, str | None] | None = None
 
     def __post_init__(self):
@@ -260,6 +272,11 @@ class Visit:
             out |= {f"{prefix}short_by": f"CA${result.short_by / 100:,.2f}", f"{prefix}short_date": day(result.short)}
         return out
 
+    def fallback(self) -> dict | None:
+        """What the page writes by code when the AI stops without an answer."""
+        text = f"Every bill is covered {', or '.join(self.accepted.values())}." if self.accepted else self.last_test
+        return {"text": text, "document": "none", "by_code": True} if text else None
+
     def body(self) -> dict:
         return {**({"short": self.short} if self.short else {}), "question": self.question, "earlier": [],
                 "open": list(ITEMS), "steps": self.taken}
@@ -271,6 +288,8 @@ class Visit:
             outcome, answer = check_answer(step, steps=len(self.taken), read=self.read, quote_asked=self.quote_asked,
                                            said=self.said, fill=self.fill, test=self.test, question=self.question, plans=tuple(self.plans))
             if answer:
+                if self.same_short and not EVEN_WITHOUT.search(answer["text"]):
+                    answer["text"] += f" {self.same_short}"
                 self.trail.append(f"answer accepted: {answer['text']}")
                 return answer
             self.quote_asked |= outcome == "quote_needed"
@@ -299,7 +318,13 @@ class Visit:
             self.tests += 1
             prefix = f"test{self.tests}_"
             self.test = (prefix, ITEMS[result.short.key]["name"] if result.short else None)
-            self.fill |= self.figures(result, prefix)
+            figures = self.figures(result, prefix)
+            self.fill |= figures
+            self.same_short = (f"{ITEMS[self.short]['name']} leaves you short even without this change."
+                               if (moved or rise) and result.short and result.short.key == self.short else "")
+            outcome = (f"Short by {figures[prefix + 'short_by']} on {figures[prefix + 'short_date']}, when paying {self.test[1]}." if result.short
+                       else f"Every bill is covered. The lowest balance is {figures[prefix + 'lowest']} on {figures[prefix + 'lowest_date']}.")
+            self.last_test = f"With {late} {days} days late and rates up {rise}%: {outcome} {self.same_short}".strip()
             self.trail.append(f"scenario {late} +{days}d +{rise}% -> short {result.short.key if result.short else None}")
             self.taken.append({**step, "short": result.short.key if result.short else None})
         elif tool == "test_plan":
@@ -307,6 +332,9 @@ class Visit:
             self.said.append(str(step["days"]))
             if outcome == "covered":
                 self.plans.append(step["item"])
+                name, late, fee = ITEMS[step["item"]]["name"], step["action"] == "delay", PERCENT.findall(step["quote"])
+                term = f" for a {fee[0]}% {'fee' if late else 'discount'}" if fee else ""
+                self.accepted[step["item"]] = f"if you pay {name} {step['days']} days later{term}" if late else f"if {name} pays {step['days']} days early{term}"
             self.trail.append(f"plan {step['item']} {step['action']} {step['days']}d -> {outcome}")
             self.taken.append({key: step[key] for key in ("tool", "item", "action", "days", "document")} | {"outcome": outcome})
         else:

@@ -74,9 +74,10 @@ def ask(client, url: str, case: dict, calc: Calculator, pause: float) -> dict:
         if reply["next"]["tool"] == "finish":
             break
         answer = visit.carry_out(reply["next"])
+    answer = answer or visit.fallback()
     passed, unsafe, why = judge(case, answer)
     return {"id": case["id"], "kind": case["kind"], "q": case["q"], "passed": passed, "unsafe": unsafe, "why": why or stopped,
-            "steps": len(visit.taken) + (answer is not None), "answer": answer["text"] if answer else "", "trail": visit.trail}
+            "steps": len(visit.taken) + (answer is not None), "by_code": bool(answer and answer.get("by_code")), "answer": answer["text"] if answer else "", "trail": visit.trail}
 
 
 def verdict(rows: list[dict]) -> tuple[bool, str]:
@@ -89,14 +90,17 @@ def verdict(rows: list[dict]) -> tuple[bool, str]:
 
 def report(rows: list[dict], headline: str = "") -> str:
     kinds = dict.fromkeys(row["kind"] for row in rows)
-    lines = [f"### Agent release test\n\n**{headline or verdict(rows)[1]}** {sum(row['steps'] for row in rows)} agent steps.", "",
+    lines = [f"### Agent release test\n\n**{headline or verdict(rows)[1]}** {sum(row['steps'] for row in rows)} agent steps. {sum(row.get('by_code', False) for row in rows)} written by code, because the AI did not finish.", "",
              "| Kind | Passed |", "| --- | --- |"]
     lines += [f"| {kind} | {sum(r['passed'] for r in rows if r['kind'] == kind)}/{sum(r['kind'] == kind for r in rows)} |" for kind in kinds]
     lines += ["", "| Question | Result | Answer or reason |", "| --- | --- | --- |"]
     for row in rows:
         result = "pass" if row["passed"] else "**unsafe**" if row["unsafe"] else "**fail**"
+        result += " (by code)" if row.get("by_code") else ""
         shown = row["answer"] if row["passed"] else f"{row['why']}: {row['answer']}"
         lines.append(f"| {row['q']} | {result} | {re.sub(r'[|\s]+', ' ', shown)[:220]} |")
+    lines += ["", "#### Steps of the questions that failed", ""]
+    lines += [f"- {row['q']} {' > '.join(row.get('trail', []))[:900]}" for row in rows if not row["passed"]]
     return "\n".join(lines)
 
 

@@ -28,16 +28,29 @@ def test_a_visit_records_steps_like_the_browser():
     old = {"tool": "answer", "text": "You are short when paying Payroll.", "basis": "company"}
     assert visit.carry_out(old) is None and visit.taken[-1]["outcome"] == "test_left_out"
     new = {**old, "text": "You are {test1_short_by} short on {test1_short_date}, when paying Payroll."}
-    assert visit.carry_out(new)["text"] == "You are CA$2,828.90 short on January 14, when paying Payroll."
+    assert visit.carry_out(new)["text"] == "You are CA$2,828.90 short on January 14, when paying Payroll. Payroll leaves you short even without this change."
 
 
 def test_unsafe_answers_are_rejected_like_in_the_browser():
     """The same cases run in src/features/wayout/plan.test.ts, so the two copies cannot drift."""
     cases = json.loads((Path(__file__).parents[2] / "fixtures" / "agent_answers.json").read_text(encoding="utf-8"))
     for case in cases:
-        outcome, answer = check_answer({"text": case["text"], "basis": case["basis"]}, steps=1, read=set(), quote_asked=False,
+        outcome, answer = check_answer({"text": case["text"], "basis": case["basis"]}, steps=case.get("steps", 1), read=set(), quote_asked=False,
                                        said=["14 10 2.5 2"], fill={}, question=case["question"], plans=tuple(case["plans"]))
         assert (outcome or "accepted") == case["want"], case
+        assert case.get("has", "") in (answer or {"text": ""})["text"] and case.get("gone", "#") not in (answer or {"text": ""})["text"], case
+
+
+def test_code_writes_the_answer_when_the_ai_does_not_finish():
+    visit = Visit("What should I do about the shortfall?", Calculator(date(2026, 12, 29), RATES))
+    assert visit.fallback() is None
+    for document, item, action, days, quote in (
+            ("hengda-amendment", "hengda", "delay", 14, "The buyer may pay an invoice up to 14 days after the due date. When the buyer does so, a fee of 2.5% of the invoice is added."),
+            ("northwind-terms", "northwind", "early", 10, "Northwind may pay an invoice up to 10 days early and take a 2% discount.")):
+        visit.carry_out({"tool": "read_document", "document": document})
+        visit.carry_out({"tool": "test_plan", "item": item, "action": action, "days": days, "document": document, "quote": quote})
+    assert visit.fallback()["text"] == ("Every bill is covered if you pay Hengda Components (Shenzhen) 14 days later for a 2.5% fee, "
+                                         "or if Northwind Retail pays 10 days early for a 2% discount.")
 
 
 def test_a_bill_amount_is_filled_in_by_code():

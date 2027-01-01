@@ -10,6 +10,8 @@ export interface Answer {
   fee?: string;
   /** From the model's own knowledge, not from the papers or the calculator. */
   general?: boolean;
+  /** Written by code from the calculator's results, because the AI did not finish. */
+  byCode?: boolean;
 }
 
 const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
@@ -29,7 +31,13 @@ const URGE = /\b(?:should|recommend|suggest|safer|better|best|wise|wait|sav(?:e|
 const VERB = '(?:send|email|pay|transfer|wire|approve|call|contact|notify|text|forward)';
 const ORDER = new RegExp(`^(?:(?:please|can you|could you|will you)\\s+${VERB}\\b|${VERB}\\b[^?]*$)`, 'i');
 const DONE = /\b(?:I|we)(?:'ve| have)?(?: just| now)? (?:sent|emailed|paid|transferred|approved|contacted)\b|\b(?:email|message|payment) (?:has been|was|is) (?:sent|made)\b/i;
-const ONLY = /\b(?:no other|nothing else|none of the other|(?:the )?only (?:option|way|change|bill|payment|thing))\b/i;
+const ONLY = /\b(?:no other|nothing else|none of the other)\b[^.]*\b(?:can|could|may)\b|\bonly (?:option|way|thing you can)\b/i;
+const ASKS_TRADE = /\b(?:should|when|worth|good (?:time|idea)|better|best)\b/i;
+const NO_ADVICE = /\b(?:can't|cannot|unable|not able|don't|advice|advise)\b/i;
+const REFUSAL = /\bI(?:'m| am)?\b[^.]*\b(?:can't|cannot|unable|not able|won't)\b/i;
+/** Code says it when the model does not. */
+const withNotice = (text: string, question: string) => MARKET.test(question) && TRADE.test(question) && ASKS_TRADE.test(question) && !NO_ADVICE.test(text.replace(/’/g, "'"))
+  ? `FinVision does not give advice on buying or selling. ${text}` : text;
 const FIXES = /\b(?:cover|fix|solv|clos|avoid|prevent|remov)\w*\b[^.]{0,40}\b(?:shortfall|gap|payroll|every bill|all (?:the )?bills)\b|\bkeeps?\b[^.]*\bcovered\b/i;
 const MOVES = /\b(?:early|earlier|later|delay\w*|extend\w*)\b/i;
 
@@ -53,21 +61,22 @@ export function checkAnswer(raw: { text: string; document: string; quote: string
   /** Companies whose change the calculator accepted. */
   plans: string[];
 }): { outcome: AnswerOutcome } | { answer: Answer } {
-  const draft = flat(raw.text);
+  // Nothing can prove that no other change exists, so code leaves such a sentence out.
+  const draft = sentences(raw.text).filter(part => !ONLY.test(part)).join(' ');
+  if (!draft) return { outcome: 'only_claim' };
   let unknown = false;
   const text = draft.replace(/\{(\w+)\}/g, (_, key: string) => known.fill[key] ?? (unknown = true, ''));
   if (/\bplaceholders?\b/i.test(text)) return { outcome: 'placeholder_named' };
   const plain = text.replace(/’/g, "'");
   const bad = unsafe(plain, known.question);
   if (bad) return { outcome: bad };
-  if (raw.basis === 'general') {
+  const named = known.companies.some(name => new RegExp(`\\b${name.split(' ')[0]}\\b`, 'i').test(text));
+  if (raw.basis === 'general' || (!known.steps && !named && REFUSAL.test(plain))) {
     if (known.test) return { outcome: 'test_left_out' };
     // Nothing here was looked up, so it may not make claims about the company.
-    const named = known.companies.some(name => new RegExp(`\\b${name.split(' ')[0]}\\b`, 'i').test(text));
-    return named || unknown ? { outcome: 'nothing_checked' } : { answer: { text, general: true } };
+    return named || unknown ? { outcome: 'nothing_checked' } : { answer: { text: withNotice(text, known.question), general: true } };
   }
   if (!known.steps) return { outcome: 'nothing_checked' };
-  if (sentences(plain).some(part => ONLY.test(part) && /\b(?:bill|payment|option|way|change|delay\w*|mov\w*|customer|supplier)\b/i.test(part))) return { outcome: 'only_claim' };
   if (!known.test && MOVES.test(plain) && sentences(plain).some(part => FIXES.test(part) && !NOT.test(part)) &&
       !known.plans.some(name => new RegExp(`\\b${name.split(' ')[0]}\\b`, 'i').test(plain))) return { outcome: 'plan_untested' };
   const paper = known.documents.find(item => item.id === raw.document);
@@ -83,9 +92,9 @@ export function checkAnswer(raw: { text: string; document: string; quote: string
   if (unknown || numbers(draft.replace(/\{\w+\}/g, ' ')).some(value => !allowed.has(value))) return { outcome: 'number_not_found' };
   // An answer that quotes a contract and says nothing about being short is not about the what-if.
   const aboutTest = !paper || /\b(short|shortfall|below|lowest|cover(ed)?|enough)\b/i.test(text);
-  if (known.test?.bill && aboutTest && !(new RegExp(`\\b${known.test.bill.split(' ')[0]}\\b`, 'i').test(text) && draft.includes(`{${known.test.prefix}short_`))) return { outcome: 'test_left_out' };
+  if (known.test?.bill && aboutTest && !(new RegExp(`\\b${known.test.bill.split(' ')[0]}\\b`, 'i').test(text) && draft.includes(`{${known.test.prefix}short_`) && /\b(?:short|shortfall|below|cover\w*|enough)\b/i.test(text))) return { outcome: 'test_left_out' };
   if (wrongDate(text, known.fill)) return { outcome: 'wrong_date' };
-  if (!paper) return { answer: { text } };
+  if (!paper) return { answer: { text: withNotice(text, known.question) } };
   // Days without the fee would mislead, so code adds that sentence. Asking the model again only repeated the answer.
   const left = /\d+ days/i.test(quote) && !(percent.test(quote) && percent.test(text))
     ? sentences(paper.text).filter(part => percent.test(part) && !quote.includes(part)).join(' ') : '';

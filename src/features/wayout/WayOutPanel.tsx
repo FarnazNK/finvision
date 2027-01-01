@@ -111,7 +111,7 @@ export function WayOutPanel({ facts, shortId }: { facts: Facts; shortId?: string
       {found?.note && <Problem>{found.note}{!found.question && (plan ? ' Fixed rules read the papers instead and found this.' : ' Fixed rules read the papers instead.')}</Problem>}
       {found && !found.question && !plan && <p>No single change in {sample ? 'these' : 'your saved'} papers covers every bill.{!sample && !facts.documents.length && ' Add a contract or email in Bills & Terms first.'}</p>}
       {found?.answer && <Plan>
-        <Label>{found.answer.general ? 'From the AI’s general knowledge, not checked' : 'Answer from the AI agent'}</Label>
+        <Label>{found.answer.byCode ? 'The AI did not finish, so this comes straight from the calculator' : found.answer.general ? 'From the AI’s general knowledge, not checked' : 'Answer from the AI agent'}</Label>
         {found.question && <Small>You asked: {found.question}</Small>}
         <p style={{ fontSize: 18 }}>{found.answer.text}</p>
         {found.answer.paper && <div><Small>{found.answer.paper.title}, {found.answer.paper.company}, {longDay(found.answer.paper.date)}</Small><blockquote>“{found.answer.quote}”</blockquote></div>}
@@ -142,7 +142,7 @@ const summary = ({ plan, entry, newDate }: Accepted) => plan.action === 'delay'
   : `Offer ${entry.name} a discount to pay ${plan.days} days early, by ${longDay(newDate)}`;
 
 const recordOf = ({ by, note, answer, plan }: Found): Partial<AuditRun> => ({
-  by, ended: note ?? (answer ? answer.general ? 'It answered from general knowledge.' : 'The answer passed the checks.' : plan ? 'A plan passed the checks.' : 'No single change covers every bill.'),
+  by, ended: note ?? (answer ? answer.byCode ? 'The AI did not finish, so code wrote the answer from the calculator.' : answer.general ? 'It answered from general knowledge.' : 'The answer passed the checks.' : plan ? 'A plan passed the checks.' : 'No single change covers every bill.'),
   ...(answer && { answer: { text: answer.text, checked: !answer.general, ...(answer.paper && { paper: `${answer.paper.title}, ${answer.paper.company}`, quote: answer.quote }) } }),
   ...(plan && { plan: { text: summary(plan), costCents: plan.costCents, paper: `${plan.paper.title}, ${plan.paper.company}`, quote: plan.plan.quote } }),
 });
