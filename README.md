@@ -8,9 +8,17 @@ Using real cash-flow planning as the test bed (foreign-currency bills checked ag
 
 [![CI](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml)
 
-[Live demo](https://farnaznk.github.io/finvision/) · [API docs](https://finvision-api.vercel.app/docs)
+[Live demo](https://farnaznk.github.io/finvision/) · [API docs](https://finvision-api.vercel.app/docs) · [Payables automation](docs/payables-automation.md)
 
 ---
+
+## Payables automation (n8n + Slack + Monday.com)
+
+An agent reviews a list of invoices, asks a named owner in Slack, and creates a Monday.com task only after they approve. If nobody answers in 24 hours, nothing is created. If a step fails, Slack gets an alert.
+
+[![The payables workflow in n8n: invoices received, agent review, Slack approval, Monday.com task](docs/screenshots/n8n-payables.png)](docs/payables-automation.md)
+
+Optional and self-hosted, separate from the live demo. Tested in real n8n with stand-ins for Slack and Monday.com, not yet with live accounts. [How it works and how to run it](docs/payables-automation.md) · [Workflow file](automation/n8n/payables-review.json)
 
 ## Core AI design
 
