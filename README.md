@@ -65,7 +65,7 @@ Deep dive: [how the AI works](docs/financial-ai.md) · [agent reliability](docs/
 | Live multi-step agent questions, including conflicting contracts and tricks | 23 of 30 on the stricter test, before the latest fixes (Dec 31, 2026). First test: 27 of 30 |
 | Invoice OCR fields (read correctly or left blank when unclear) | 48 of 48 (12 made-up invoices) |
 | Frontend tests | 145 passed |
-| Backend tests | 503 passed |
+| Backend tests | 516 passed |
 | Browser tests across six screen sizes | Passed |
 | Python vs. kdb+/q FX cross-check | 6 of 6 |
 
@@ -80,6 +80,7 @@ The multi-step agent has its own release test: 30 real questions, including conf
 | Quote & plan verification | [`src/features/wayout/plan.ts`](src/features/wayout/plan.ts) · [tests](src/features/wayout/plan.test.ts) |
 | Guardrails & privacy | [`ai-service/app/guardrails.py`](ai-service/app/guardrails.py) · [`privacy.py`](ai-service/app/privacy.py) |
 | Agent release test | [`ai-service/evals/agent_gate.py`](ai-service/evals/agent_gate.py) · [questions](ai-service/evals/agent_cases.json) |
+| MCP client sessions (one client each, figures hidden) | [`ai-service/app/client_session.py`](ai-service/app/client_session.py) |
 | Audit trail | [`src/features/audit/audit.ts`](src/features/audit/audit.ts) |
 | Usage caps & circuit breaker | [`ai-service/app/usage_limits.py`](ai-service/app/usage_limits.py) · [`circuit_breaker.py`](ai-service/app/circuit_breaker.py) |
 | Risk engine & kdb+/q cross-check | [`ai-service/app/risk_engine.py`](ai-service/app/risk_engine.py) · [kdb+/q exercise](docs/kdb-fx-exercise.md) |

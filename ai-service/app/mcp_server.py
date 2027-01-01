@@ -9,9 +9,11 @@ Design notes:
 * **One implementation, two interfaces.** The in-app assistant (`llm.py`) and
   this server both call the functions in `analytics.py`. No calculation is
   duplicated here; this module only adds agent-facing contracts.
-* **Stateless by design (v1).** The agent passes the portfolio in each call, so
-  the server needs no credentials, touches no database and cannot leak one
-  user's data to another.
+* **One session, one client.** `open_client` loads a portfolio from a local folder
+  and the session remembers it (`client_session.py`). Its figures are masked, and the
+  session can never open a second client. Without it, the agent passes the portfolio
+  in each call and nothing is remembered.
+* **No credentials, no database, no network, nothing written.**
 * **Written for agents.** Every tool says *when* to use it, inputs are typed
   and bounded, optional fields have sensible defaults so agents don't have to
   invent IDs, and a sample portfolio resource lets an agent try the tools with
@@ -24,14 +26,17 @@ Run locally over stdio:
 from __future__ import annotations
 
 import json
-from typing import Annotated, Optional
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Annotated, Any, Optional
 
 from pydantic import BaseModel, Field
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import ToolAnnotations
 
 from . import analytics
+from .client_session import ClientError, ClientSession
 from .schemas import AssetClass, Holding, PortfolioSnapshot, Transaction, TxnStatus, TxnType
 
 MAX_HOLDINGS = 500
@@ -41,7 +46,13 @@ INSTRUCTIONS = """\
 FinVision computes portfolio analytics deterministically. Use these tools
 instead of doing portfolio arithmetic yourself.
 
-Every tool takes a `portfolio` object: a list of `holdings` (symbol, quantity,
+For a client's portfolio, call `open_client` with the client code the user gives
+you, then call the other tools without `portfolio`. Figures come back as
+placeholders such as {{F3}}. Copy them exactly as written, never guess a value,
+and never ask the user for the real figures or read the client's file. The user
+fills them in on their own computer.
+
+Otherwise every tool takes a `portfolio` object: a list of `holdings` (symbol, quantity,
 costBasis per unit, current price) and optionally `transactions`. If the user
 has no portfolio handy, read the `finvision://sample-portfolio` resource and
 pass its contents as `portfolio`.
@@ -128,60 +139,104 @@ class PortfolioInput(BaseModel):
         )
 
 
-PortfolioArg = Annotated[PortfolioInput, Field(description="The portfolio to analyze.")]
+PortfolioArg = Annotated[Optional[PortfolioInput], Field(description="The portfolio to analyze. Leave it out after open_client.")]
 
 
 # --- Server -----------------------------------------------------------------
 
-mcp = MCPServer("FinVision", instructions=INSTRUCTIONS)
+
+@asynccontextmanager
+async def one_session(_: MCPServer) -> AsyncIterator[ClientSession]:
+    """Over stdio this runs once per connection, so the memory belongs to that connection only."""
+    yield ClientSession()
+
+
+mcp = MCPServer("FinVision", instructions=INSTRUCTIONS, lifespan=one_session)
+Ctx = Context[ClientSession, Any]
+
+
+def _session(ctx: Ctx) -> ClientSession:
+    if ctx.headers is not None:  # Over HTTP several people would share this memory.
+        raise ClientError("Client sessions work only over stdio, on your own computer.")
+    return ctx.request_context.lifespan_context
+
+
+def _run(ctx: Ctx, tool: str, portfolio: PortfolioInput | None, **limit: int) -> Any:
+    """The open client's masked result, or the plain result for a portfolio the agent passed."""
+    current = None if ctx.headers is not None else _session(ctx).current
+    if current:
+        if portfolio:
+            raise ClientError("A client is open in this session. Leave out `portfolio`, or start a new session.")
+        return current.result(tool, next(iter(limit.values()), None))
+    if not portfolio:
+        raise ClientError("Pass a `portfolio`, or call open_client first.")
+    return analytics.TOOLS[tool](portfolio.to_snapshot(), **limit)
+
+
+def _listed(name: str, result: Any) -> dict:
+    return result if isinstance(result, dict) and name in result else {name: result}
+
+
+@mcp.tool(name="open_client", annotations=READ_ONLY)
+def open_client(
+    ctx: Ctx,
+    client: Annotated[str, Field(max_length=40, description="The client code the user gave you, e.g. 'client-a'.")],
+) -> dict:
+    """Load one client's portfolio from the user's computer and keep it for this
+    session. Returns the tickers and asset classes without any figures. The
+    session stays with this client; another client needs a new session."""
+    return _session(ctx).open(client)
 
 
 @mcp.tool(name="get_portfolio_summary", annotations=READ_ONLY)
-def get_portfolio_summary(portfolio: PortfolioArg) -> dict:
+def get_portfolio_summary(ctx: Ctx, portfolio: PortfolioArg = None) -> dict:
     """Total market value, total cost basis and unrealized gain/loss (amount and
     fraction). Use for "how is my portfolio doing", "what is it worth" or
     "am I up or down overall"."""
-    return analytics.TOOLS["get_portfolio_summary"](portfolio.to_snapshot())
+    return _run(ctx, "get_portfolio_summary", portfolio)
 
 
 @mcp.tool(name="get_allocation", annotations=READ_ONLY)
-def get_allocation(portfolio: PortfolioArg) -> dict:
+def get_allocation(ctx: Ctx, portfolio: PortfolioArg = None) -> dict:
     """Share of market value in each asset class (equity, fixed_income, cash,
     alternative, crypto), as fractions summing to 1. Use for diversification
     or "stocks vs bonds" questions. For individual positions use
     get_concentration instead."""
-    return {"allocation": analytics.TOOLS["get_allocation"](portfolio.to_snapshot())}
+    return _listed("allocation", _run(ctx, "get_allocation", portfolio))
 
 
 @mcp.tool(name="get_concentration", annotations=READ_ONLY)
 def get_concentration(
-    portfolio: PortfolioArg,
+    ctx: Ctx,
+    portfolio: PortfolioArg = None,
     top_n: Annotated[int, Field(ge=1, le=50, description="How many positions to return.")] = 5,
 ) -> dict:
     """Largest individual positions by share of portfolio market value, sorted
     largest first. Use for "what are my biggest holdings" or single-stock
     concentration risk."""
-    return {"positions": analytics.TOOLS["get_concentration"](portfolio.to_snapshot(), top_n=top_n)}
+    return _listed("positions", _run(ctx, "get_concentration", portfolio, top_n=top_n))
 
 
 @mcp.tool(name="get_top_movers", annotations=READ_ONLY)
 def get_top_movers(
-    portfolio: PortfolioArg,
+    ctx: Ctx,
+    portfolio: PortfolioArg = None,
     n: Annotated[int, Field(ge=1, le=20, description="How many gainers and losers to return.")] = 3,
 ) -> dict:
     """Best and worst holdings by today's price change. Requires `dayChangePct`
     on each holding. Use for "what moved today"."""
-    return analytics.TOOLS["get_top_movers"](portfolio.to_snapshot(), n=n)
+    return _run(ctx, "get_top_movers", portfolio, n=n)
 
 
 @mcp.tool(name="get_recent_activity", annotations=READ_ONLY)
 def get_recent_activity(
-    portfolio: PortfolioArg,
+    ctx: Ctx,
+    portfolio: PortfolioArg = None,
     limit: Annotated[int, Field(ge=1, le=100, description="Maximum transactions to return.")] = 10,
 ) -> dict:
     """Most recent transactions, newest first. Requires `portfolio.transactions`.
     Use for "what did I buy or sell recently" or dividend/fee history."""
-    return {"transactions": analytics.TOOLS["get_recent_activity"](portfolio.to_snapshot(), limit=limit)}
+    return _listed("transactions", _run(ctx, "get_recent_activity", portfolio, limit=limit))
 
 
 SAMPLE_PORTFOLIO = {
