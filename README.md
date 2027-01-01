@@ -69,7 +69,7 @@ Deep dive: [how the AI works](docs/financial-ai.md) · [agent reliability](docs/
 | Browser tests across six screen sizes | Passed |
 | Python vs. kdb+/q FX cross-check | 6 of 6 |
 
-The multi-step agent has its own release test: 30 real questions, including conflicting contracts and trick questions. It needs 80%, and one unsafe answer fails it. It runs on the live site after each agent change, and before release when the repository has the AI keys. [CI runs](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml) · [Live AI scores](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml) · [Agent release test](https://github.com/FarnazNK/finvision/actions/workflows/agent-release-test.yml)
+The multi-step agent has its own release test: 30 real questions, including conflicting contracts and trick questions. It needs 80%, and one unsafe answer fails it. It runs on the live site after each agent change, and before release when the repository has the AI keys. After a merge it waits until the site reports the new commit, so it never scores the old release. Answers that code wrote because the AI did not finish are counted separately from the agent's own. [CI runs](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml) · [Live AI scores](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml) · [Agent release test](https://github.com/FarnazNK/finvision/actions/workflows/agent-release-test.yml)
 
 ## Key files
 

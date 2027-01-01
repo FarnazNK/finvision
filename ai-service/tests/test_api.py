@@ -21,6 +21,15 @@ def test_health():
     assert client.get("/health").json() == {"status": "ok"}
 
 
+def test_version_reports_the_release_commit(monkeypatch):
+    monkeypatch.delenv("FINVISION_COMMIT", raising=False)
+    monkeypatch.delenv("RENDER_GIT_COMMIT", raising=False)
+    monkeypatch.delenv("VERCEL_GIT_COMMIT_SHA", raising=False)
+    assert client.get("/version").json() == {"commit": "unknown"}
+    monkeypatch.setenv("VERCEL_GIT_COMMIT_SHA", "abc1234def")
+    assert client.get("/version").json() == {"commit": "abc1234def"}
+
+
 def test_insights_offline(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setenv("FINVISION_API_KEY", "test-api-key")
