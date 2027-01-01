@@ -12,10 +12,11 @@ Registered in [.mcp.json](.mcp.json). Install the documented dependencies ([setu
 python ai-service/run_mcp.py
 ```
 
-Use synthetic resource `finvision://sample-portfolio` for development. Every tool takes a caller-supplied portfolio; no saved-account lookup or model API key is needed.
+Use synthetic resource `finvision://sample-portfolio` for development. The tools take a caller-supplied portfolio, or use the client opened with `open_client`. No model API key is needed.
 
 | Tool | Additional arguments | Result |
 | --- | --- | --- |
+| open_client | client: the client's code | Tickers and asset classes, no figures |
 | get_portfolio_summary | None | Market value, cost basis, unrealized gain/loss |
 | get_allocation | None | Asset-class weights |
 | get_concentration | top_n: 1–50, default 5 | Largest position weights |
