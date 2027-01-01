@@ -73,6 +73,10 @@ Code rejects an answer, says why, and lets the model try again when:
 - a newer signed paper replaces the one it quotes
 - it gives a wrong date for the lowest point or the shortfall
 - it ran a what-if that ends short, and does not give that test's bill and figures
+- it gives advice on buying, selling or converting
+- the visitor asked it to send, pay or approve something, and it does not say that it cannot
+- it says a change fixes the shortfall, but the calculator has not accepted that change
+- it says nothing else can change
 - it contains a number that is not in the question, an earlier answer, a paper it read, the page, or a test it ran
 
 The model never sees a balance. It writes a placeholder such as `{lowest}`, and code fills in the amount. Each what-if has its own, such as `{test1_short_by}`. It gets the visitor's last two questions and answers, so "why?" works.

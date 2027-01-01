@@ -51,6 +51,12 @@ def test_each_what_if_offers_its_own_figures_and_names_the_bill():
     assert list(last["placeholders"])[:2] == ["{test2_short_by}", "{test2_short_date}"]
 
 
+def test_an_accepted_plan_names_the_companies_still_to_check():
+    plan = {"tool": "test_plan", "item": "northwind", "action": "early", "days": 10, "document": "northwind-terms", "outcome": "covered"}
+    told = observed(request(plan, question="What should I do about the shortfall?"))
+    assert "hengda" in told and "northwind" not in told
+
+
 # osaka_cad: the model saw no currency, answered "general" while naming Osaka, and was rejected three times.
 def test_items_list_their_currency_but_never_an_amount():
     rows = observed(request({"tool": "list_items"}, question="How much is the Osaka bill in CAD?"))
@@ -58,6 +64,7 @@ def test_items_list_their_currency_but_never_an_amount():
     assert osaka["currency"] == "JPY"
     for row, item in zip(rows, way_out.ITEMS.values()):
         assert item["amount"] not in str(row)
+    assert osaka["amount"].startswith("{osaka_cad}")
 
 
 def test_a_rejected_general_answer_after_checking_says_to_use_basis_company():
