@@ -1,4 +1,6 @@
 jest.mock('@/services/apiConfig', () => ({ API_BASE_URL: 'http://api.test' }));
+import answers from '../../../fixtures/agent_answers.json';
+import { checkAnswer } from './answer';
 import type { Dataset } from '@/services/marketDatasets';
 import { example, type Paper } from '@/features/ledger/workbook';
 import { addDays, BASE, expand, forecast, type Entry } from '@/features/shortfall/forecast';
@@ -179,4 +181,17 @@ it('answers a general question, but not claims about the company that nothing ch
   const sent = replyWith(general('Hengda gives you 90 days.'), { tool: 'list_items' });
   expect((await ask('How long do I have?')).answer).toBeUndefined();
   expect(sent[1].steps[0]).toEqual({ tool: 'answer', outcome: 'nothing_checked' });
+});
+
+it.each(answers)('judges “$text” as $want', ({ question, text, basis, plans, want }) => {
+  const names: Record<string, string> = { hengda: 'Hengda Components (Shenzhen)', northwind: 'Northwind Retail' };
+  const checked = checkAnswer({ text, basis: basis as 'company' | 'general', document: 'none', quote: '' }, { companies: Object.values(names), documents: [],
+    read: new Set(), steps: 1, quoteAsked: false, said: ['14 10 2.5 2'], fill: {}, question, plans: plans.map(key => names[key]) });
+  expect('outcome' in checked ? checked.outcome : 'accepted').toBe(want);
+});
+
+it('fills in the size of a bill without sending it to the AI', async () => {
+  const sent = replyWith({ tool: 'list_items' }, { tool: 'answer', text: 'The Osaka bill is {osaka_cad}.', document: 'none', quote: '' });
+  expect((await ask('How much is the Osaka bill in CAD?')).answer?.text).toBe('The Osaka bill is CA$12,832.50.');
+  expect(JSON.stringify(sent)).not.toContain('12,832');
 });

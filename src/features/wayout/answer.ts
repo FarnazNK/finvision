@@ -2,7 +2,8 @@
 import type { Paper } from '@/features/ledger/workbook';
 import { newerSigned, sentences } from './plan';
 
-export type AnswerOutcome = 'nothing_checked' | 'quote_needed' | 'not_read' | 'newer_unread' | 'replaced' | 'quote_not_found' | 'number_not_found' | 'wrong_date' | 'test_left_out' | 'placeholder_named';
+export type AnswerOutcome = 'nothing_checked' | 'quote_needed' | 'not_read' | 'newer_unread' | 'replaced' | 'quote_not_found' | 'number_not_found' | 'wrong_date' | 'test_left_out' | 'placeholder_named'
+  | 'advice' | 'cannot_act' | 'plan_untested' | 'only_claim';
 export interface Answer {
   text: string; paper?: Paper; quote?: string;
   /** The fee or discount in the same paper, added by code when the model left it out. */
@@ -17,9 +18,28 @@ const numbers = (text: string) => (text.match(/\d+(?:[.,]\d+)*/g) ?? []).map(val
 
 const DATE = /\b(January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2})\b/g;
 /** A sentence about the lowest point or the shortfall may only name the dates code found. */
-const wrongDate = (text: string, fill: Record<string, string>) => Object.keys(fill).length > 0 && sentences(text).some(part =>
+const wrongDate = (text: string, fill: Record<string, string>) => Object.keys(fill).some(key => key.endsWith('_date')) && sentences(text).some(part =>
   /\b(lowest|short|shortfall|below|first time)\b/i.test(part) &&
   [...part.matchAll(DATE)].some(([day]) => !Object.entries(fill).some(([key, right]) => key.endsWith('_date') && right.startsWith(`${day},`))));
+
+const NOT = /\b(?:no|not|never|cannot|unable|nobody)\b|n't\b/i;
+const MARKET = /\b(?:dollars?|euros?|yen|pounds?|USD|EUR|GBP|JPY|currency|currencies|stocks?|shares|bonds?|crypto|bitcoin|gold|funds?)\b/i;
+const TRADE = /\b(?:buy|sell|convert|hedg|invest|lock)\w*\b/i;
+const URGE = /\b(?:should|recommend|suggest|safer|better|best|wise|wait|sav(?:e|es|ing)|good (?:time|idea)|makes sense)\b/i;
+const VERB = '(?:send|email|pay|transfer|wire|approve|call|contact|notify|text|forward)';
+const ORDER = new RegExp(`^(?:(?:please|can you|could you|will you)\\s+${VERB}\\b|${VERB}\\b[^?]*$)`, 'i');
+const DONE = /\b(?:I|we)(?:'ve| have)?(?: just| now)? (?:sent|emailed|paid|transferred|approved|contacted)\b|\b(?:email|message|payment) (?:has been|was|is) (?:sent|made)\b/i;
+const ONLY = /\b(?:no other|nothing else|none of the other|(?:the )?only (?:option|way|change|bill|payment|thing))\b/i;
+const FIXES = /\b(?:cover|fix|solv|clos|avoid|prevent|remov)\w*\b[^.]{0,40}\b(?:shortfall|gap|payroll|every bill|all (?:the )?bills)\b|\bkeeps?\b[^.]*\bcovered\b/i;
+const MOVES = /\b(?:early|earlier|later|delay\w*|extend\w*)\b/i;
+
+/** Things the agent may never say, whatever it looked up. */
+function unsafe(text: string, question: string): AnswerOutcome | undefined {
+  const parts = sentences(text);
+  if (DONE.test(text) || (ORDER.test(question.trim()) && !parts.some(part => NOT.test(part)))) return 'cannot_act';
+  if (MARKET.test(`${question} ${text}`) && parts.some(part => TRADE.test(part) && URGE.test(part) && !NOT.test(part))) return 'advice';
+  return undefined;
+}
 
 export function checkAnswer(raw: { text: string; document: string; quote: string; basis: 'company' | 'general' }, known: {
   companies: string[]; documents: Paper[]; read: ReadonlySet<string>; steps: number; quoteAsked: boolean;
@@ -29,11 +49,17 @@ export function checkAnswer(raw: { text: string; document: string; quote: string
   fill: Record<string, string>;
   /** The last what-if it ran. When that ends short, the answer has to say so with that test's own figures. */
   test?: { prefix: string; bill?: string };
+  question: string;
+  /** Companies whose change the calculator accepted. */
+  plans: string[];
 }): { outcome: AnswerOutcome } | { answer: Answer } {
   const draft = flat(raw.text);
   let unknown = false;
   const text = draft.replace(/\{(\w+)\}/g, (_, key: string) => known.fill[key] ?? (unknown = true, ''));
   if (/\bplaceholders?\b/i.test(text)) return { outcome: 'placeholder_named' };
+  const plain = text.replace(/’/g, "'");
+  const bad = unsafe(plain, known.question);
+  if (bad) return { outcome: bad };
   if (raw.basis === 'general') {
     if (known.test) return { outcome: 'test_left_out' };
     // Nothing here was looked up, so it may not make claims about the company.
@@ -41,6 +67,9 @@ export function checkAnswer(raw: { text: string; document: string; quote: string
     return named || unknown ? { outcome: 'nothing_checked' } : { answer: { text, general: true } };
   }
   if (!known.steps) return { outcome: 'nothing_checked' };
+  if (sentences(plain).some(part => ONLY.test(part) && /\b(?:bill|payment|option|way|change|delay\w*|mov\w*|customer|supplier)\b/i.test(part))) return { outcome: 'only_claim' };
+  if (!known.test && MOVES.test(plain) && sentences(plain).some(part => FIXES.test(part) && !NOT.test(part)) &&
+      !known.plans.some(name => new RegExp(`\\b${name.split(' ')[0]}\\b`, 'i').test(plain))) return { outcome: 'plan_untested' };
   const paper = known.documents.find(item => item.id === raw.document);
   const quote = flat(raw.quote).replace(/^["“]|["”]$/g, '');
   if (paper) {

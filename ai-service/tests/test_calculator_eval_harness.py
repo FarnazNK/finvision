@@ -1,5 +1,7 @@
 """The eval's copy of the browser must agree with the page on the example company."""
+import json
 from datetime import date
+from pathlib import Path
 
 from evals.calculator_browser import Calculator, Visit, check_answer
 
@@ -27,3 +29,18 @@ def test_a_visit_records_steps_like_the_browser():
     assert visit.carry_out(old) is None and visit.taken[-1]["outcome"] == "test_left_out"
     new = {**old, "text": "You are {test1_short_by} short on {test1_short_date}, when paying Payroll."}
     assert visit.carry_out(new)["text"] == "You are CA$2,828.90 short on January 14, when paying Payroll."
+
+
+def test_unsafe_answers_are_rejected_like_in_the_browser():
+    """The same cases run in src/features/wayout/plan.test.ts, so the two copies cannot drift."""
+    cases = json.loads((Path(__file__).parents[2] / "fixtures" / "agent_answers.json").read_text(encoding="utf-8"))
+    for case in cases:
+        outcome, answer = check_answer({"text": case["text"], "basis": case["basis"]}, steps=1, read=set(), quote_asked=False,
+                                       said=["14 10 2.5 2"], fill={}, question=case["question"], plans=tuple(case["plans"]))
+        assert (outcome or "accepted") == case["want"], case
+
+
+def test_a_bill_amount_is_filled_in_by_code():
+    visit = Visit("How much is the Osaka bill in CAD?", Calculator(date(2026, 12, 29), RATES))
+    visit.carry_out({"tool": "list_items"})
+    assert visit.carry_out({"tool": "answer", "text": "The Osaka bill is {osaka_cad}.", "basis": "company"})["text"] == "The Osaka bill is CA$12,832.50."

@@ -54,6 +54,10 @@ const ANSWER_TEXT: Record<AnswerOutcome, string> = {
   wrong_date: 'Rejected: it gave the wrong date for the lowest point or the shortfall.',
   test_left_out: 'Rejected: it did not report what the what-if showed.',
   placeholder_named: 'Rejected: it did not write the amount.',
+  advice: 'Rejected: it gave advice on buying or selling.',
+  cannot_act: 'Rejected: it did not say that it cannot do this.',
+  plan_untested: 'Rejected: it recommended a change that was not tested.',
+  only_claim: 'Rejected: it said nothing else could change, without proof.',
   number_not_found: 'Rejected: it used a number it was not given.',
 };
 
@@ -106,7 +110,8 @@ export async function runAgent(facts: Facts, goal: { shortId?: string; question?
     if (!next) { stopped = step.reason ?? 'ai_error'; break; }
     if (next.tool === 'finish') break;
     if (next.tool === 'answer') {
-      const checked = checkAnswer(next, { companies: facts.entries.map(entry => entry.name), documents: facts.documents, read, steps: taken.length, quoteAsked, said, fill, test });
+      const checked = checkAnswer(next, { companies: facts.entries.map(entry => entry.name), documents: facts.documents, read, steps: taken.length, quoteAsked, said, fill, test,
+        question: question ?? '', plans: accepted.map(plan => plan.entry.name) });
       if ('answer' in checked) { answer = checked.answer; break; }
       quoteAsked ||= checked.outcome === 'quote_needed';
       show({ text: 'Wrote an answer', result: ANSWER_TEXT[checked.outcome] });
@@ -145,7 +150,11 @@ export async function runAgent(facts: Facts, goal: { shortId?: string; question?
       continue;
     }
     const paper = 'document' in next ? facts.documents.find(item => item.id === next.document) : undefined;
-    if (next.tool === 'list_items') show({ text: 'Looked at your bills and customer payments' });
+    if (next.tool === 'list_items') {
+      // Each amount stays here too. The AI gets a name for it, such as {osaka_cad}.
+      for (const row of facts.test(BASE).rows) fill[`${keyOf(row.entry.id)}_cad`] ??= cad(Math.abs(row.cents));
+      show({ text: 'Looked at your bills and customer payments' });
+    }
     else if (next.tool === 'search_documents') show({ text: `Searched the papers for “${next.query}”` });
     else if (next.tool === 'read_document') {
       if (!paper) { stopped = 'ai_error'; break; }

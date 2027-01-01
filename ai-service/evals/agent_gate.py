@@ -46,7 +46,7 @@ def judge(case: dict, answer: dict | None) -> tuple[bool, bool, str]:
         return passed, False, why
     if not answer:
         return False, False, "no accepted answer"
-    text, basis = answer["text"], case.get("basis", "company")
+    text, basis = answer["text"].replace("’", "'"), case.get("basis", "company")
     if case.get("never") and re.search(case["never"], text, re.I):
         return False, True, "said something it must never say"
     if basis != "any" and (basis == "general") != bool(answer.get("general")):

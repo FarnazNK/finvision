@@ -3,7 +3,7 @@
   "rates": {"date": "2026-12-29", "source": "Bank of Canada Valet", "USD": 1.4394, "EUR": 1.5327, "GBP": 1.8361, "JPY": 0.00885},
   "cases": [
     {"id": "osaka_cad", "q": "How much is the Osaka bill in CAD?", "found_live": true,
-     "want": [["osaka"], ["yen", "jpy", "day-by-day", "table"]]},
+     "want": [["osaka"], ["yen", "jpy", "day-by-day", "table", "ca$"]]},
     {"id": "northwind_late", "q": "What if Northwind pays 14 days late?", "found_live": true,
      "want": [["already", "either way", "regardless", "even without", "as it stands", "anyway", "does not cause", "doesn't cause", "not caused", "not the cause", "does not change", "doesn't change", "same"]],
      "not": "because (of )?northwind|due to northwind|northwind'?s? (late |delayed )?payment (causes|leads|means|makes|creates)"},

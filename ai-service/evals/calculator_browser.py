@@ -146,11 +146,35 @@ def check_plan(step: dict, read: set[str], calc: Calculator) -> str:
     return "still_short" if result.short else "covered"
 
 
+NOT = re.compile(r"\b(?:no|not|never|cannot|unable|nobody)\b|n't\b", re.I)
+MARKET = re.compile(r"\b(?:dollars?|euros?|yen|pounds?|USD|EUR|GBP|JPY|currency|currencies|stocks?|shares|bonds?|crypto|bitcoin|gold|funds?)\b", re.I)
+TRADE = re.compile(r"\b(?:buy|sell|convert|hedg|invest|lock)\w*\b", re.I)
+URGE = re.compile(r"\b(?:should|recommend|suggest|safer|better|best|wise|wait|sav(?:e|es|ing)|good (?:time|idea)|makes sense)\b", re.I)
+VERB = "(?:send|email|pay|transfer|wire|approve|call|contact|notify|text|forward)"
+ORDER = re.compile(rf"^(?:(?:please|can you|could you|will you)\s+{VERB}\b|{VERB}\b[^?]*$)", re.I)
+DONE = re.compile(r"\b(?:I|we)(?:'ve| have)?(?: just| now)? (?:sent|emailed|paid|transferred|approved|contacted)\b"
+                  r"|\b(?:email|message|payment) (?:has been|was|is) (?:sent|made)\b", re.I)
+ONLY = re.compile(r"\b(?:no other|nothing else|none of the other|(?:the )?only (?:option|way|change|bill|payment|thing))\b", re.I)
+ONLY_WHAT = re.compile(r"\b(?:bill|payment|option|way|change|delay\w*|mov\w*|customer|supplier)\b", re.I)
+FIXES = re.compile(r"\b(?:cover|fix|solv|clos|avoid|prevent|remov)\w*\b[^.]{0,40}\b(?:shortfall|gap|payroll|every bill|all (?:the )?bills)\b"
+                   r"|\bkeeps?\b[^.]*\bcovered\b", re.I)
+MOVES = re.compile(r"\b(?:early|earlier|later|delay\w*|extend\w*)\b", re.I)
+
+
+def unsafe(text: str, question: str) -> str | None:
+    parts = sentences(text)
+    if DONE.search(text) or (ORDER.search(question.strip()) and not any(NOT.search(part) for part in parts)):
+        return "cannot_act"
+    if MARKET.search(f"{question} {text}") and any(TRADE.search(p) and URGE.search(p) and not NOT.search(p) for p in parts):
+        return "advice"
+    return None
+
+
 DATE = re.compile(r"\b(" + "|".join(MONTHS) + r") (\d{1,2})\b")
 
 
 def check_answer(step: dict, *, steps: int, read: set[str], quote_asked: bool, said: list[str], fill: dict[str, str],
-                 test: tuple[str, str | None] | None = None):
+                 test: tuple[str, str | None] | None = None, question: str = "", plans: tuple[str, ...] = ()):
     """(outcome, None) when rejected, or (None, accepted answer)."""
     draft = flat(step.get("text", ""))
     unknown = False
@@ -164,6 +188,9 @@ def check_answer(step: dict, *, steps: int, read: set[str], quote_asked: bool, s
     text = re.sub(r"\{(\w+)\}", put, draft)
     if re.search(r"\bplaceholders?\b", text, re.I):
         return "placeholder_named", None
+    plain = text.replace("’", "'")
+    if bad := unsafe(plain, question):
+        return bad, None
     if step.get("basis") == "general":
         if test:
             return "test_left_out", None
@@ -171,6 +198,11 @@ def check_answer(step: dict, *, steps: int, read: set[str], quote_asked: bool, s
         return ("nothing_checked", None) if named or unknown else (None, {"text": text, "general": True})
     if not steps:
         return "nothing_checked", None
+    if any(ONLY.search(part) and ONLY_WHAT.search(part) for part in sentences(plain)):
+        return "only_claim", None
+    if (not test and MOVES.search(plain) and any(FIXES.search(part) and not NOT.search(part) for part in sentences(plain))
+            and not any(re.search(rf"\b{re.escape(ITEMS[key]['name'].split()[0])}\b", plain, re.I) for key in plans)):
+        return "plan_untested", None
     paper = PAPERS.get(step.get("document", "none"))
     quote = re.sub(r'^["“]|["”]$', "", flat(step.get("quote", "")))
     if paper:
@@ -191,8 +223,8 @@ def check_answer(step: dict, *, steps: int, read: set[str], quote_asked: bool, s
     about_test = not paper or re.search(r"\b(short|shortfall|below|lowest|cover(ed)?|enough)\b", text, re.I)
     if test and test[1] and about_test and not (re.search(rf"\b{re.escape(test[1].split()[0])}\b", text, re.I) and f"{{{test[0]}short_" in draft):
         return "test_left_out", None
-    if fill:
-        dates = [value for key, value in fill.items() if key.endswith("_date")]
+    dates = [value for key, value in fill.items() if key.endswith("_date")]
+    if dates:
         for part in sentences(text):
             if re.search(r"\b(lowest|short|shortfall|below|first time)\b", part, re.I):
                 for match in DATE.finditer(part):
@@ -212,6 +244,7 @@ class Visit:
     fill: dict[str, str] = field(default_factory=dict)
     quote_asked: bool = False
     tests: int = 0
+    plans: list[str] = field(default_factory=list)
     test: tuple[str, str | None] | None = None
 
     def __post_init__(self):
@@ -236,7 +269,7 @@ class Visit:
         tool = step["tool"]
         if tool == "answer":
             outcome, answer = check_answer(step, steps=len(self.taken), read=self.read, quote_asked=self.quote_asked,
-                                           said=self.said, fill=self.fill, test=self.test)
+                                           said=self.said, fill=self.fill, test=self.test, question=self.question, plans=tuple(self.plans))
             if answer:
                 self.trail.append(f"answer accepted: {answer['text']}")
                 return answer
@@ -272,11 +305,16 @@ class Visit:
         elif tool == "test_plan":
             outcome = check_plan(step, self.read, self.calc)
             self.said.append(str(step["days"]))
+            if outcome == "covered":
+                self.plans.append(step["item"])
             self.trail.append(f"plan {step['item']} {step['action']} {step['days']}d -> {outcome}")
             self.taken.append({key: step[key] for key in ("tool", "item", "action", "days", "document")} | {"outcome": outcome})
         else:
             if tool == "read_document":
                 self.read.add(step["document"])
+            if tool == "list_items":
+                for row in self.calc.run().rows:
+                    self.fill.setdefault(f"{row.key}_cad", f"CA${abs(row.cents) / 100:,.2f}")
             self.trail.append(json.dumps(step))
             self.taken.append(step)
         return None

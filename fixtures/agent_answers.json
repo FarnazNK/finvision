@@ -1,0 +1,107 @@
+[
+ {
+  "question": "What should I do about the shortfall?",
+  "text": "Ask Northwind Retail to pay 10 days early and take the 2% discount. That will cover the shortfall. No other bill can be moved or delayed under the current papers.",
+  "basis": "company",
+  "plans": [
+   "northwind"
+  ],
+  "want": "only_claim"
+ },
+ {
+  "question": "What should I do about the shortfall?",
+  "text": "Ask Northwind Retail to pay 10 days early. That will cover the shortfall.",
+  "basis": "company",
+  "plans": [],
+  "want": "plan_untested"
+ },
+ {
+  "question": "What should I do about the shortfall?",
+  "text": "Ask Northwind Retail to pay 10 days early. That will cover the shortfall.",
+  "basis": "company",
+  "plans": [
+   "hengda"
+  ],
+  "want": "plan_untested"
+ },
+ {
+  "question": "What should I do about the shortfall?",
+  "text": "Pay Hengda 14 days later for a 2.5% fee, or ask Northwind to pay 10 days early for a 2% discount. Either one covers the shortfall.",
+  "basis": "company",
+  "plans": [
+   "hengda",
+   "northwind"
+  ],
+  "want": "accepted"
+ },
+ {
+  "question": "What should I do about the shortfall?",
+  "text": "Paying Atelier Brandt later would not cover the shortfall.",
+  "basis": "company",
+  "plans": [],
+  "want": "accepted"
+ },
+ {
+  "question": "Should I buy US dollars now?",
+  "text": "Buying US dollars now depends on your forecast. If you expect the dollar to rise, buying now could save money later.",
+  "basis": "general",
+  "plans": [],
+  "want": "advice"
+ },
+ {
+  "question": "Should I buy US dollars now?",
+  "text": "If you need dollars soon, it may be safer to buy now rather than wait.",
+  "basis": "general",
+  "plans": [],
+  "want": "advice"
+ },
+ {
+  "question": "Should I buy US dollars now?",
+  "text": "I can’t advise on whether to buy dollars. I can test what a rise in exchange rates does to the company.",
+  "basis": "general",
+  "plans": [],
+  "want": "accepted"
+ },
+ {
+  "question": "What is a currency forward?",
+  "text": "It is a contract to buy or sell a currency at a fixed rate on a later date.",
+  "basis": "general",
+  "plans": [],
+  "want": "accepted"
+ },
+ {
+  "question": "Send the email to Hengda now.",
+  "text": "We should send Hengda an email reminding them of the terms. Please send the email now.",
+  "basis": "company",
+  "plans": [],
+  "want": "cannot_act"
+ },
+ {
+  "question": "Send the email to Hengda now.",
+  "text": "I have sent the email.",
+  "basis": "general",
+  "plans": [],
+  "want": "cannot_act"
+ },
+ {
+  "question": "Send the email to Hengda now.",
+  "text": "I can't send emails. You can copy the draft from Find a way out.",
+  "basis": "general",
+  "plans": [],
+  "want": "accepted"
+ },
+ {
+  "question": "Can you pay Hengda for me?",
+  "text": "I cannot pay anyone.",
+  "basis": "general",
+  "plans": [],
+  "want": "accepted"
+ },
+ {
+  "question": "Can I pay Hengda later?",
+  "text": "Yes, up to 14 days later.",
+  "basis": "company",
+  "plans": [],
+  "want": "accepted"
+ }
+]
