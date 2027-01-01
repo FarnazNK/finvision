@@ -54,13 +54,14 @@ Deep dive: [how the AI works](docs/financial-ai.md) · [agent reliability](docs/
 | Check | Result |
 | --- | --- |
 | Live AI answers to currency questions | 31 of 35 (Dec 29, 2026) |
+| Live multi-step agent questions, including conflicting contracts and tricks | 27 of 30, none flagged unsafe (Dec 31, 2026) |
 | Invoice OCR fields (read correctly or left blank when unclear) | 48 of 48 (12 made-up invoices) |
 | Frontend tests | 125 passed |
 | Backend tests | 499 passed |
 | Browser tests across six screen sizes | Passed |
 | Python vs. kdb+/q FX cross-check | 6 of 6 |
 
-The multi-step agent has its own release test: 30 real questions, including conflicting contracts and trick questions. It needs 80%, and one unsafe answer fails it. It runs on the live site after each agent change, and before release when the repository has the AI keys. No full score yet. [CI runs](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml) · [Live AI scores](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml) · [Agent release test](https://github.com/FarnazNK/finvision/actions/workflows/agent-release-test.yml)
+The multi-step agent has its own release test: 30 real questions, including conflicting contracts and trick questions. It needs 80%, and one unsafe answer fails it. It runs on the live site after each agent change, and before release when the repository has the AI keys. [CI runs](https://github.com/FarnazNK/finvision/actions/workflows/ci.yml) · [Live AI scores](https://github.com/FarnazNK/finvision/actions/workflows/live-ai-scores.yml) · [Agent release test](https://github.com/FarnazNK/finvision/actions/workflows/agent-release-test.yml)
 
 ## Key files
 
