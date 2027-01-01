@@ -33,7 +33,7 @@ Most LLM demos display whatever the model writes. FinVision treats the model as 
 
 ## What it does
 
-- **Multi-step AI agent:** answers questions about the page, chart, or example company by searching documents, reading amendments, and running the calculator.
+- **Agentic RAG:** the AI agent decides what to search, which papers to read, and what to test in the calculator, then answers with a quote that code checks. It uses keyword search over six example papers, with no embeddings or vector database.
 - **Find a way out:** when a bill leaves a shortfall, searches conflicting contracts and emails for an allowed payment change, verifies the new balance in code, and drafts an email for human approval (never sends anything).
 - **Audit trail:** records every agent step, every rejection with its reason, and who approved or rejected the plan. Saved in the visitor's browser and downloadable.
 - **On-device invoice reader:** extracts invoice fields from photos and scans directly in the browser.
