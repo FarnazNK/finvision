@@ -140,6 +140,13 @@ def health() -> dict:
     return {"status": "ok"}
 
 
+@app.get("/version")
+def version() -> dict[str, str]:
+    """The commit this server runs, so a release test can wait for it. /health stays exactly {"status": "ok"}."""
+    commit = next((value for name in ("FINVISION_COMMIT", "VERCEL_GIT_COMMIT_SHA", "RENDER_GIT_COMMIT") if (value := os.getenv(name, "").strip())), "unknown")
+    return {"commit": commit}
+
+
 @app.get("/api/system/infrastructure")
 def system_infrastructure(response: Response, _: None = Depends(enforce_rate_limit)) -> dict:
     """Public aggregate evidence, cached at both origin and CDN."""

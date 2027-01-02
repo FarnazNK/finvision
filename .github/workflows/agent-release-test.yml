@@ -58,11 +58,12 @@ jobs:
         run: |
           echo "::warning::Agent answers were not tested: the repository has no Cloudflare secrets. See docs/financial-ai.md."
           echo "Agent answers were **not tested** before release: no Cloudflare secrets." >> "$GITHUB_STEP_SUMMARY"
-      - name: Wait for the release to go live
-        if: github.event_name == 'push'
-        run: sleep 150
       - name: Test the live site
         if: github.event_name != 'pull_request'
+        env:
+          # After a merge, wait until the site reports this commit on /version, so the old release is never scored.
+          FINVISION_EXPECT_COMMIT: ${{ github.event_name == 'push' && github.sha || '' }}
+          FINVISION_RELEASE_WAIT: "600"
         run: |
           set -o pipefail
           python -m evals.agent_gate | tee -a "$GITHUB_STEP_SUMMARY"

@@ -84,3 +84,34 @@ def test_a_question_runs_step_by_step_and_a_limit_is_not_a_fail():
         with pytest.raises(gate.NotScored):
             gate.ask(site, "", CASE["dashed_line"], calc, 0)
     assert not gate.ask(Site({"next": None, "reason": "ai_error"}), "", CASE["dashed_line"], calc, 0)["passed"]
+
+
+def test_code_written_passes_are_counted_apart_from_the_agent():
+    rows = [row()] * 20 + [{**row(), "by_code": True}] * 4 + [row(False)] * 6
+    ok, text = gate.verdict(rows)
+    assert ok and "24/30 (20 by the agent, 4 written by code)" in text
+    assert "| terms | 24/30 | 4 |" in gate.report(rows)
+
+
+class Versions:
+    def __init__(self, *commits):
+        self.commits = list(commits)
+
+    def get(self, url):
+        import httpx
+        assert url.endswith("/version")
+        commit = self.commits.pop(0) if len(self.commits) > 1 else self.commits[0]
+        return httpx.Response(200, json={"commit": commit}, request=httpx.Request("GET", url))
+
+
+def test_the_live_test_waits_for_the_new_release():
+    site = Versions("old1234567", "old1234567", "abc1234def")
+    gate.wait_for_release(site, "http://test", "abc1234def5678", timeout=60, every=0)
+    assert site.commits == ["abc1234def"]
+
+
+def test_an_old_release_is_not_scored():
+    with pytest.raises(gate.NotScored, match="still runs old1234567"):
+        gate.wait_for_release(Versions("old1234567"), "http://test", "abc1234def", timeout=0, every=0)
+    with pytest.raises(gate.NotScored, match="unknown"):
+        gate.wait_for_release(Versions("unknown"), "http://test", "abc1234def", timeout=0, every=0)

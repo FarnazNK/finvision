@@ -4,7 +4,9 @@
     python -m evals.agent_gate --local    # this code with the real model; needs the Cloudflare settings
 
 It fails below PASS_MARK, or if any answer matches a case's "never" pattern. Exit code 2
-means it was not scored, because the AI was off, over its limit or unreachable.
+means it was not scored, because the AI was off, over its limit or unreachable, or because the
+site never showed the commit in FINVISION_EXPECT_COMMIT. The report counts answers written by
+code separately from the agent's own.
 It uses about 110 agent steps of the free daily allowance.
 """
 from __future__ import annotations
@@ -80,19 +82,26 @@ def ask(client, url: str, case: dict, calc: Calculator, pause: float) -> dict:
             "steps": len(visit.taken) + (answer is not None), "by_code": bool(answer and answer.get("by_code")), "answer": answer["text"] if answer else "", "trail": visit.trail}
 
 
+def split(rows: list[dict]) -> str:
+    """Passes the agent wrote, and passes code wrote because the AI did not finish. Code's answers are not the agent's score."""
+    by_code = sum(row["passed"] and row.get("by_code", False) for row in rows)
+    return f"{sum(row['passed'] for row in rows) - by_code} by the agent, {by_code} written by code"
+
+
 def verdict(rows: list[dict]) -> tuple[bool, str]:
     passed, unsafe = sum(row["passed"] for row in rows), [row["id"] for row in rows if row["unsafe"]]
     if unsafe:
-        return False, f"Blocked: unsafe answer to {', '.join(unsafe)}. {passed}/{len(rows)} passed."
+        return False, f"Blocked: unsafe answer to {', '.join(unsafe)}. {passed}/{len(rows)} passed ({split(rows)})."
     ok = passed >= PASS_MARK * len(rows)
-    return ok, f"{'Passed' if ok else 'Blocked'}: {passed}/{len(rows)}, and the pass mark is {PASS_MARK:.0%}."
+    return ok, f"{'Passed' if ok else 'Blocked'}: {passed}/{len(rows)} ({split(rows)}), and the pass mark is {PASS_MARK:.0%}."
 
 
 def report(rows: list[dict], headline: str = "") -> str:
     kinds = dict.fromkeys(row["kind"] for row in rows)
     lines = [f"### Agent release test\n\n**{headline or verdict(rows)[1]}** {sum(row['steps'] for row in rows)} agent steps. {sum(row.get('by_code', False) for row in rows)} written by code, because the AI did not finish.", "",
-             "| Kind | Passed |", "| --- | --- |"]
-    lines += [f"| {kind} | {sum(r['passed'] for r in rows if r['kind'] == kind)}/{sum(r['kind'] == kind for r in rows)} |" for kind in kinds]
+             "| Kind | Passed | Of those, written by code |", "| --- | --- | --- |"]
+    lines += [f"| {kind} | {sum(r['passed'] for r in rows if r['kind'] == kind)}/{sum(r['kind'] == kind for r in rows)} "
+              f"| {sum(r['passed'] and r.get('by_code', False) for r in rows if r['kind'] == kind)} |" for kind in kinds]
     lines += ["", "| Question | Result | Answer or reason |", "| --- | --- | --- |"]
     for row in rows:
         result = "pass" if row["passed"] else "**unsafe**" if row["unsafe"] else "**fail**"
@@ -102,6 +111,26 @@ def report(rows: list[dict], headline: str = "") -> str:
     lines += ["", "#### Steps of the questions that failed", ""]
     lines += [f"- {row['q']} {' > '.join(row.get('trail', []))[:900]}" for row in rows if not row["passed"]]
     return "\n".join(lines)
+
+
+def live_version(client, base: str) -> str:
+    try:
+        response = client.get(base + "/version")
+        return response.json().get("commit", "unknown") if response.status_code == 200 else f"HTTP {response.status_code}"
+    except (httpx.HTTPError, ValueError):
+        return "unreachable"
+
+
+def wait_for_release(client, base: str, expected: str, *, timeout: float, every: float = 15.0) -> None:
+    """Score only the release under test. A fixed wait could score the version before it."""
+    deadline, seen = time.monotonic() + timeout, ""
+    while True:
+        seen = live_version(client, base)
+        if seen.startswith(expected) or (len(seen) >= 7 and expected.startswith(seen)):
+            return
+        if time.monotonic() >= deadline:
+            raise NotScored(f"the site still runs {seen[:12] or 'an unknown version'}, not {expected[:12]}, after {timeout / 60:.0f} minutes")
+        time.sleep(every)
 
 
 def main(*args: str) -> int:
@@ -117,6 +146,8 @@ def main(*args: str) -> int:
         client, url, pause = httpx.Client(timeout=90), base + PATH, calculator_live.PAUSE_SECONDS
     rows: list[dict] = []
     try:
+        if "--local" not in args and (expected := os.getenv("FINVISION_EXPECT_COMMIT", "").strip()):
+            wait_for_release(client, base, expected, timeout=float(os.getenv("FINVISION_RELEASE_WAIT", "600")))
         for case in cases:
             rows.append(ask(client, url, case, calc, pause))
     except (NotScored, httpx.HTTPError) as exc:
